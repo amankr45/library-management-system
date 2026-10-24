@@ -14,9 +14,7 @@ public class AuthController {
 
     private final AuthService authService;
 
-    public AuthController(
-            AuthService authService
-    ) {
+    public AuthController(AuthService authService) {
         this.authService = authService;
     }
 
@@ -32,9 +30,7 @@ public class AuthController {
     }
 
     @PostMapping("/google")
-    public ResponseEntity<AuthResponse> googleLogin(
-            @Valid @RequestBody GoogleLoginRequest request
-    ) {
+    public ResponseEntity<AuthResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
 
         AuthResponse response =
                 authService.googleLogin(request);
