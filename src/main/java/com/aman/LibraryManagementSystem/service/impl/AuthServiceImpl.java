@@ -15,7 +15,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -24,17 +24,20 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final GoogleAuthService googleAuthService;
     private final JwtService jwtService;
+    private final TransactionTemplate transactionTemplate;
 
     public AuthServiceImpl(
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
             GoogleAuthService googleAuthService,
-            JwtService jwtService
+            JwtService jwtService,
+            TransactionTemplate transactionTemplate
     ) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.googleAuthService = googleAuthService;
         this.jwtService = jwtService;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @Override
@@ -65,7 +68,6 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional
     public AuthResponse googleLogin(
             GoogleLoginRequest request
     ) {
@@ -75,12 +77,13 @@ public class AuthServiceImpl implements AuthService {
                         request.getToken()
                 );
 
-        User user =
-                userRepository.findByEmail(
+        User user = transactionTemplate.execute(
+                status -> userRepository.findByEmail(
                         googleUser.getEmail()
                 ).orElseGet(
                         () -> createGoogleUser(googleUser)
-                );
+                )
+        );
 
         if (!user.isEnabled()) {
             throw new IllegalStateException(
