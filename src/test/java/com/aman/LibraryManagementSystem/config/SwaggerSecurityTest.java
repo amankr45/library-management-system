@@ -64,6 +64,6 @@ class SwaggerSecurityTest {
         assertThat(environment.getProperty("spring.jpa.show-sql")).isEqualTo("false");
 
         mockMvc.perform(get("/v3/api-docs").with(jwt()))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
     }
 }
