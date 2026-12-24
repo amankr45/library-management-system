@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -19,6 +20,7 @@ import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
+import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
@@ -30,6 +32,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -42,6 +46,11 @@ class BookControllerTest {
     @MockitoBean private BookService bookService;
 
     @MockitoBean private CustomUserDetailsService userDetailsService;
+
+    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
+        return jwt().jwt(builder -> builder.claim("role", role.name()))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    }
 
     private BookResponse createBookResponse() {
 
@@ -66,7 +75,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         post("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -90,7 +99,7 @@ class BookControllerTest {
 
         when(bookService.getBookById(1L)).thenReturn(createBookResponse());
 
-        mockMvc.perform(get("/books/{id}", 1L).with(jwt()))
+        mockMvc.perform(get("/books/{id}", 1L).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("Clean Code"))
@@ -110,7 +119,11 @@ class BookControllerTest {
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(pageResponse);
 
-        mockMvc.perform(get("/books").with(jwt()).param("page", "0").param("size", "10"))
+        mockMvc.perform(
+                        get("/books")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("page", "0")
+                                .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1))
                 .andExpect(jsonPath("$.content[0].title").value("Clean Code"))
@@ -139,7 +152,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         get("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .param("search", "clean")
                                 .param("page", "0")
                                 .param("size", "12"))
@@ -164,7 +177,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         get("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .param("category", "PROGRAMMING")
                                 .param("page", "0")
                                 .param("size", "12"))
@@ -189,7 +202,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         get("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .param("status", "AVAILABLE")
                                 .param("page", "0")
                                 .param("size", "12"))
@@ -217,7 +230,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         get("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .param("search", "clean")
                                 .param("category", "PROGRAMMING")
                                 .param("status", "AVAILABLE")
@@ -248,7 +261,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         put("/books/{id}", 1L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -270,9 +283,19 @@ class BookControllerTest {
 
         doNothing().when(bookService).deleteBook(1L);
 
-        mockMvc.perform(delete("/books/{id}", 1L).with(jwt())).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/books/{id}", 1L).with(jwtWithRole(Role.ADMIN)))
+                .andExpect(status().isNoContent());
 
         verify(bookService).deleteBook(1L);
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenLibrarianDeletesBook() throws Exception {
+
+        mockMvc.perform(delete("/books/{id}", 1L).with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isForbidden());
+
+        verify(bookService, never()).deleteBook(1L);
     }
 
     @Test
@@ -280,7 +303,7 @@ class BookControllerTest {
 
         when(bookService.getBookById(999L)).thenThrow(new BookNotFoundException(999L));
 
-        mockMvc.perform(get("/books/{id}", 999L).with(jwt()))
+        mockMvc.perform(get("/books/{id}", 999L).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Book not found : 999"))
@@ -292,7 +315,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         post("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -317,7 +340,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         post("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """

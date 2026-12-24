@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -17,6 +18,7 @@ import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
+import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
@@ -27,6 +29,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -39,6 +43,11 @@ class MemberControllerTest {
     @MockitoBean private MemberService memberService;
 
     @MockitoBean private CustomUserDetailsService userDetailsService;
+
+    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
+        return jwt().jwt(builder -> builder.claim("role", role.name()))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    }
 
     private MemberResponse createMemberResponse() {
 
@@ -59,7 +68,7 @@ class MemberControllerTest {
 
         mockMvc.perform(
                         post("/members")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -83,7 +92,7 @@ class MemberControllerTest {
 
         when(memberService.getMemberById(1L)).thenReturn(createMemberResponse());
 
-        mockMvc.perform(get("/members/{id}", 1L).with(jwt()))
+        mockMvc.perform(get("/members/{id}", 1L).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.email").value("aman@test.com"));
@@ -96,7 +105,7 @@ class MemberControllerTest {
 
         when(memberService.getAllMembers()).thenReturn(List.of(createMemberResponse()));
 
-        mockMvc.perform(get("/members").with(jwt()))
+        mockMvc.perform(get("/members").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].name").value("Aman Kumar"))
@@ -117,7 +126,7 @@ class MemberControllerTest {
 
         mockMvc.perform(
                         put("/members/{id}", 1L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -140,9 +149,19 @@ class MemberControllerTest {
 
         doNothing().when(memberService).deleteMember(1L);
 
-        mockMvc.perform(delete("/members/{id}", 1L).with(jwt())).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/members/{id}", 1L).with(jwtWithRole(Role.ADMIN)))
+                .andExpect(status().isNoContent());
 
         verify(memberService).deleteMember(1L);
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenLibrarianDeletesMember() throws Exception {
+
+        mockMvc.perform(delete("/members/{id}", 1L).with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isForbidden());
+
+        verify(memberService, never()).deleteMember(1L);
     }
 
     @Test
@@ -150,7 +169,7 @@ class MemberControllerTest {
 
         when(memberService.getMemberById(999L)).thenThrow(new MemberNotFoundException(999L));
 
-        mockMvc.perform(get("/members/{id}", 999L).with(jwt()))
+        mockMvc.perform(get("/members/{id}", 999L).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Member not found with id : 999"))
@@ -162,7 +181,7 @@ class MemberControllerTest {
 
         mockMvc.perform(
                         post("/members")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -188,7 +207,7 @@ class MemberControllerTest {
 
         mockMvc.perform(
                         post("/members")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
