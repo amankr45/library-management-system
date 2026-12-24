@@ -40,43 +40,31 @@ public class GlobalExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler({
-            BookNotFoundException.class,
-            MemberNotFoundException.class,
-            BookIssueNotFoundException.class,
-            CirculationPolicyNotFoundException.class,
-            FineNotFoundException.class
+        BookNotFoundException.class,
+        MemberNotFoundException.class,
+        BookIssueNotFoundException.class,
+        CirculationPolicyNotFoundException.class,
+        FineNotFoundException.class
     })
     public ResponseEntity<ErrorResponse> handleNotFoundException(
-            RuntimeException exception,
-            HttpServletRequest request
-    ) {
-        return buildErrorResponseEntity(
-                HttpStatus.NOT_FOUND,
-                exception,
-                request
-        );
+            RuntimeException exception, HttpServletRequest request) {
+        return buildErrorResponseEntity(HttpStatus.NOT_FOUND, exception, request);
     }
 
     @ExceptionHandler({
-            DuplicateBookException.class,
-            DuplicateMemberException.class,
-            BookAlreadyIssuedException.class,
-            BookAlreadyReturnedException.class,
-            MemberNotActiveException.class,
-            BorrowingLimitExceededException.class,
-            RenewalNotAllowedException.class,
-            FineAlreadySettledException.class,
-            ResourceInUseException.class
+        DuplicateBookException.class,
+        DuplicateMemberException.class,
+        BookAlreadyIssuedException.class,
+        BookAlreadyReturnedException.class,
+        MemberNotActiveException.class,
+        BorrowingLimitExceededException.class,
+        RenewalNotAllowedException.class,
+        FineAlreadySettledException.class,
+        ResourceInUseException.class
     })
     public ResponseEntity<ErrorResponse> handleConflictException(
-            RuntimeException exception,
-            HttpServletRequest request
-    ) {
-        return buildErrorResponseEntity(
-                HttpStatus.CONFLICT,
-                exception,
-                request
-        );
+            RuntimeException exception, HttpServletRequest request) {
+        return buildErrorResponseEntity(HttpStatus.CONFLICT, exception, request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -211,19 +199,9 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponseEntity(
-            HttpStatus status,
-            Exception exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(status)
-                .body(
-                        buildErrorResponse(
-                                status,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            HttpStatus status, Exception exception, HttpServletRequest request) {
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
     private ErrorResponse buildErrorResponse(
