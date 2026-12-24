@@ -53,8 +53,8 @@ public class BookIssueMapper {
                 bookIssue.getIssueStatus(),
                 bookIssue.getOverdueDays(),
                 fineAmount,
-                bookIssue.isFinePaid(),
                 null,
+                bookIssue.isFinePaid(),
                 bookIssue.getRenewalCount());
     }
 
@@ -70,11 +70,11 @@ public class BookIssueMapper {
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
-                effectiveStatus,
-                effectiveOverdueDays,
-                effectiveFineAmount,
-                bookIssue.isFinePaid(),
-                null,
+                bookIssue.getIssueStatus(),
+                overdueDays,
+                fineAmount,
+                fineStatus,
+                fineStatus == FineStatus.PAID || bookIssue.isFinePaid(),
                 bookIssue.getRenewalCount());
     }
 
@@ -95,9 +95,8 @@ public class BookIssueMapper {
                 bookIssue.getIssueStatus(),
                 days,
                 fineAmount,
-                finePaid,
                 fineStatus,
-                bookIssue.isFinePaid(),
+                finePaid,
                 bookIssue.getRenewalCount());
     }
 

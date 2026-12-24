@@ -3,6 +3,8 @@ package com.aman.LibraryManagementSystem.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,6 +19,7 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
@@ -225,10 +228,11 @@ class BookIssueControllerTest {
                         new BigDecimal("4.00"),
                         FineStatus.UNPAID);
 
-        PageResponse<BookIssueResponse> pageResponse =
-                new PageResponse<>(List.of(overdueResponse), 0, 20, 1L, 1, true, true);
+        CursorPageResponse<BookIssueResponse> pageResponse =
+                new CursorPageResponse<>(List.of(overdueResponse), 1, false, null);
 
-        when(bookIssueService.getAllBookIssues("Ymk6MjAyNi0wOC0xMzox", 25)).thenReturn(page);
+        when(bookIssueService.getAllBookIssues("Ymk6MjAyNi0wOC0xMzox", 25))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/book-issues")
