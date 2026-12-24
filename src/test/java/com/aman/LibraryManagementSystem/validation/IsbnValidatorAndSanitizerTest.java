@@ -1,18 +1,17 @@
 package com.aman.LibraryManagementSystem.validation;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.aman.LibraryManagementSystem.dto.request.BookRequest;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.util.InputSanitizer;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-
 import java.text.Normalizer;
 import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 class IsbnValidatorAndSanitizerTest {
 
@@ -67,7 +66,8 @@ class IsbnValidatorAndSanitizerTest {
         unicodeRequest.setIsbn("0-8044-2957-X");
         unicodeRequest.setCategory(BookCategory.FICTION);
 
-        Set<ConstraintViolation<BookRequest>> unicodeViolations = validator.validate(unicodeRequest);
+        Set<ConstraintViolation<BookRequest>> unicodeViolations =
+                validator.validate(unicodeRequest);
         assertThat(unicodeViolations).isEmpty();
 
         // NFD decomposed combining marks

@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 public class CirculationPolicyNotFoundException extends DomainException {
 
     public CirculationPolicyNotFoundException(MembershipType membershipType) {
-        super(HttpStatus.NOT_FOUND, "Circulation policy not found for membership type : " + membershipType);
+        super(
+                HttpStatus.NOT_FOUND,
+                "Circulation policy not found for membership type : " + membershipType);
     }
 }

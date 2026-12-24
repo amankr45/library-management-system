@@ -1,5 +1,15 @@
 package com.aman.LibraryManagementSystem.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.aman.LibraryManagementSystem.config.BookCopyMigrationRunner;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
@@ -14,6 +24,9 @@ import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,46 +40,25 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("h2")
 class BookCopyAndBatchIntegrationTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private BookRepository bookRepository;
+    @Autowired private BookRepository bookRepository;
 
-    @Autowired
-    private BookCopyRepository bookCopyRepository;
+    @Autowired private BookCopyRepository bookCopyRepository;
 
-    @Autowired
-    private BookIssueRepository bookIssueRepository;
+    @Autowired private BookIssueRepository bookIssueRepository;
 
-    @Autowired
-    private MemberRepository memberRepository;
+    @Autowired private MemberRepository memberRepository;
 
-    @Autowired
-    private BookCopyMigrationRunner migrationRunner;
+    @Autowired private BookCopyMigrationRunner migrationRunner;
 
     private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor librarianJwt() {
-        return jwt()
-                .jwt(builder -> builder.claim("role", Role.LIBRARIAN.name()))
+        return jwt().jwt(builder -> builder.claim("role", Role.LIBRARIAN.name()))
                 .authorities(new SimpleGrantedAuthority("ROLE_" + Role.LIBRARIAN.name()));
     }
 
@@ -83,18 +75,20 @@ class BookCopyAndBatchIntegrationTest {
         StringBuilder csv = new StringBuilder("title,author,isbn,category,copies\n");
         for (int i = 0; i < 100; i++) {
             String isbn13 = generateValidIsbn13(978010000000L + i);
-            csv.append("Book Title ").append(i + 1)
+            csv.append("Book Title ")
+                    .append(i + 1)
                     .append(",Author Name")
-                    .append(',').append(isbn13)
+                    .append(',')
+                    .append(isbn13)
                     .append(",PROGRAMMING,2\n");
         }
 
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "libib-100.csv",
-                "text/csv",
-                csv.toString().getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file =
+                new MockMultipartFile(
+                        "file",
+                        "libib-100.csv",
+                        "text/csv",
+                        csv.toString().getBytes(StandardCharsets.UTF_8));
 
         mockMvc.perform(multipart("/books/import").file(file).with(librarianJwt()))
                 .andExpect(status().isOk())
@@ -112,7 +106,8 @@ class BookCopyAndBatchIntegrationTest {
 
     @Test
     void shouldHandlePartialFailureCsvImportWithIsbn10XUnicodeAuthorsAndUpsert() throws Exception {
-        String csvContent = """
+        String csvContent =
+                """
                 title,author,isbn,category,copies
                 One Hundred Years of Solitude,Gabriel García Márquez,0-8044-2957-x,FICTION,2
                 Design Patterns,"Erich Gamma, Richard Helm",978-0-201-63361-0,PROGRAMMING,1
@@ -121,12 +116,12 @@ class BookCopyAndBatchIntegrationTest {
                 Invalid Category Row,Valid Author,9780132350884,UNKNOWN_CAT,1
                 """;
 
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "partial.csv",
-                "text/csv",
-                csvContent.getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file =
+                new MockMultipartFile(
+                        "file",
+                        "partial.csv",
+                        "text/csv",
+                        csvContent.getBytes(StandardCharsets.UTF_8));
 
         mockMvc.perform(multipart("/books/import").file(file).with(librarianJwt()))
                 .andExpect(status().isOk())
@@ -151,7 +146,8 @@ class BookCopyAndBatchIntegrationTest {
 
     @Test
     void shouldSupportJsonBatchImportUpsertAndPartialErrors() throws Exception {
-        String jsonBody = """
+        String jsonBody =
+                """
                 [
                   {
                     "title": "Clean Code",
@@ -181,8 +177,7 @@ class BookCopyAndBatchIntegrationTest {
                         post("/books/batch")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(jsonBody)
-                )
+                                .content(jsonBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(3))
                 .andExpect(jsonPath("$.succeededRows").value(2))
@@ -207,15 +202,15 @@ class BookCopyAndBatchIntegrationTest {
                         post("/books")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         {
                                           "title": "Effective Java",
                                           "author": "Joshua Bloch",
                                           "isbn": "9780134685991",
                                           "category": "PROGRAMMING"
                                         }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.totalCopies").value(1))
                 .andExpect(jsonPath("$.availableCopies").value(1));
@@ -226,43 +221,66 @@ class BookCopyAndBatchIntegrationTest {
                         post("/books/{id}/copies", book.getId())
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         { "count": 2 }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.length()").value(2));
 
-        Member m1 = memberRepository.save(new Member("Alice", "alice@test.com", "9000000001", MembershipType.STUDENT));
-        Member m2 = memberRepository.save(new Member("Bob", "bob@test.com", "9000000002", MembershipType.STUDENT));
-        Member m3 = memberRepository.save(new Member("Carol", "carol@test.com", "9000000003", MembershipType.FACULTY));
-        Member m4 = memberRepository.save(new Member("Dave", "dave@test.com", "9000000004", MembershipType.STAFF));
+        Member m1 =
+                memberRepository.save(
+                        new Member(
+                                "Alice", "alice@test.com", "9000000001", MembershipType.STUDENT));
+        Member m2 =
+                memberRepository.save(
+                        new Member("Bob", "bob@test.com", "9000000002", MembershipType.STUDENT));
+        Member m3 =
+                memberRepository.save(
+                        new Member(
+                                "Carol", "carol@test.com", "9000000003", MembershipType.FACULTY));
+        Member m4 =
+                memberRepository.save(
+                        new Member("Dave", "dave@test.com", "9000000004", MembershipType.STAFF));
 
         // Issue 3 copies to 3 members
-        MvcResult firstIssueResult = mockMvc.perform(
-                        post("/issues")
-                                .with(librarianJwt())
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"bookId\":" + book.getId() + ",\"memberId\":" + m1.getId() + "}")
-                )
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.copyId").isNumber())
-                .andReturn();
+        MvcResult firstIssueResult =
+                mockMvc.perform(
+                                post("/issues")
+                                        .with(librarianJwt())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                "{\"bookId\":"
+                                                        + book.getId()
+                                                        + ",\"memberId\":"
+                                                        + m1.getId()
+                                                        + "}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.copyId").isNumber())
+                        .andReturn();
 
         mockMvc.perform(
                         post("/book-issues")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"bookId\":" + book.getId() + ",\"memberId\":" + m2.getId() + "}")
-                )
+                                .content(
+                                        "{\"bookId\":"
+                                                + book.getId()
+                                                + ",\"memberId\":"
+                                                + m2.getId()
+                                                + "}"))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(
                         post("/issues")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"bookId\":" + book.getId() + ",\"memberId\":" + m3.getId() + "}")
-                )
+                                .content(
+                                        "{\"bookId\":"
+                                                + book.getId()
+                                                + ",\"memberId\":"
+                                                + m3.getId()
+                                                + "}"))
                 .andExpect(status().isCreated());
 
         // 4th checkout must fail with 409 Conflict
@@ -270,8 +288,12 @@ class BookCopyAndBatchIntegrationTest {
                         post("/issues")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"bookId\":" + book.getId() + ",\"memberId\":" + m4.getId() + "}")
-                )
+                                .content(
+                                        "{\"bookId\":"
+                                                + book.getId()
+                                                + ",\"memberId\":"
+                                                + m4.getId()
+                                                + "}"))
                 .andExpect(status().isConflict());
 
         // Title shows 3 total, 0 available, status ISSUED
@@ -284,7 +306,8 @@ class BookCopyAndBatchIntegrationTest {
         // Return first issue via POST /issues/{id}/return
         List<BookIssue> issues = bookIssueRepository.findByMemberIdOrderByIssueDateDesc(m1.getId());
         Long firstIssueId = issues.getFirst().getId();
-        assertThat(firstIssueResult.getResponse().getContentAsString()).contains("\"id\":" + firstIssueId);
+        assertThat(firstIssueResult.getResponse().getContentAsString())
+                .contains("\"id\":" + firstIssueId);
 
         mockMvc.perform(post("/issues/{id}/return", firstIssueId).with(librarianJwt()))
                 .andExpect(status().isOk())
@@ -295,19 +318,25 @@ class BookCopyAndBatchIntegrationTest {
                         post("/issues")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"bookId\":" + book.getId() + ",\"memberId\":" + m4.getId() + "}")
-                )
+                                .content(
+                                        "{\"bookId\":"
+                                                + book.getId()
+                                                + ",\"memberId\":"
+                                                + m4.getId()
+                                                + "}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.copyId").value(issues.getFirst().getBookCopy().getId()));
     }
 
     @Test
-    void shouldAllowCheckoutWhenAnotherCopyIsDamagedOrLostAndRestoreOnlyReturnedCopy() throws Exception {
+    void shouldAllowCheckoutWhenAnotherCopyIsDamagedOrLostAndRestoreOnlyReturnedCopy()
+            throws Exception {
         mockMvc.perform(
                         post("/books")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         {
                                           "title": "Clean Architecture",
                                           "author": "Robert C. Martin",
@@ -315,8 +344,7 @@ class BookCopyAndBatchIntegrationTest {
                                           "category": "PROGRAMMING",
                                           "copies": 3
                                         }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.totalCopies").value(3))
                 .andExpect(jsonPath("$.availableCopies").value(3));
@@ -330,8 +358,7 @@ class BookCopyAndBatchIntegrationTest {
                         patch("/books/{id}/copies/{copyId}", book.getId(), copies.get(0).getId())
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"status\":\"DAMAGED\"}")
-                )
+                                .content("{\"status\":\"DAMAGED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DAMAGED"));
 
@@ -339,8 +366,7 @@ class BookCopyAndBatchIntegrationTest {
                         patch("/books/{id}/copies/{copyId}", book.getId(), copies.get(1).getId())
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"status\":\"LOST\"}")
-                )
+                                .content("{\"status\":\"LOST\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("LOST"));
 
@@ -352,18 +378,28 @@ class BookCopyAndBatchIntegrationTest {
                 .andExpect(jsonPath("$.status").value("AVAILABLE"));
 
         // Issue the remaining available copy (copy 2)
-        Member member = memberRepository.save(new Member("Eve", "eve@test.com", "9000000005", MembershipType.STUDENT));
+        Member member =
+                memberRepository.save(
+                        new Member("Eve", "eve@test.com", "9000000005", MembershipType.STUDENT));
         mockMvc.perform(
                         post("/book-issues")
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"bookId\":" + book.getId() + ",\"memberId\":" + member.getId() + "}")
-                )
+                                .content(
+                                        "{\"bookId\":"
+                                                + book.getId()
+                                                + ",\"memberId\":"
+                                                + member.getId()
+                                                + "}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.copyId").value(copies.get(2).getId()));
 
         // Return that copy -> copy 2 becomes AVAILABLE, copies 0 and 1 stay DAMAGED and LOST
-        Long issueId = bookIssueRepository.findByMemberIdOrderByIssueDateDesc(member.getId()).getFirst().getId();
+        Long issueId =
+                bookIssueRepository
+                        .findByMemberIdOrderByIssueDateDesc(member.getId())
+                        .getFirst()
+                        .getId();
         mockMvc.perform(put("/book-issues/{id}/return", issueId).with(librarianJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.issueStatus").value("RETURNED"));
@@ -376,26 +412,30 @@ class BookCopyAndBatchIntegrationTest {
 
     @Test
     void shouldBackfillLegacyBooksAndIssuesIdempotently() {
-        Book legacyBook = bookRepository.save(
-                new Book("Legacy Book", "Legacy Author", "080442957X", BookCategory.HISTORY)
-        );
+        Book legacyBook =
+                bookRepository.save(
+                        new Book(
+                                "Legacy Book",
+                                "Legacy Author",
+                                "080442957X",
+                                BookCategory.HISTORY));
         legacyBook.setStatus(BookStatus.ISSUED);
         bookRepository.save(legacyBook);
 
-        Member member = memberRepository.save(
-                new Member("Frank", "frank@test.com", "9000000006", MembershipType.STUDENT)
-        );
+        Member member =
+                memberRepository.save(
+                        new Member(
+                                "Frank", "frank@test.com", "9000000006", MembershipType.STUDENT));
 
-        BookIssue legacyIssue = bookIssueRepository.save(
-                new BookIssue(
-                        legacyBook,
-                        member,
-                        LocalDate.now().minusDays(2),
-                        LocalDate.now().plusDays(12),
-                        null,
-                        IssueStatus.ISSUED
-                )
-        );
+        BookIssue legacyIssue =
+                bookIssueRepository.save(
+                        new BookIssue(
+                                legacyBook,
+                                member,
+                                LocalDate.now().minusDays(2),
+                                LocalDate.now().plusDays(12),
+                                null,
+                                IssueStatus.ISSUED));
 
         assertThat(bookCopyRepository.countByBookId(legacyBook.getId())).isZero();
         assertThat(legacyIssue.getBookCopy()).isNull();
@@ -403,13 +443,15 @@ class BookCopyAndBatchIntegrationTest {
         // First backfill run
         migrationRunner.backfillMissingCopiesAndIssues();
 
-        List<BookCopy> copiesAfterFirstRun = bookCopyRepository.findByBookIdOrderByIdAsc(legacyBook.getId());
+        List<BookCopy> copiesAfterFirstRun =
+                bookCopyRepository.findByBookIdOrderByIdAsc(legacyBook.getId());
         assertThat(copiesAfterFirstRun).hasSize(1);
         assertThat(copiesAfterFirstRun.getFirst().getStatus()).isEqualTo(BookStatus.ISSUED);
 
         BookIssue linkedIssue = bookIssueRepository.findById(legacyIssue.getId()).orElseThrow();
         assertThat(linkedIssue.getBookCopy()).isNotNull();
-        assertThat(linkedIssue.getBookCopy().getId()).isEqualTo(copiesAfterFirstRun.getFirst().getId());
+        assertThat(linkedIssue.getBookCopy().getId())
+                .isEqualTo(copiesAfterFirstRun.getFirst().getId());
 
         // Second backfill run should be a no-op
         migrationRunner.backfillMissingCopiesAndIssues();
@@ -420,20 +462,21 @@ class BookCopyAndBatchIntegrationTest {
     void shouldEnforceBatchRowLimitGuardrail() throws Exception {
         StringBuilder csv = new StringBuilder("title,author,isbn,category\n");
         for (int i = 0; i < 1001; i++) {
-            csv.append("Title ").append(i)
-                    .append(",Author Name,9780132350884,PROGRAMMING\n");
+            csv.append("Title ").append(i).append(",Author Name,9780132350884,PROGRAMMING\n");
         }
 
-        MockMultipartFile oversizedRowsFile = new MockMultipartFile(
-                "file",
-                "too-many-rows.csv",
-                "text/csv",
-                csv.toString().getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile oversizedRowsFile =
+                new MockMultipartFile(
+                        "file",
+                        "too-many-rows.csv",
+                        "text/csv",
+                        csv.toString().getBytes(StandardCharsets.UTF_8));
 
         mockMvc.perform(multipart("/books/import").file(oversizedRowsFile).with(librarianJwt()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("CSV import exceeds maximum allowed row limit of 1000"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("CSV import exceeds maximum allowed row limit of 1000"));
     }
 
     private static String generateValidIsbn13(long twelveDigitPrefix) {

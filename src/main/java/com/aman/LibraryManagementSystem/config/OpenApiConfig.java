@@ -24,13 +24,8 @@ public class OpenApiConfig {
                                 .version("1.0.0")
                                 .description(
                                         "REST API for managing books, members, "
-                                                + "and book issue/return operations."
-                                )
-                                .license(
-                                        new License()
-                                                .name("MIT License")
-                                )
-                )
+                                                + "and book issue/return operations.")
+                                .license(new License().name("MIT License")))
                 .components(
                         new Components()
                                 .addSecuritySchemes(
@@ -39,12 +34,7 @@ public class OpenApiConfig {
                                                 .name(BEARER_AUTH_SCHEME)
                                                 .type(SecurityScheme.Type.HTTP)
                                                 .scheme("bearer")
-                                                .bearerFormat("JWT")
-                                )
-                )
-                .addSecurityItem(
-                        new SecurityRequirement()
-                                .addList(BEARER_AUTH_SCHEME)
-                );
+                                                .bearerFormat("JWT")))
+                .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH_SCHEME));
     }
 }

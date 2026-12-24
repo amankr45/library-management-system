@@ -7,7 +7,9 @@ import org.springframework.http.HttpStatus;
 public class MemberNotActiveException extends DomainException {
 
     public MemberNotActiveException(Long memberId, MemberStatus status) {
-        super(HttpStatus.CONFLICT, "Member with id : " + memberId + " is not active (current status: " + status + ")");
+        super(
+                HttpStatus.CONFLICT,
+                "Member with id : " + memberId + " is not active (current status: " + status + ")");
     }
 
     public MemberNotActiveException(String message) {

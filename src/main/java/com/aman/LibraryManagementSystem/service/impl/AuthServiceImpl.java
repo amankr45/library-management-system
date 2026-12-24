@@ -30,8 +30,7 @@ public class AuthServiceImpl implements AuthService {
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
             GoogleAuthService googleAuthService,
-            JwtService jwtService
-    ) {
+            JwtService jwtService) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.googleAuthService = googleAuthService;
@@ -44,21 +43,17 @@ public class AuthServiceImpl implements AuthService {
         Authentication authentication =
                 authenticationManager.authenticate(
                         new UsernamePasswordAuthenticationToken(
-                                request.getEmail(),
-                                request.getPassword()
-                        )
-                );
+                                request.getEmail(), request.getPassword()));
 
-        UserDetails userDetails =
-                (UserDetails) authentication.getPrincipal();
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
 
         User user =
-                userRepository.findByEmail(userDetails.getUsername())
+                userRepository
+                        .findByEmail(userDetails.getUsername())
                         .orElseThrow(
-                                () -> new IllegalStateException(
-                                        "Authenticated user was not found."
-                                )
-                        );
+                                () ->
+                                        new IllegalStateException(
+                                                "Authenticated user was not found."));
 
         String token = jwtService.generateToken(user);
 
@@ -67,52 +62,33 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(readOnly = true)
-    public AuthResponse googleLogin(
-            GoogleLoginRequest request
-    ) {
+    public AuthResponse googleLogin(GoogleLoginRequest request) {
 
-        GoogleUserResponse googleUser =
-                googleAuthService.verifyGoogleToken(
-                        request.getToken()
-                );
+        GoogleUserResponse googleUser = googleAuthService.verifyGoogleToken(request.getToken());
 
         User user =
-                userRepository.findByGoogleId(
-                        googleUser.getGoogleId()
-                ).orElseThrow(
-                        () -> new AccessDeniedException(
-                                "Google account is not linked to an authorized user."
-                        )
-                );
+                userRepository
+                        .findByGoogleId(googleUser.getGoogleId())
+                        .orElseThrow(
+                                () ->
+                                        new AccessDeniedException(
+                                                "Google account is not linked to an authorized user."));
 
         if (!user.isEnabled()) {
-            throw new DisabledException(
-                    "User account is disabled."
-            );
+            throw new DisabledException("User account is disabled.");
         }
 
-        String token =
-                jwtService.generateToken(user);
+        String token = jwtService.generateToken(user);
 
         return buildAuthResponse(user, token);
     }
 
-    private AuthResponse buildAuthResponse(
-            User user,
-            String token
-    ) {
+    private AuthResponse buildAuthResponse(User user, String token) {
 
         AuthResponse.UserResponse userResponse =
                 new AuthResponse.UserResponse(
-                        user.getId(),
-                        user.getName(),
-                        user.getEmail(),
-                        user.getRole()
-                );
+                        user.getId(), user.getName(), user.getEmail(), user.getRole());
 
-        return new AuthResponse(
-                token,
-                userResponse
-        );
+        return new AuthResponse(token, userResponse);
     }
 }

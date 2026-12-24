@@ -1,8 +1,7 @@
 package com.aman.LibraryManagementSystem.config;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
 import java.math.BigDecimal;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "library.circulation")
 public class CirculationProperties {

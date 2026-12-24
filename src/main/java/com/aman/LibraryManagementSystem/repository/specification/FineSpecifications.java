@@ -6,8 +6,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 public final class FineSpecifications {
 
-    private FineSpecifications() {
-    }
+    private FineSpecifications() {}
 
     public static Specification<Fine> hasMemberId(Long memberId) {
         if (memberId == null) {
@@ -23,7 +22,6 @@ public final class FineSpecifications {
             return Specification.unrestricted();
         }
 
-        return (root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(root.get("status"), status);
+        return (root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("status"), status);
     }
 }

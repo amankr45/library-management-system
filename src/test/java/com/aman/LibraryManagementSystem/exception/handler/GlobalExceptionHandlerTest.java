@@ -1,5 +1,13 @@
 package com.aman.LibraryManagementSystem.exception.handler;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.DomainException;
@@ -19,6 +27,8 @@ import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException
 import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,17 +43,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.function.Supplier;
-import java.util.stream.Stream;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 class GlobalExceptionHandlerTest {
 
     private MockMvc mockMvc;
@@ -51,19 +50,17 @@ class GlobalExceptionHandlerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders
-                .standaloneSetup(new TestController())
-                .setControllerAdvice(new GlobalExceptionHandler())
-                .build();
+        mockMvc =
+                MockMvcBuilders.standaloneSetup(new TestController())
+                        .setControllerAdvice(new GlobalExceptionHandler())
+                        .build();
     }
 
     @ParameterizedTest
     @MethodSource("domainExceptions")
     void shouldMapDomainExceptionsToExpectedHttpStatusAndErrorResponse(
-            DomainException exception,
-            HttpStatus expectedStatus,
-            String expectedMessage
-    ) throws Exception {
+            DomainException exception, HttpStatus expectedStatus, String expectedMessage)
+            throws Exception {
         assertInstanceOf(RuntimeException.class, exception);
         assertEquals(expectedStatus, exception.getStatus());
         assertEquals(expectedMessage, exception.getMessage());
@@ -96,9 +93,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void shouldRejectNullHttpStatusInDomainException() {
         assertThrows(
-                NullPointerException.class,
-                () -> new NullStatusDomainException("Null status")
-        );
+                NullPointerException.class, () -> new NullStatusDomainException("Null status"));
     }
 
     @Test
@@ -106,8 +101,7 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(
                         post("/test/validate")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"name\": \"\"}")
-                )
+                                .content("{\"name\": \"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("Bad Request"))
@@ -121,79 +115,63 @@ class GlobalExceptionHandlerTest {
                 Arguments.of(
                         new BookNotFoundException(42L),
                         HttpStatus.NOT_FOUND,
-                        "Book not found : 42"
-                ),
+                        "Book not found : 42"),
                 Arguments.of(
                         new MemberNotFoundException(7L),
                         HttpStatus.NOT_FOUND,
-                        "Member not found with id : 7"
-                ),
+                        "Member not found with id : 7"),
                 Arguments.of(
                         new BookIssueNotFoundException(99L),
                         HttpStatus.NOT_FOUND,
-                        "Book issue not found with id : 99"
-                ),
+                        "Book issue not found with id : 99"),
                 Arguments.of(
                         new DuplicateBookException("ISBN already exists"),
                         HttpStatus.CONFLICT,
-                        "ISBN already exists"
-                ),
+                        "ISBN already exists"),
                 Arguments.of(
                         new DuplicateMemberException("aman@test.com"),
                         HttpStatus.CONFLICT,
-                        "Member with 'aman@test.com' already exists."
-                ),
+                        "Member with 'aman@test.com' already exists."),
                 Arguments.of(
                         new BookAlreadyIssuedException("Book is already issued"),
                         HttpStatus.CONFLICT,
-                        "Book is already issued"
-                ),
+                        "Book is already issued"),
                 Arguments.of(
                         new BookAlreadyReturnedException("Book is already returned"),
                         HttpStatus.CONFLICT,
-                        "Book is already returned"
-                ),
+                        "Book is already returned"),
                 Arguments.of(
                         new MemberNotActiveException(5L, MemberStatus.SUSPENDED),
                         HttpStatus.CONFLICT,
-                        "Member with id : 5 is not active (current status: SUSPENDED)"
-                ),
+                        "Member with id : 5 is not active (current status: SUSPENDED)"),
                 Arguments.of(
                         new MemberNotActiveException("Member is suspended"),
                         HttpStatus.CONFLICT,
-                        "Member is suspended"
-                ),
+                        "Member is suspended"),
                 Arguments.of(
                         new BorrowingLimitExceededException("Borrowing limit reached"),
                         HttpStatus.CONFLICT,
-                        "Borrowing limit reached"
-                ),
+                        "Borrowing limit reached"),
                 Arguments.of(
                         new RenewalNotAllowedException("Renewal limit reached"),
                         HttpStatus.CONFLICT,
-                        "Renewal limit reached"
-                ),
+                        "Renewal limit reached"),
                 Arguments.of(
                         new CirculationPolicyNotFoundException(MembershipType.STUDENT),
                         HttpStatus.NOT_FOUND,
-                        "Circulation policy not found for membership type : STUDENT"
-                ),
+                        "Circulation policy not found for membership type : STUDENT"),
                 Arguments.of(
                         new FineNotFoundException(11L),
                         HttpStatus.NOT_FOUND,
-                        "Fine not found with id : 11"
-                ),
+                        "Fine not found with id : 11"),
                 Arguments.of(
                         new FineAlreadySettledException("Fine already paid"),
                         HttpStatus.CONFLICT,
-                        "Fine already paid"
-                ),
+                        "Fine already paid"),
                 Arguments.of(
                         new ResourceInUseException("Resource is in use"),
                         HttpStatus.CONFLICT,
-                        "Resource is in use"
-                )
-        );
+                        "Resource is in use"));
     }
 
     private static class CustomDomainException extends DomainException {

@@ -1,8 +1,7 @@
 package com.aman.LibraryManagementSystem.exception;
 
-import org.springframework.http.HttpStatus;
-
 import java.util.Objects;
+import org.springframework.http.HttpStatus;
 
 public abstract class DomainException extends RuntimeException {
 
