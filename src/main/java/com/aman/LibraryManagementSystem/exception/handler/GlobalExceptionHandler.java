@@ -1,26 +1,13 @@
 package com.aman.LibraryManagementSystem.exception.handler;
 
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
-import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
+import com.aman.LibraryManagementSystem.exception.DomainException;
 import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
-import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
-import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
-import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
-import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
-import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
-import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
-import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
-import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
-import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
-import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
-import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
-import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
-import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -58,41 +45,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BookCopyNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleBookCopyNotFoundException(
             BookCopyNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(DuplicateBarcodeException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBarcodeException(
-            DuplicateBarcodeException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler({InvalidBookCopyStatusException.class, InvalidBatchImportException.class})
-    public ResponseEntity<ErrorResponse> handleInvalidBookOperationException(
-            RuntimeException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(DuplicateBookException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBookException(
-            DuplicateBookException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(DuplicateMemberException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateMemberException(
-            DuplicateMemberException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(MemberNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleMemberNotFoundException(
-            MemberNotFoundException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
     }
@@ -283,12 +235,6 @@ public class GlobalExceptionHandler {
                                 HttpStatus.INTERNAL_SERVER_ERROR,
                                 "An unexpected error occurred. Please try again later.",
                                 request));
-    }
-
-    private ResponseEntity<ErrorResponse> buildErrorResponseEntity(
-            HttpStatus status, Exception exception, HttpServletRequest request) {
-        return ResponseEntity.status(status)
-                .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
     private ErrorResponse buildErrorResponse(

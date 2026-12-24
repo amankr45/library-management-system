@@ -14,6 +14,8 @@ public interface MemberService {
 
     PageResponse<MemberResponse> getAllMembers(Pageable pageable);
 
+    CursorPageResponse<MemberResponse> getAllMembers(String cursor, Integer limit);
+
     MemberResponse updateMember(Long id, MemberRequest request);
 
     MemberResponse updateMemberStatus(Long id, MemberStatus status);

@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.controller;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
@@ -80,6 +81,7 @@ public class BookIssueController {
                     issueDate,desc).
                     """)
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<PageResponse<BookIssueResponse>> getAllBookIssues(
             @RequestParam(required = false) IssueStatus status,
             @RequestParam(required = false) Long memberId,
@@ -102,6 +104,7 @@ public class BookIssueController {
                     "Retrieves a keyset cursor-paginated slice of book issue records, ordered"
                             + " newest first by issueDate and id.")
     @GetMapping(params = "cursor")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<CursorPageResponse<BookIssueResponse>> getAllBookIssuesByCursor(
             @Parameter(
                             description =
@@ -126,6 +129,7 @@ public class BookIssueController {
                     "Retrieves the first keyset cursor-paginated slice of book issue records,"
                             + " ordered newest first by issueDate and id.")
     @GetMapping(params = {"limit", "!cursor"})
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<CursorPageResponse<BookIssueResponse>> getAllBookIssuesByLimit(
             @Parameter(
                             description =
@@ -174,10 +178,61 @@ public class BookIssueController {
                     max 100) query parameters.
                     """)
     @GetMapping("/member/{memberId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<PageResponse<BookIssueResponse>> getBookIssueHistoryByMember(
             @PathVariable Long memberId, @PageableDefault(size = 20) Pageable pageable) {
         PageResponse<BookIssueResponse> response =
                 bookIssueService.getBookIssueHistoryByMember(memberId, pageable);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Get member issue history (cursor-paginated)",
+            description =
+                    "Retrieves a keyset cursor-paginated slice of book issues belonging to one"
+                            + " member, ordered newest first by issueDate and id.")
+    @GetMapping(value = "/member/{memberId}", params = "cursor")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>>
+            getBookIssueHistoryByMemberByCursor(
+                    @PathVariable Long memberId,
+                    @Parameter(
+                                    description =
+                                            "Opaque cursor token returned as nextCursor from a"
+                                                    + " previous response")
+                            @RequestParam
+                            String cursor,
+                    @Parameter(
+                                    description =
+                                            "Maximum number of items to return (default 20, capped"
+                                                    + " at 100)")
+                            @RequestParam(required = false)
+                            Integer limit) {
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getBookIssueHistoryByMember(memberId, cursor, limit);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Get first page of member issue history (cursor-paginated)",
+            description =
+                    "Retrieves the first keyset cursor-paginated slice of book issues belonging to"
+                            + " one member, ordered newest first by issueDate and id.")
+    @GetMapping(
+            value = "/member/{memberId}",
+            params = {"limit", "!cursor"})
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getBookIssueHistoryByMemberByLimit(
+            @PathVariable Long memberId,
+            @Parameter(
+                            description =
+                                    "Maximum number of items to return (default 20, capped at 100)")
+                    @RequestParam
+                    Integer limit) {
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getBookIssueHistoryByMember(memberId, null, limit);
 
         return ResponseEntity.ok(response);
     }
@@ -192,10 +247,59 @@ public class BookIssueController {
                     parameters.
                     """)
     @GetMapping("/book/{bookId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<PageResponse<BookIssueResponse>> getBookIssueHistoryByBook(
             @PathVariable Long bookId, @PageableDefault(size = 20) Pageable pageable) {
         PageResponse<BookIssueResponse> response =
                 bookIssueService.getBookIssueHistoryByBook(bookId, pageable);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Get book issue history (cursor-paginated)",
+            description =
+                    "Retrieves a keyset cursor-paginated slice of issue records for one book,"
+                            + " ordered newest first by issueDate and id.")
+    @GetMapping(value = "/book/{bookId}", params = "cursor")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getBookIssueHistoryByBookByCursor(
+            @PathVariable Long bookId,
+            @Parameter(
+                            description =
+                                    "Opaque cursor token returned as nextCursor from a previous"
+                                            + " response")
+                    @RequestParam
+                    String cursor,
+            @Parameter(
+                            description =
+                                    "Maximum number of items to return (default 20, capped at 100)")
+                    @RequestParam(required = false)
+                    Integer limit) {
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getBookIssueHistoryByBook(bookId, cursor, limit);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Get first page of book issue history (cursor-paginated)",
+            description =
+                    "Retrieves the first keyset cursor-paginated slice of issue records for one"
+                            + " book, ordered newest first by issueDate and id.")
+    @GetMapping(
+            value = "/book/{bookId}",
+            params = {"limit", "!cursor"})
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getBookIssueHistoryByBookByLimit(
+            @PathVariable Long bookId,
+            @Parameter(
+                            description =
+                                    "Maximum number of items to return (default 20, capped at 100)")
+                    @RequestParam
+                    Integer limit) {
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getBookIssueHistoryByBook(bookId, null, limit);
 
         return ResponseEntity.ok(response);
     }

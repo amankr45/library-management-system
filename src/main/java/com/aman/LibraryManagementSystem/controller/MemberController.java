@@ -54,10 +54,49 @@ public class MemberController {
                     page, size (default 20, max 100), and sort query parameters.
                     """)
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public PageResponse<MemberResponse> getAllMembers(
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC)
                     Pageable pageable) {
         return memberService.getAllMembers(pageable);
+    }
+
+    @Operation(
+            summary = "Get all members (cursor-paginated)",
+            description =
+                    "Retrieves a keyset cursor-paginated slice of registered library members"
+                            + " ordered by ascending ID.")
+    @GetMapping(params = "cursor")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public CursorPageResponse<MemberResponse> getAllMembersByCursor(
+            @Parameter(
+                            description =
+                                    "Opaque cursor token returned as nextCursor from a previous"
+                                            + " response")
+                    @RequestParam
+                    String cursor,
+            @Parameter(
+                            description =
+                                    "Maximum number of items to return (default 20, capped at 100)")
+                    @RequestParam(required = false)
+                    Integer limit) {
+        return memberService.getAllMembers(cursor, limit);
+    }
+
+    @Operation(
+            summary = "Get first page of members (cursor-paginated)",
+            description =
+                    "Retrieves the first keyset cursor-paginated slice of registered library"
+                            + " members ordered by ascending ID.")
+    @GetMapping(params = {"limit", "!cursor"})
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public CursorPageResponse<MemberResponse> getAllMembersByLimit(
+            @Parameter(
+                            description =
+                                    "Maximum number of items to return (default 20, capped at 100)")
+                    @RequestParam
+                    Integer limit) {
+        return memberService.getAllMembers(null, limit);
     }
 
     @Operation(

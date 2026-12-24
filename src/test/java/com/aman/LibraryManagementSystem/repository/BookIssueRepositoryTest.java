@@ -277,10 +277,11 @@ class BookIssueRepositoryTest {
                         "idx_book_issues_book_issue_date",
                         "idx_book_issues_issue_date");
         assertThat(indexes.get("idx_book_issues_member_issue_date"))
-                .contains("member_id", "issue_date DESC");
+                .contains("member_id", "issue_date DESC", "id DESC");
         assertThat(indexes.get("idx_book_issues_book_issue_date"))
-                .contains("book_id", "issue_date DESC");
-        assertThat(indexes.get("idx_book_issues_issue_date")).contains("issue_date DESC");
+                .contains("book_id", "issue_date DESC", "id DESC");
+        assertThat(indexes.get("idx_book_issues_issue_date"))
+                .contains("issue_date DESC", "id DESC");
     }
 
     @Test

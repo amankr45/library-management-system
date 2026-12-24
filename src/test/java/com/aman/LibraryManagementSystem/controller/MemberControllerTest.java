@@ -167,6 +167,54 @@ class MemberControllerTest {
     }
 
     @Test
+    void shouldGetAllMembersByCursorAndLimitSuccessfully() throws Exception {
+        CursorPageResponse<MemberResponse> cursorPage =
+                new CursorPageResponse<>(List.of(createMemberResponse()), 1, true, "bTox");
+
+        when(memberService.getAllMembers("bTow", 10)).thenReturn(cursorPage);
+
+        mockMvc.perform(
+                        get("/members")
+                                .param("cursor", "bTow")
+                                .param("limit", "10")
+                                .with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.nextCursor").value("bTox"));
+
+        verify(memberService).getAllMembers("bTow", 10);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenMemberCursorIsInvalid() throws Exception {
+        when(memberService.getAllMembers("invalid!", null))
+                .thenThrow(new InvalidCursorException("Invalid cursor token."));
+
+        mockMvc.perform(
+                        get("/members")
+                                .param("cursor", "invalid!")
+                                .with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid cursor token."));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenMemberLimitIsInvalid() throws Exception {
+        when(memberService.getAllMembers(null, 0))
+                .thenThrow(
+                        new InvalidPaginationParameterException(
+                                "Limit must be a positive integer."));
+
+        mockMvc.perform(get("/members").param("limit", "0").with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Limit must be a positive integer."));
+    }
+
+    @Test
     void shouldUpdateMemberSuccessfully() throws Exception {
 
         MemberResponse response = createMemberResponse();
