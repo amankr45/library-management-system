@@ -1,49 +1,43 @@
 package com.aman.LibraryManagementSystem.mapper;
 
-import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
-import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import org.springframework.stereotype.Component;
 
 @Component
 public class BookIssueMapper {
 
     public BookIssue toEntity(
-            BookIssueRequest request,
             Book book,
             Member member,
             LocalDate issueDate,
             LocalDate dueDate,
-            IssueStatus issueStatus
-    ){
+            IssueStatus issueStatus) {
         return new BookIssue(book, null, member, issueDate, dueDate, null, issueStatus);
     }
 
     public BookIssue toEntity(
-            BookIssueRequest request,
             Book book,
             BookCopy bookCopy,
             Member member,
             LocalDate issueDate,
             LocalDate dueDate,
-            IssueStatus issueStatus
-    ){
+            IssueStatus issueStatus) {
         return new BookIssue(book, bookCopy, member, issueDate, dueDate, null, issueStatus);
     }
 
-    public BookIssueResponse toResponse(BookIssue bookIssue){
-        BigDecimal fineAmount = bookIssue.getFineAmount() != null
-                ? bookIssue.getFineAmount()
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    public BookIssueResponse toResponse(BookIssue bookIssue) {
+        BigDecimal fineAmount =
+                bookIssue.getFineAmount() != null
+                        ? bookIssue.getFineAmount()
+                        : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
         return new BookIssueResponse(
                 bookIssue.getId(),
@@ -55,16 +49,14 @@ public class BookIssueMapper {
                 bookIssue.getIssueStatus(),
                 bookIssue.getOverdueDays(),
                 fineAmount,
-                bookIssue.isFinePaid()
-        );
+                bookIssue.isFinePaid());
     }
 
     public BookIssueResponse toResponse(
             BookIssue bookIssue,
             IssueStatus effectiveStatus,
             int effectiveOverdueDays,
-            BigDecimal effectiveFineAmount
-    ){
+            BigDecimal effectiveFineAmount) {
         BookCopy copy = bookIssue.getBookCopy();
         return new BookIssueResponse(
                 bookIssue.getId(),
@@ -79,7 +71,6 @@ public class BookIssueMapper {
                 overdueDays,
                 fineAmount,
                 fineStatus,
-                bookIssue.getRenewalCount()
-        );
+                bookIssue.getRenewalCount());
     }
 }

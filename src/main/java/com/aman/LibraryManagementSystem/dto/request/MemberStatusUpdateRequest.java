@@ -8,8 +8,7 @@ public class MemberStatusUpdateRequest {
     @NotNull(message = "Member status is required.")
     private MemberStatus status;
 
-    public MemberStatusUpdateRequest() {
-    }
+    public MemberStatusUpdateRequest() {}
 
     public MemberStatusUpdateRequest(MemberStatus status) {
         this.status = status;

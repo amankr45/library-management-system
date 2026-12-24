@@ -29,8 +29,13 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
-import com.aman.LibraryManagementSystem.repository.specification.BookIssueSpecifications;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -38,26 +43,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-
 @Service
 public class BookIssueServiceImpl implements BookIssueService {
 
-    private static final List<IssueStatus> ACTIVE_ISSUE_STATUSES = List.of(
-            IssueStatus.ISSUED,
-            IssueStatus.OVERDUE
-    );
-    private static final BigDecimal ZERO_AMOUNT =
-            BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    private static final List<IssueStatus> ACTIVE_ISSUE_STATUSES =
+            List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE);
+    private static final BigDecimal ZERO_AMOUNT = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
     private final BookIssueRepository bookIssueRepository;
     private final BookRepository bookRepository;
@@ -75,8 +66,7 @@ public class BookIssueServiceImpl implements BookIssueService {
             MemberRepository memberRepository,
             BookIssueMapper bookIssueMapper,
             Clock clock,
-            FineProperties fineProperties
-    ){
+            FineProperties fineProperties) {
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
         this.bookCopyRepository = bookCopyRepository;
@@ -89,43 +79,39 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional
-    public BookIssueResponse issueBook(BookIssueRequest request){
-        Book book = bookRepository.findById(request.getBookId())
-                .orElseThrow(() ->
-                        new BookNotFoundException(
-                                request.getBookId()
-                        )
-                );
+    public BookIssueResponse issueBook(BookIssueRequest request) {
+        Book book =
+                bookRepository
+                        .findById(request.getBookId())
+                        .orElseThrow(() -> new BookNotFoundException(request.getBookId()));
 
-        Member member = memberRepository.findById(request.getMemberId())
-                .orElseThrow(() ->
-                        new MemberNotFoundException(
-                                request.getMemberId()
-                        )
-                );
+        Member member =
+                memberRepository
+                        .findById(request.getMemberId())
+                        .orElseThrow(() -> new MemberNotFoundException(request.getMemberId()));
 
         BookCopy selectedCopy;
         if (request.getCopyId() != null) {
-            selectedCopy = bookCopyRepository
-                    .findByIdAndBookIdForUpdate(request.getCopyId(), request.getBookId())
-                    .orElseThrow(() -> new BookCopyNotFoundException(request.getBookId(), request.getCopyId()));
+            selectedCopy =
+                    bookCopyRepository
+                            .findByIdAndBookIdForUpdate(request.getCopyId(), request.getBookId())
+                            .orElseThrow(
+                                    () ->
+                                            new BookCopyNotFoundException(
+                                                    request.getBookId(), request.getCopyId()));
 
             if (selectedCopy.getStatus() != BookStatus.AVAILABLE) {
                 throw new BookAlreadyIssuedException(
                         "Book copy cannot be issued because its current status is : "
-                                + selectedCopy.getStatus()
-                );
+                                + selectedCopy.getStatus());
             }
         } else {
-            List<BookCopy> availableCopies = bookCopyRepository.findByBookIdAndStatusForUpdate(
-                    request.getBookId(),
-                    BookStatus.AVAILABLE,
-                    PageRequest.of(0, 1)
-            );
+            List<BookCopy> availableCopies =
+                    bookCopyRepository.findByBookIdAndStatusForUpdate(
+                            request.getBookId(), BookStatus.AVAILABLE, PageRequest.of(0, 1));
             if (availableCopies.isEmpty()) {
                 throw new BookAlreadyIssuedException(
-                        "No available copies to issue for book : " + request.getBookId()
-                );
+                        "No available copies to issue for book : " + request.getBookId());
             }
             selectedCopy = availableCopies.getFirst();
         }
@@ -136,31 +122,24 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         MembershipType membershipType = member.getMembershipType();
 
-        long activeLoanCount = bookIssueRepository.countByMemberIdAndIssueStatusIn(
-                request.getMemberId(),
-                ACTIVE_ISSUE_STATUSES
-        );
+        long activeLoanCount =
+                bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        request.getMemberId(), ACTIVE_ISSUE_STATUSES);
 
         if (activeLoanCount >= membershipType.getMaxActiveLoans()) {
             throw new BorrowingLimitExceededException(
-                    "Member with id : " + request.getMemberId()
+                    "Member with id : "
+                            + request.getMemberId()
                             + " has reached the maximum active loan limit of "
-                            + membershipType.getMaxActiveLoans()
-            );
+                            + membershipType.getMaxActiveLoans());
         }
 
         LocalDate issueDate = LocalDate.now(clock);
         LocalDate dueDate = issueDate.plusDays(membershipType.getLoanDurationDays());
 
-        BookIssue bookIssue = bookIssueMapper.toEntity(
-                request,
-                book,
-                selectedCopy,
-                member,
-                issueDate,
-                dueDate,
-                IssueStatus.ISSUED
-        );
+        BookIssue bookIssue =
+                bookIssueMapper.toEntity(
+                        book, selectedCopy, member, issueDate, dueDate, IssueStatus.ISSUED);
 
         selectedCopy.setStatus(BookStatus.ISSUED);
         bookCopyRepository.save(selectedCopy);
@@ -169,26 +148,20 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
 
-        return bookIssueMapper.toResponse(
-                savedBookIssue,
-                0L,
-                ZERO_AMOUNT,
-                null
-        );
+        return bookIssueMapper.toResponse(savedBookIssue, 0L, ZERO_AMOUNT, null);
     }
 
     @Override
     @Transactional
-    public BookIssueResponse returnBook(Long issueId){
-        BookIssue bookIssue = bookIssueRepository.findById(issueId)
-                .orElseThrow(() ->
-                        new BookIssueNotFoundException(issueId)
-                );
+    public BookIssueResponse returnBook(Long issueId) {
+        BookIssue bookIssue =
+                bookIssueRepository
+                        .findById(issueId)
+                        .orElseThrow(() -> new BookIssueNotFoundException(issueId));
 
-        if(bookIssue.getIssueStatus() == IssueStatus.RETURNED){
+        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
             throw new BookAlreadyReturnedException(
-                    "Book issue has already been returned with id : " + issueId
-            );
+                    "Book issue has already been returned with id : " + issueId);
         }
 
         LocalDate returnDate = LocalDate.now(clock);
@@ -217,32 +190,29 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         FineStatus fineStatus = null;
         if (calculation.fineAmount().compareTo(BigDecimal.ZERO) > 0) {
-            Fine existingFine = savedBookIssue.getId() != null
-                    ? fineRepository.findByBookIssueId(savedBookIssue.getId()).orElse(null)
-                    : null;
+            Fine existingFine =
+                    savedBookIssue.getId() != null
+                            ? fineRepository.findByBookIssueId(savedBookIssue.getId()).orElse(null)
+                            : null;
 
             if (existingFine != null) {
                 fineStatus = existingFine.getStatus();
             } else {
-                Fine fine = new Fine(
-                        savedBookIssue,
-                        savedBookIssue.getMember(),
-                        calculation.overdueDays(),
-                        calculation.fineAmount(),
-                        FineStatus.UNPAID,
-                        returnDate
-                );
+                Fine fine =
+                        new Fine(
+                                savedBookIssue,
+                                savedBookIssue.getMember(),
+                                calculation.overdueDays(),
+                                calculation.fineAmount(),
+                                FineStatus.UNPAID,
+                                returnDate);
                 Fine savedFine = fineRepository.save(fine);
                 fineStatus = savedFine != null ? savedFine.getStatus() : FineStatus.UNPAID;
             }
         }
 
         return bookIssueMapper.toResponse(
-                savedBookIssue,
-                calculation.overdueDays(),
-                calculation.fineAmount(),
-                fineStatus
-        );
+                savedBookIssue, calculation.overdueDays(), calculation.fineAmount(), fineStatus);
     }
 
     private void syncBookDerivedStatus(Book book) {
@@ -253,28 +223,33 @@ public class BookIssueServiceImpl implements BookIssueService {
     @Override
     @Transactional
     public BookIssueResponse renewBook(Long issueId) {
-        BookIssue bookIssue = bookIssueRepository.findById(issueId)
-                .orElseThrow(() -> new BookIssueNotFoundException(issueId));
+        BookIssue bookIssue =
+                bookIssueRepository
+                        .findById(issueId)
+                        .orElseThrow(() -> new BookIssueNotFoundException(issueId));
 
         if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
             throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId + " because it has already been returned."
-            );
+                    "Cannot renew book issue with id : "
+                            + issueId
+                            + " because it has already been returned.");
         }
 
         if (bookIssue.getIssueStatus() == IssueStatus.OVERDUE
                 || bookIssue.getIssueStatus() != IssueStatus.ISSUED) {
             throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId + " because its current status is : "
-                            + bookIssue.getIssueStatus()
-            );
+                    "Cannot renew book issue with id : "
+                            + issueId
+                            + " because its current status is : "
+                            + bookIssue.getIssueStatus());
         }
 
         LocalDate today = LocalDate.now(clock);
         if (bookIssue.getDueDate() != null && bookIssue.getDueDate().isBefore(today)) {
             throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId + " because it is past its due date."
-            );
+                    "Cannot renew book issue with id : "
+                            + issueId
+                            + " because it is past its due date.");
         }
 
         Member member = bookIssue.getMember();
@@ -286,13 +261,15 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         if (bookIssue.getRenewalCount() >= membershipType.getMaxRenewals()) {
             throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId
+                    "Cannot renew book issue with id : "
+                            + issueId
                             + " because the maximum renewal limit of "
-                            + membershipType.getMaxRenewals() + " has been reached."
-            );
+                            + membershipType.getMaxRenewals()
+                            + " has been reached.");
         }
 
-        bookIssue.setDueDate(bookIssue.getDueDate().plusDays(membershipType.getRenewalDurationDays()));
+        bookIssue.setDueDate(
+                bookIssue.getDueDate().plusDays(membershipType.getRenewalDurationDays()));
         bookIssue.setRenewalCount(bookIssue.getRenewalCount() + 1);
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
@@ -302,58 +279,54 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getAllBookIssues(){
-        return bookIssueRepository.findAll()
-                .stream()
+    public List<BookIssueResponse> getAllBookIssues() {
+        return bookIssueRepository.findAll().stream()
                 .map(this::toResponseWithOverdueStatus)
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssuesByStatus(IssueStatus status){
+    public List<BookIssueResponse> getBookIssuesByStatus(IssueStatus status) {
         if (status == null) {
             return getAllBookIssues();
         }
 
         LocalDate today = LocalDate.now(clock);
 
-        List<BookIssue> issues = switch (status) {
-            case OVERDUE -> bookIssueRepository
-                    .findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(today);
-            case ISSUED -> bookIssueRepository
-                    .findByIssueStatusAndReturnDateIsNullAndDueDateGreaterThanEqual(
-                            IssueStatus.ISSUED,
-                            today
-                    );
-            case RETURNED -> bookIssueRepository
-                    .findByIssueStatus(IssueStatus.RETURNED);
-        };
+        List<BookIssue> issues =
+                switch (status) {
+                    case OVERDUE ->
+                            bookIssueRepository
+                                    .findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(today);
+                    case ISSUED ->
+                            bookIssueRepository
+                                    .findByIssueStatusAndReturnDateIsNullAndDueDateGreaterThanEqual(
+                                            IssueStatus.ISSUED, today);
+                    case RETURNED -> bookIssueRepository.findByIssueStatus(IssueStatus.RETURNED);
+                };
 
-        return issues.stream()
-                .map(this::toResponseWithOverdueStatus)
-                .toList();
+        return issues.stream().map(this::toResponseWithOverdueStatus).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public BookIssuePageResponse getOverdueBookIssues(Pageable pageable){
+    public BookIssuePageResponse getOverdueBookIssues(Pageable pageable) {
         LocalDate today = LocalDate.now(clock);
-        Pageable effectivePageable = pageable.getSort().isSorted()
-                ? pageable
-                : PageRequest.of(
-                        pageable.getPageNumber(),
-                        pageable.getPageSize(),
-                        Sort.by(Sort.Direction.ASC, "dueDate")
-                );
+        Pageable effectivePageable =
+                pageable.getSort().isSorted()
+                        ? pageable
+                        : PageRequest.of(
+                                pageable.getPageNumber(),
+                                pageable.getPageSize(),
+                                Sort.by(Sort.Direction.ASC, "dueDate"));
 
-        Page<BookIssue> overduePage = bookIssueRepository
-                .findByReturnDateIsNullAndDueDateBefore(today, effectivePageable);
+        Page<BookIssue> overduePage =
+                bookIssueRepository.findByReturnDateIsNullAndDueDateBefore(
+                        today, effectivePageable);
 
-        List<BookIssueResponse> content = overduePage.getContent()
-                .stream()
-                .map(this::toResponseWithOverdueStatus)
-                .toList();
+        List<BookIssueResponse> content =
+                overduePage.getContent().stream().map(this::toResponseWithOverdueStatus).toList();
 
         return new BookIssuePageResponse(
                 content,
@@ -362,48 +335,39 @@ public class BookIssueServiceImpl implements BookIssueService {
                 overduePage.getTotalElements(),
                 overduePage.getTotalPages(),
                 overduePage.isFirst(),
-                overduePage.isLast()
-        );
+                overduePage.isLast());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public BookIssueResponse getBookIssueById(Long issueId){
+    public BookIssueResponse getBookIssueById(Long issueId) {
 
-        BookIssue bookIssue = bookIssueRepository.findById(issueId)
-                .orElseThrow(() ->
-                    new BookIssueNotFoundException(issueId)
-                );
+        BookIssue bookIssue =
+                bookIssueRepository
+                        .findById(issueId)
+                        .orElseThrow(() -> new BookIssueNotFoundException(issueId));
 
         return toResponseWithOverdueStatus(bookIssue);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId){
-        memberRepository.findById(memberId)
-                .orElseThrow(() ->
-                    new MemberNotFoundException(memberId)
-                );
+    public List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId) {
+        memberRepository
+                .findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
 
-        return bookIssueRepository
-                .findByMemberIdOrderByIssueDateDesc(memberId)
-                .stream()
+        return bookIssueRepository.findByMemberIdOrderByIssueDateDesc(memberId).stream()
                 .map(this::toResponseWithOverdueStatus)
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId){
-        bookRepository.findById(bookId)
-                .orElseThrow(() ->
-                    new BookNotFoundException(bookId)
-                );
+    public List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId) {
+        bookRepository.findById(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
 
-        return bookIssueRepository
-                .findByBookIdOrderByIssueDateDesc(bookId)
-                .stream()
+        return bookIssueRepository.findByBookIdOrderByIssueDateDesc(bookId).stream()
                 .map(this::toResponseWithOverdueStatus)
                 .toList();
     }
@@ -414,11 +378,7 @@ public class BookIssueServiceImpl implements BookIssueService {
             int overdueDays = calculateOverdueDays(bookIssue.getDueDate(), today);
             BigDecimal estimatedFine = calculateFineAmount(overdueDays);
             return bookIssueMapper.toResponse(
-                    bookIssue,
-                    IssueStatus.OVERDUE,
-                    overdueDays,
-                    estimatedFine
-            );
+                    bookIssue, IssueStatus.OVERDUE, overdueDays, estimatedFine);
         }
         return bookIssueMapper.toResponse(bookIssue);
     }

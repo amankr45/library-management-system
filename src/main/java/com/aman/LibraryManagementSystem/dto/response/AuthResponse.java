@@ -7,13 +7,9 @@ public class AuthResponse {
     private String token;
     private UserResponse user;
 
-    public AuthResponse() {
-    }
+    public AuthResponse() {}
 
-    public AuthResponse(
-            String token,
-            UserResponse user
-    ) {
+    public AuthResponse(String token, UserResponse user) {
         this.token = token;
         this.user = user;
     }
@@ -22,9 +18,7 @@ public class AuthResponse {
         return token;
     }
 
-    public void setToken(
-            String token
-    ) {
+    public void setToken(String token) {
         this.token = token;
     }
 
@@ -32,9 +26,7 @@ public class AuthResponse {
         return user;
     }
 
-    public void setUser(
-            UserResponse user
-    ) {
+    public void setUser(UserResponse user) {
         this.user = user;
     }
 
@@ -45,15 +37,9 @@ public class AuthResponse {
         private String email;
         private Role role;
 
-        public UserResponse() {
-        }
+        public UserResponse() {}
 
-        public UserResponse(
-                Long id,
-                String name,
-                String email,
-                Role role
-        ) {
+        public UserResponse(Long id, String name, String email, Role role) {
             this.id = id;
             this.name = name;
             this.email = email;
@@ -64,9 +50,7 @@ public class AuthResponse {
             return id;
         }
 
-        public void setId(
-                Long id
-        ) {
+        public void setId(Long id) {
             this.id = id;
         }
 
@@ -74,9 +58,7 @@ public class AuthResponse {
             return name;
         }
 
-        public void setName(
-                String name
-        ) {
+        public void setName(String name) {
             this.name = name;
         }
 
@@ -84,9 +66,7 @@ public class AuthResponse {
             return email;
         }
 
-        public void setEmail(
-                String email
-        ) {
+        public void setEmail(String email) {
             this.email = email;
         }
 
@@ -94,11 +74,8 @@ public class AuthResponse {
             return role;
         }
 
-        public void setRole(
-                Role role
-        ) {
+        public void setRole(Role role) {
             this.role = role;
         }
     }
 }
-

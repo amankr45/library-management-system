@@ -2,7 +2,6 @@ package com.aman.LibraryManagementSystem.entity;
 
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -11,15 +10,8 @@ import java.time.LocalDate;
 public class Fine {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.SEQUENCE,
-            generator = "fineSeqGen"
-    )
-    @SequenceGenerator(
-            name = "fineSeqGen",
-            sequenceName = "fine_sequence",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "fineSeqGen")
+    @SequenceGenerator(name = "fineSeqGen", sequenceName = "fine_sequence", allocationSize = 1)
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
@@ -43,14 +35,12 @@ public class Fine {
     @Column(nullable = false)
     private LocalDate assessedDate;
 
-    @Column
-    private LocalDate settledDate;
+    @Column private LocalDate settledDate;
 
     @Column(length = 500)
     private String waiverReason;
 
-    protected Fine() {
-    }
+    protected Fine() {}
 
     public Fine(
             BookIssue bookIssue,
@@ -58,8 +48,7 @@ public class Fine {
             Long overdueDays,
             BigDecimal amount,
             FineStatus status,
-            LocalDate assessedDate
-    ) {
+            LocalDate assessedDate) {
         this.bookIssue = bookIssue;
         this.member = member;
         this.overdueDays = overdueDays;

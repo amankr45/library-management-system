@@ -9,20 +9,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lightweight RFC 4180 compliant CSV parser supporting UTF-8 BOM, quoted fields,
- * embedded commas, escaped quotes (""), and 1-based line number tracking.
+ * Lightweight RFC 4180 compliant CSV parser supporting UTF-8 BOM, quoted fields, embedded commas,
+ * escaped quotes (""), and 1-based line number tracking.
  */
 public final class CsvParser {
 
-    private CsvParser() {
-    }
+    private CsvParser() {}
 
-    public record CsvRow(int lineNumber, List<String> fields) {
-    }
+    public record CsvRow(int lineNumber, List<String> fields) {}
 
     public static List<CsvRow> parse(InputStream inputStream, int maxDataRows) throws IOException {
         List<CsvRow> rows = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
+        try (BufferedReader reader =
+                new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
             String line;
             int lineNumber = 0;
             boolean headerSeen = false;

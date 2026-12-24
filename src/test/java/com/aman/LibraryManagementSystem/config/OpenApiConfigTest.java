@@ -1,16 +1,15 @@
 package com.aman.LibraryManagementSystem.config;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.aman.LibraryManagementSystem.controller.AuthController;
 import com.aman.LibraryManagementSystem.dto.request.GoogleLoginRequest;
 import com.aman.LibraryManagementSystem.dto.request.LoginRequest;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.security.SecurityScheme;
-import org.junit.jupiter.api.Test;
-
 import java.lang.reflect.Method;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class OpenApiConfigTest {
 
@@ -23,9 +22,8 @@ class OpenApiConfigTest {
         assertNotNull(openAPI.getComponents());
         assertNotNull(openAPI.getComponents().getSecuritySchemes());
 
-        SecurityScheme scheme = openAPI.getComponents()
-                .getSecuritySchemes()
-                .get(OpenApiConfig.BEARER_AUTH_SCHEME);
+        SecurityScheme scheme =
+                openAPI.getComponents().getSecuritySchemes().get(OpenApiConfig.BEARER_AUTH_SCHEME);
 
         assertNotNull(scheme);
         assertEquals(SecurityScheme.Type.HTTP, scheme.getType());
@@ -35,14 +33,14 @@ class OpenApiConfigTest {
         assertNotNull(openAPI.getSecurity());
         assertTrue(
                 openAPI.getSecurity().stream()
-                        .anyMatch(req -> req.containsKey(OpenApiConfig.BEARER_AUTH_SCHEME))
-        );
+                        .anyMatch(req -> req.containsKey(OpenApiConfig.BEARER_AUTH_SCHEME)));
     }
 
     @Test
     void shouldMarkAuthEndpointsWithEmptySecurityRequirements() throws NoSuchMethodException {
         Method loginMethod = AuthController.class.getMethod("login", LoginRequest.class);
-        Method googleLoginMethod = AuthController.class.getMethod("googleLogin", GoogleLoginRequest.class);
+        Method googleLoginMethod =
+                AuthController.class.getMethod("googleLogin", GoogleLoginRequest.class);
 
         SecurityRequirements loginAnnotation =
                 loginMethod.getAnnotation(SecurityRequirements.class);
