@@ -4,6 +4,7 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.response.FinePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.FineResponse;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
+import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
 import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
@@ -14,6 +15,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,6 +26,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -43,6 +47,14 @@ class FineControllerTest {
 
     @MockitoBean
     private CustomUserDetailsService userDetailsService;
+
+    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(
+            Role role
+    ) {
+        return jwt()
+                .jwt(builder -> builder.claim("role", role.name()))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    }
 
     @Test
     void shouldListFinesWithFiltersAndPagination() throws Exception {
@@ -76,7 +88,7 @@ class FineControllerTest {
                                 .param("status", "UNPAID")
                                 .param("page", "0")
                                 .param("size", "20")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(10))
@@ -108,7 +120,7 @@ class FineControllerTest {
 
         mockMvc.perform(
                         put("/fines/{fineId}/pay", 10L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(10))
@@ -137,7 +149,7 @@ class FineControllerTest {
 
         mockMvc.perform(
                         put("/fines/{fineId}/waive", 10L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -161,7 +173,7 @@ class FineControllerTest {
 
         mockMvc.perform(
                         put("/fines/{fineId}/pay", 10L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isConflict());
     }
@@ -173,7 +185,7 @@ class FineControllerTest {
 
         mockMvc.perform(
                         put("/fines/{fineId}/waive", 999L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -194,5 +206,23 @@ class FineControllerTest {
 
         mockMvc.perform(put("/fines/{fineId}/waive", 10L))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenJwtHasNoRoleAuthority() throws Exception {
+        mockMvc.perform(
+                        get("/fines")
+                                .with(jwt())
+                )
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(
+                        put("/fines/{fineId}/pay", 10L)
+                                .with(jwt())
+                )
+                .andExpect(status().isForbidden());
+
+        verify(fineService, never()).getFines(any(), any(), any());
+        verify(fineService, never()).payFine(any());
     }
 }
