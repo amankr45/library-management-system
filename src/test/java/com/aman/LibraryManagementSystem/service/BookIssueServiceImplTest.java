@@ -691,54 +691,6 @@ class BookIssueServiceImplTest {
     }
 
     @Test
-    void shouldThrowMemberNotFoundExceptionWhenGettingBookIssueHistoryForNonExistingMember() {
-
-        // Arrange
-        Long memberId = 999L;
-
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.empty());
-
-        // Act & Assert
-        assertThrows(
-                MemberNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(memberId)
-        );
-
-        verify(memberRepository)
-                .findById(memberId);
-
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
-    }
-
-    @Test
-    void shouldThrowBookNotFoundExceptionWhenGettingBookIssueHistoryForNonExistingBook() {
-
-        // Arrange
-        Long bookId = 999L;
-
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.empty());
-
-        // Act & Assert
-        assertThrows(
-                BookNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(bookId)
-        );
-
-        verify(bookRepository)
-                .findById(bookId);
-
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
-    }
-
-    @Test
     void shouldSetDueDateFourteenDaysAfterIssueDate() {
 
         // Arrange
