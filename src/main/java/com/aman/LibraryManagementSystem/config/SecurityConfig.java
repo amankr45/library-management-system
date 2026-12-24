@@ -206,7 +206,8 @@ public class SecurityConfig {
                                                 "/books/**",
                                                 "/members/**",
                                                 "/book-issues/**",
-                                                "/fines/**")
+                                                "/fines/**",
+                                                "/circulation-policies/**")
                                         .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
                                         .requestMatchers(
                                                 HttpMethod.POST,
@@ -220,7 +221,11 @@ public class SecurityConfig {
                                                 "/books/**",
                                                 "/members/**",
                                                 "/book-issues/**",
-                                                "/fines/**")
+                                                "/fines/**",
+                                                "/circulation-policies/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .requestMatchers(
+                                                HttpMethod.PATCH, "/books/**", "/members/**")
                                         .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
                                         .anyRequest()
                                         .denyAll())

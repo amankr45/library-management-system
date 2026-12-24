@@ -366,7 +366,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         post("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{ invalid json"))
                 .andExpect(status().isBadRequest())
@@ -381,7 +381,10 @@ class BookControllerTest {
     @Test
     void shouldReturnBadRequestForInvalidEnumQueryParameter() throws Exception {
 
-        mockMvc.perform(get("/books").with(jwt()).param("category", "INVALID_CATEGORY"))
+        mockMvc.perform(
+                        get("/books")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("category", "INVALID_CATEGORY"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("Bad Request"))
@@ -403,7 +406,7 @@ class BookControllerTest {
                 .when(bookService)
                 .deleteBook(1L);
 
-        mockMvc.perform(delete("/books/{id}", 1L).with(jwt()))
+        mockMvc.perform(delete("/books/{id}", 1L).with(jwtWithRole(Role.ADMIN)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
@@ -424,7 +427,7 @@ class BookControllerTest {
 
         mockMvc.perform(
                         put("/books/{id}", 1L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -453,7 +456,7 @@ class BookControllerTest {
         when(bookService.getBookById(1L))
                 .thenThrow(new RuntimeException("Sensitive internal SQL failure"));
 
-        mockMvc.perform(get("/books/{id}", 1L).with(jwt()))
+        mockMvc.perform(get("/books/{id}", 1L).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.error").value("Internal Server Error"))
