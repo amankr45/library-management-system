@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -18,6 +19,14 @@ public interface BookIssueRepository extends JpaRepository<BookIssue, Long>, Jpa
     List<BookIssue> findByBookIdOrderByIssueDateDesc(Long bookId);
 
     List<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId);
+
+    boolean existsByBookId(Long bookId);
+
+    boolean existsByMemberId(Long memberId);
+
+    List<BookIssue> findByBookCopyIsNull();
+
+    long countByMemberIdAndIssueStatusIn(Long memberId, Collection<IssueStatus> issueStatuses);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

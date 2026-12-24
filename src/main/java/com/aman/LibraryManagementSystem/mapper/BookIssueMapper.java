@@ -57,7 +57,8 @@ public class BookIssueMapper {
             BigDecimal fineAmount,
             FineStatus fineStatus
     ){
-        return new BookIssueResponse(
+        BookCopy copy = bookIssue.getBookCopy();
+        BookIssueResponse response = new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
                 copy != null ? copy.getId() : null,
@@ -71,5 +72,7 @@ public class BookIssueMapper {
                 fineAmount,
                 fineStatus
         );
+        response.setRenewalCount(bookIssue.getRenewalCount());
+        return response;
     }
 }

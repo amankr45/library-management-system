@@ -7,11 +7,14 @@ import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
+import com.aman.LibraryManagementSystem.entity.CirculationPolicy;
 import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
@@ -25,6 +28,7 @@ import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
+import com.aman.LibraryManagementSystem.repository.CirculationPolicyRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookIssueServiceImpl;
@@ -71,6 +75,9 @@ class BookIssueServiceImplTest {
     private FineRepository fineRepository;
 
     @Mock
+    private CirculationPolicyRepository circulationPolicyRepository;
+
+    @Mock
     private BookIssueMapper bookIssueMapper;
 
     private CirculationProperties circulationProperties;
@@ -92,8 +99,10 @@ class BookIssueServiceImplTest {
         bookIssueService = new BookIssueServiceImpl(
                 bookIssueRepository,
                 bookRepository,
+                bookCopyRepository,
                 memberRepository,
                 fineRepository,
+                circulationPolicyRepository,
                 bookIssueMapper,
                 fineCalculator,
                 fixedClock
@@ -1076,12 +1085,21 @@ class BookIssueServiceImplTest {
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
         when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId)).thenReturn(Optional.of(copy));
         when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
         when(book.getId()).thenReturn(bookId);
         when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
         when(bookIssueMapper.toEntity(eq(request), eq(book), eq(copy), eq(member), any(), any(), eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
-        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(response);
+        when(bookIssueMapper.toResponse(
+                bookIssue,
+                0L,
+                new BigDecimal("0.00"),
+                null
+        )).thenReturn(response);
 
         BookIssueResponse result = bookIssueService.issueBook(request);
 
@@ -1121,7 +1139,12 @@ class BookIssueServiceImplTest {
         when(damagedCopy.getStatus()).thenReturn(BookStatus.DAMAGED);
         when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(damagedCopy, issuedCopy));
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
-        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(response);
+        when(bookIssueMapper.toResponse(
+                bookIssue,
+                0L,
+                new BigDecimal("0.00"),
+                null
+        )).thenReturn(response);
 
         BookIssueResponse result = bookIssueService.returnBook(issueId);
 
