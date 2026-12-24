@@ -7,9 +7,8 @@ import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.util.InputSanitizer;
-import org.springframework.stereotype.Component;
-
 import java.util.Collection;
+import org.springframework.stereotype.Component;
 
 @Component
 public class BookMapper {
@@ -20,8 +19,7 @@ public class BookMapper {
                 InputSanitizer.sanitize(request.getTitle()),
                 InputSanitizer.sanitize(request.getAuthor()),
                 InputSanitizer.normalizeIsbn(request.getIsbn()),
-                request.getCategory()
-        );
+                request.getCategory());
     }
 
     public BookResponse toResponse(Book book) {
@@ -39,9 +37,12 @@ public class BookMapper {
         response.setCategory(book.getCategory());
 
         long totalCopies = copies == null ? 0 : copies.size();
-        long availableCopies = copies == null ? 0 : copies.stream()
-                .filter(copy -> copy.getStatus() == BookStatus.AVAILABLE)
-                .count();
+        long availableCopies =
+                copies == null
+                        ? 0
+                        : copies.stream()
+                                .filter(copy -> copy.getStatus() == BookStatus.AVAILABLE)
+                                .count();
 
         response.setTotalCopies(totalCopies);
         response.setAvailableCopies(availableCopies);
@@ -52,29 +53,17 @@ public class BookMapper {
 
     public BookCopyResponse toCopyResponse(BookCopy copy) {
         return new BookCopyResponse(
-                copy.getId(),
-                copy.getBook().getId(),
-                copy.getBarcode(),
-                copy.getStatus()
-        );
+                copy.getId(), copy.getBook().getId(), copy.getBarcode(), copy.getStatus());
     }
 
     public void updateEntity(BookRequest request, Book book) {
 
-        book.setTitle(
-                InputSanitizer.sanitize(request.getTitle())
-        );
+        book.setTitle(InputSanitizer.sanitize(request.getTitle()));
 
-        book.setAuthor(
-                InputSanitizer.sanitize(request.getAuthor())
-        );
+        book.setAuthor(InputSanitizer.sanitize(request.getAuthor()));
 
-        book.setIsbn(
-                InputSanitizer.normalizeIsbn(request.getIsbn())
-        );
+        book.setIsbn(InputSanitizer.normalizeIsbn(request.getIsbn()));
 
-        book.setCategory(
-                request.getCategory()
-        );
+        book.setCategory(request.getCategory());
     }
 }

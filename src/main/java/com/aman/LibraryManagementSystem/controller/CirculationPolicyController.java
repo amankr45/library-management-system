@@ -7,15 +7,13 @@ import com.aman.LibraryManagementSystem.service.CirculationPolicyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @Tag(
         name = "Circulation Policies",
-        description = "Endpoints for viewing and updating lending rules per membership tier"
-)
+        description = "Endpoints for viewing and updating lending rules per membership tier")
 @RestController
 @RequestMapping("/circulation-policies")
 public class CirculationPolicyController {
@@ -28,8 +26,7 @@ public class CirculationPolicyController {
 
     @Operation(
             summary = "Get all circulation policies",
-            description = "Retrieves circulation policies for all membership tiers."
-    )
+            description = "Retrieves circulation policies for all membership tiers.")
     @GetMapping
     public ResponseEntity<List<CirculationPolicyResponse>> getAllPolicies() {
         return ResponseEntity.ok(circulationPolicyService.getAllPolicies());
@@ -37,28 +34,22 @@ public class CirculationPolicyController {
 
     @Operation(
             summary = "Get circulation policy by membership type",
-            description = "Retrieves the circulation policy for a specific membership tier."
-    )
+            description = "Retrieves the circulation policy for a specific membership tier.")
     @GetMapping("/{membershipType}")
     public ResponseEntity<CirculationPolicyResponse> getPolicyByMembershipType(
-            @PathVariable MembershipType membershipType
-    ) {
+            @PathVariable MembershipType membershipType) {
         return ResponseEntity.ok(
-                circulationPolicyService.getPolicyByMembershipType(membershipType)
-        );
+                circulationPolicyService.getPolicyByMembershipType(membershipType));
     }
 
     @Operation(
             summary = "Update circulation policy",
-            description = "Updates loan duration, active loan cap, and renewal rules for a membership tier."
-    )
+            description =
+                    "Updates loan duration, active loan cap, and renewal rules for a membership tier.")
     @PutMapping("/{membershipType}")
     public ResponseEntity<CirculationPolicyResponse> updatePolicy(
             @PathVariable MembershipType membershipType,
-            @Valid @RequestBody CirculationPolicyRequest request
-    ) {
-        return ResponseEntity.ok(
-                circulationPolicyService.updatePolicy(membershipType, request)
-        );
+            @Valid @RequestBody CirculationPolicyRequest request) {
+        return ResponseEntity.ok(circulationPolicyService.updatePolicy(membershipType, request));
     }
 }

@@ -11,9 +11,8 @@ import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.MemberService;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 @Service
 public class MemberServiceImpl implements MemberService {
@@ -25,15 +24,14 @@ public class MemberServiceImpl implements MemberService {
     public MemberServiceImpl(
             MemberRepository memberRepository,
             BookIssueRepository bookIssueRepository,
-            MemberMapper memberMapper
-    ) {
+            MemberMapper memberMapper) {
         this.memberRepository = memberRepository;
         this.bookIssueRepository = bookIssueRepository;
         this.memberMapper = memberMapper;
     }
 
     @Override
-    public MemberResponse createMember(MemberRequest request){
+    public MemberResponse createMember(MemberRequest request) {
         if (memberRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateMemberException(request.getEmail());
         }
@@ -47,22 +45,20 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public MemberResponse getMemberById(Long id) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
         return memberMapper.toResponse(member);
     }
 
     @Override
     public List<MemberResponse> getAllMembers() {
-        return memberRepository.findAll()
-                .stream()
-                .map(memberMapper :: toResponse).toList();
+        return memberRepository.findAll().stream().map(memberMapper::toResponse).toList();
     }
 
     @Override
     public MemberResponse updateMember(Long id, MemberRequest request) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
 
         if (!member.getEmail().equals(request.getEmail())
                 && memberRepository.existsByEmail(request.getEmail())) {
@@ -77,8 +73,8 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public MemberResponse updateMemberStatus(Long id, MemberStatus status) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
 
         member.setStatus(status);
         Member updatedMember = memberRepository.save(member);
@@ -88,13 +84,14 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public void deleteMember(Long id) {
-        if(!memberRepository.existsById(id)){
+        if (!memberRepository.existsById(id)) {
             throw new MemberNotFoundException(id);
         }
         if (bookIssueRepository.existsByMemberId(id)) {
             throw new ResourceInUseException(
-                    "Cannot delete member with id " + id + " because they have existing issue records."
-            );
+                    "Cannot delete member with id "
+                            + id
+                            + " because they have existing issue records.");
         }
         memberRepository.deleteById(id);
     }

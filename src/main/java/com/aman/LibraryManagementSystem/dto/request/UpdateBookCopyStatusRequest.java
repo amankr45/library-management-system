@@ -8,8 +8,7 @@ public class UpdateBookCopyStatusRequest {
     @NotNull(message = "Status is required")
     private BookStatus status;
 
-    public UpdateBookCopyStatusRequest() {
-    }
+    public UpdateBookCopyStatusRequest() {}
 
     public UpdateBookCopyStatusRequest(BookStatus status) {
         this.status = status;

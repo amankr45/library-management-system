@@ -11,8 +11,7 @@ public class BookIssuePageResponse {
     private boolean first;
     private boolean last;
 
-    public BookIssuePageResponse() {
-    }
+    public BookIssuePageResponse() {}
 
     public BookIssuePageResponse(
             List<BookIssueResponse> content,
@@ -21,8 +20,7 @@ public class BookIssuePageResponse {
             long totalElements,
             int totalPages,
             boolean first,
-            boolean last
-    ) {
+            boolean last) {
         this.content = content;
         this.page = page;
         this.size = size;

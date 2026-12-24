@@ -2,14 +2,12 @@ package com.aman.LibraryManagementSystem.repository.specification;
 
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
-import org.springframework.data.jpa.domain.Specification;
-
 import java.time.LocalDate;
+import org.springframework.data.jpa.domain.Specification;
 
 public final class BookIssueSpecifications {
 
-    private BookIssueSpecifications() {
-    }
+    private BookIssueSpecifications() {}
 
     public static Specification<BookIssue> hasStatus(IssueStatus status) {
         if (status == null) {
@@ -39,29 +37,16 @@ public final class BookIssueSpecifications {
     }
 
     public static Specification<BookIssue> isOverdueOnly(
-            Boolean overdueOnly,
-            LocalDate currentDate
-    ) {
+            Boolean overdueOnly, LocalDate currentDate) {
         if (!Boolean.TRUE.equals(overdueOnly)) {
             return Specification.unrestricted();
         }
 
         return (root, query, criteriaBuilder) ->
                 criteriaBuilder.and(
-                        criteriaBuilder.notEqual(
-                                root.get("issueStatus"),
-                                IssueStatus.RETURNED
-                        ),
+                        criteriaBuilder.notEqual(root.get("issueStatus"), IssueStatus.RETURNED),
                         criteriaBuilder.or(
-                                criteriaBuilder.equal(
-                                        root.get("issueStatus"),
-                                        IssueStatus.OVERDUE
-                                ),
-                                criteriaBuilder.lessThan(
-                                        root.get("dueDate"),
-                                        currentDate
-                                )
-                        )
-                );
+                                criteriaBuilder.equal(root.get("issueStatus"), IssueStatus.OVERDUE),
+                                criteriaBuilder.lessThan(root.get("dueDate"), currentDate)));
     }
 }

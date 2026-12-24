@@ -10,7 +10,5 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         prefix = "library.circulation.overdue",
         name = "enabled",
         havingValue = "true",
-        matchIfMissing = true
-)
-public class SchedulingConfig {
-}
+        matchIfMissing = true)
+public class SchedulingConfig {}
