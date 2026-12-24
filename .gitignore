@@ -27,6 +27,9 @@ LibraryApplication.run.xml
 # Environment variables
 .env.*
 
+# Logs
+*.log
+
 
 ### NetBeans ###
 /nbproject/private/

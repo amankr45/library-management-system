@@ -4,9 +4,8 @@ import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
-import org.springframework.data.domain.Pageable;
-
 import java.util.List;
+import org.springframework.data.domain.Pageable;
 
 public interface BookIssueService {
     BookIssueResponse issueBook(BookIssueRequest request);
@@ -16,12 +15,7 @@ public interface BookIssueService {
     BookIssueResponse renewBook(Long issueId);
 
     BookIssuePageResponse getBookIssues(
-            IssueStatus status,
-            Long memberId,
-            Long bookId,
-            Boolean overdueOnly,
-            Pageable pageable
-    );
+            IssueStatus status, Long memberId, Long bookId, Boolean overdueOnly, Pageable pageable);
 
     BookIssuePageResponse getOverdueBookIssues(Pageable pageable);
 

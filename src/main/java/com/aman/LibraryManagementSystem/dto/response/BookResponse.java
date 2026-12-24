@@ -14,16 +14,13 @@ public class BookResponse {
     private long totalCopies;
     private long availableCopies;
 
-    public BookResponse() {
-    }
+    public BookResponse() {}
 
     public Long getId() {
         return id;
     }
 
-    public void setId(
-            Long id
-    ) {
+    public void setId(Long id) {
         this.id = id;
     }
 
@@ -31,9 +28,7 @@ public class BookResponse {
         return title;
     }
 
-    public void setTitle(
-            String title
-    ) {
+    public void setTitle(String title) {
         this.title = title;
     }
 
@@ -41,9 +36,7 @@ public class BookResponse {
         return author;
     }
 
-    public void setAuthor(
-            String author
-    ) {
+    public void setAuthor(String author) {
         this.author = author;
     }
 
@@ -51,9 +44,7 @@ public class BookResponse {
         return isbn;
     }
 
-    public void setIsbn(
-            String isbn
-    ) {
+    public void setIsbn(String isbn) {
         this.isbn = isbn;
     }
 
@@ -61,9 +52,7 @@ public class BookResponse {
         return category;
     }
 
-    public void setCategory(
-            BookCategory category
-    ) {
+    public void setCategory(BookCategory category) {
         this.category = category;
     }
 
@@ -71,9 +60,7 @@ public class BookResponse {
         return status;
     }
 
-    public void setStatus(
-            BookStatus status
-    ) {
+    public void setStatus(BookStatus status) {
         this.status = status;
     }
 

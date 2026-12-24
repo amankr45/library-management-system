@@ -9,8 +9,7 @@ public class BookCopyResponse {
     private String barcode;
     private BookStatus status;
 
-    public BookCopyResponse() {
-    }
+    public BookCopyResponse() {}
 
     public BookCopyResponse(Long id, Long bookId, String barcode, BookStatus status) {
         this.id = id;

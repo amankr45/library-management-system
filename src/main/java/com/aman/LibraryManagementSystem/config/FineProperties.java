@@ -1,9 +1,8 @@
 package com.aman.LibraryManagementSystem.config;
 
+import java.math.BigDecimal;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
-
-import java.math.BigDecimal;
 
 @Component
 @ConfigurationProperties(prefix = "library.fine")
@@ -13,8 +12,7 @@ public class FineProperties {
     private int gracePeriodDays = 0;
     private BigDecimal maxAmount = new BigDecimal("100.00");
 
-    public FineProperties() {
-    }
+    public FineProperties() {}
 
     public FineProperties(BigDecimal dailyRate, int gracePeriodDays, BigDecimal maxAmount) {
         this.dailyRate = dailyRate;

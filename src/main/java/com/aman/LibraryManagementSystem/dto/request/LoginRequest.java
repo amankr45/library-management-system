@@ -14,16 +14,13 @@ public class LoginRequest {
 
     private boolean rememberMe;
 
-    public LoginRequest() {
-    }
+    public LoginRequest() {}
 
     public String getEmail() {
         return email;
     }
 
-    public void setEmail(
-            String email
-    ) {
+    public void setEmail(String email) {
         this.email = email;
     }
 
@@ -31,9 +28,7 @@ public class LoginRequest {
         return password;
     }
 
-    public void setPassword(
-            String password
-    ) {
+    public void setPassword(String password) {
         this.password = password;
     }
 
@@ -41,10 +36,7 @@ public class LoginRequest {
         return rememberMe;
     }
 
-    public void setRememberMe(
-            boolean rememberMe
-    ) {
+    public void setRememberMe(boolean rememberMe) {
         this.rememberMe = rememberMe;
     }
 }
-
