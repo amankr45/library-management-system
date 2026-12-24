@@ -3,6 +3,8 @@ package com.aman.LibraryManagementSystem.exception.handler;
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
+import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
+import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
@@ -120,6 +122,38 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BookAlreadyReturnedException.class)
     public ResponseEntity<ErrorResponse> handleBookAlreadyReturned(
             BookAlreadyReturnedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(FineNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleFineNotFound(
+            FineNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.NOT_FOUND,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(FineAlreadySettledException.class)
+    public ResponseEntity<ErrorResponse> handleFineAlreadySettled(
+            FineAlreadySettledException exception,
             HttpServletRequest request
     ) {
         return ResponseEntity

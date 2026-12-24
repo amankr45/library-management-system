@@ -1,7 +1,10 @@
 package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -10,7 +13,15 @@ public interface BookIssueService {
 
     BookIssueResponse returnBook(Long issueId);
 
-    List<BookIssueResponse> getAllBookIssues();
+    BookIssuePageResponse getBookIssues(
+            IssueStatus status,
+            Long memberId,
+            Long bookId,
+            Boolean overdueOnly,
+            Pageable pageable
+    );
+
+    BookIssuePageResponse getOverdueBookIssues(Pageable pageable);
 
     BookIssueResponse getBookIssueById(Long issueId);
 

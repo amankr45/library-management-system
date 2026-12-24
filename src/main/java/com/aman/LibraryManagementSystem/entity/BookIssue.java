@@ -3,6 +3,8 @@ package com.aman.LibraryManagementSystem.entity;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 
@@ -40,6 +42,12 @@ public class BookIssue {
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
+    @Column(nullable = false)
+    private Long overdueDays = 0L;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
     protected BookIssue(){
     }
 
@@ -57,6 +65,8 @@ public class BookIssue {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
+        this.overdueDays = 0L;
+        this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     }
 
     public Long getId() {
@@ -87,11 +97,27 @@ public class BookIssue {
         return issueStatus;
     }
 
+    public Long getOverdueDays() {
+        return overdueDays;
+    }
+
+    public BigDecimal getFineAmount() {
+        return fineAmount;
+    }
+
     public void setReturnDate(LocalDate returnDate) {
         this.returnDate = returnDate;
     }
 
     public void setIssueStatus(IssueStatus issueStatus) {
         this.issueStatus = issueStatus;
+    }
+
+    public void setOverdueDays(Long overdueDays) {
+        this.overdueDays = overdueDays;
+    }
+
+    public void setFineAmount(BigDecimal fineAmount) {
+        this.fineAmount = fineAmount;
     }
 }
