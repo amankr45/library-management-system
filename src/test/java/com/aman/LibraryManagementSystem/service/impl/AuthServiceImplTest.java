@@ -52,8 +52,7 @@ class AuthServiceImplTest {
         GoogleUserResponse googleUser = new GoogleUserResponse(
                 "google-sub-123",
                 "staff@library.org",
-                "Staff Member",
-                "https://example.com/pic.png"
+                "Staff Member"
         );
 
         User linkedUser = new User(
@@ -92,8 +91,7 @@ class AuthServiceImplTest {
         GoogleUserResponse googleUser = new GoogleUserResponse(
                 "google-sub-external",
                 "external-user@example.com",
-                "External User",
-                null
+                "External User"
         );
 
         when(googleAuthService.verifyGoogleToken("external-user-token"))
@@ -120,8 +118,7 @@ class AuthServiceImplTest {
         GoogleUserResponse googleUser = new GoogleUserResponse(
                 "attacker-google-sub",
                 "admin@example.com",
-                "Attacker",
-                null
+                "Attacker"
         );
 
         when(googleAuthService.verifyGoogleToken("takeover-attempt-token"))
@@ -148,8 +145,7 @@ class AuthServiceImplTest {
         GoogleUserResponse googleUser = new GoogleUserResponse(
                 "google-sub-disabled",
                 "disabled@library.org",
-                "Disabled User",
-                null
+                "Disabled User"
         );
 
         User disabledUser = new User(
