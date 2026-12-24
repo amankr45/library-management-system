@@ -6,10 +6,15 @@ import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
+import com.aman.LibraryManagementSystem.repository.specification.BookIssueSpecifications;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -213,5 +218,47 @@ class BookIssueRepositoryTest {
 
         assertThat(issues)
                 .isEmpty();
+    }
+
+    @Test
+    void shouldMarkOnlyPastDueIssuedLoansAsOverdueIdempotently() {
+        Book book1 = bookRepository.save(new Book("Book 1", "Author 1", "OVERDUE-001", BookCategory.FICTION));
+        Book book2 = bookRepository.save(new Book("Book 2", "Author 2", "OVERDUE-002", BookCategory.FICTION));
+        Book book3 = bookRepository.save(new Book("Book 3", "Author 3", "OVERDUE-003", BookCategory.FICTION));
+        Member member = memberRepository.save(new Member("Overdue Member", "overdue@test.com", "9876543214", MembershipType.STUDENT));
+
+        LocalDate today = LocalDate.of(2026, 8, 20);
+
+        BookIssue pastDueIssued = bookIssueRepository.save(new BookIssue(
+                book1, member, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 15), null, IssueStatus.ISSUED
+        ));
+        BookIssue notYetDueIssued = bookIssueRepository.save(new BookIssue(
+                book2, member, LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 24), null, IssueStatus.ISSUED
+        ));
+        BookIssue pastDueReturned = bookIssueRepository.save(new BookIssue(
+                book3, member, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 15), LocalDate.of(2026, 8, 14), IssueStatus.RETURNED
+        ));
+
+        int firstUpdate = bookIssueRepository.markOverdueIssues(IssueStatus.ISSUED, IssueStatus.OVERDUE, today);
+        int secondUpdate = bookIssueRepository.markOverdueIssues(IssueStatus.ISSUED, IssueStatus.OVERDUE, today);
+
+        assertThat(firstUpdate).isEqualTo(1);
+        assertThat(secondUpdate).isEqualTo(0);
+
+        assertThat(bookIssueRepository.findById(pastDueIssued.getId()).orElseThrow().getIssueStatus())
+                .isEqualTo(IssueStatus.OVERDUE);
+        assertThat(bookIssueRepository.findById(notYetDueIssued.getId()).orElseThrow().getIssueStatus())
+                .isEqualTo(IssueStatus.ISSUED);
+        assertThat(bookIssueRepository.findById(pastDueReturned.getId()).orElseThrow().getIssueStatus())
+                .isEqualTo(IssueStatus.RETURNED);
+
+        Page<BookIssue> overduePage = bookIssueRepository.findAll(
+                Specification.allOf(BookIssueSpecifications.isOverdueOnly(true, today)),
+                PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "dueDate"))
+        );
+
+        assertThat(overduePage.getContent())
+                .extracting(BookIssue::getId)
+                .containsExactly(pastDueIssued.getId());
     }
 }
