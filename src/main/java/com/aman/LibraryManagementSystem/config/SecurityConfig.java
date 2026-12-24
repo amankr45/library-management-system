@@ -250,7 +250,8 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/books/**",
                                 "/members/**",
-                                "/book-issues/**"
+                                "/book-issues/**",
+                                "/fines/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()
@@ -260,7 +261,8 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/books/**",
                                 "/members/**",
-                                "/book-issues/**"
+                                "/book-issues/**",
+                                "/issues/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()
@@ -270,7 +272,8 @@ public class SecurityConfig {
                                 HttpMethod.PUT,
                                 "/books/**",
                                 "/members/**",
-                                "/book-issues/**"
+                                "/book-issues/**",
+                                "/fines/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()
