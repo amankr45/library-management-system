@@ -1,0 +1,140 @@
+package com.aman.LibraryManagementSystem.service;
+
+import com.aman.LibraryManagementSystem.dto.request.BookRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookResponse;
+import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.enums.BookCategory;
+import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
+import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
+import com.aman.LibraryManagementSystem.mapper.BookMapper;
+import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
+import com.aman.LibraryManagementSystem.repository.BookRepository;
+import com.aman.LibraryManagementSystem.service.impl.BookServiceImpl;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class BookServiceImplTest {
+
+    @Mock
+    private BookRepository bookRepository;
+
+    @Mock
+    private BookIssueRepository bookIssueRepository;
+
+    @Mock
+    private BookMapper bookMapper;
+
+    @InjectMocks
+    private BookServiceImpl bookService;
+
+    @Test
+    void shouldRejectUpdateWhenNewIsbnAlreadyExists() {
+        Long bookId = 1L;
+        Book existingBook = new Book(
+                "Clean Code",
+                "Robert C. Martin",
+                "9780132350884",
+                BookCategory.PROGRAMMING
+        );
+
+        BookRequest request = new BookRequest();
+        request.setTitle("Clean Code");
+        request.setAuthor("Robert C. Martin");
+        request.setIsbn("978-0-13-468599-1");
+        request.setCategory(BookCategory.PROGRAMMING);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(existingBook));
+        when(bookRepository.existsByIsbn("9780134685991")).thenReturn(true);
+
+        assertThrows(
+                DuplicateBookException.class,
+                () -> bookService.updateBook(bookId, request)
+        );
+
+        verify(bookRepository).existsByIsbn("9780134685991");
+        verify(bookRepository, never()).save(any());
+        verifyNoInteractions(bookMapper);
+    }
+
+    @Test
+    void shouldAllowUpdateWhenIsbnIsUnchangedAfterNormalization() {
+        Long bookId = 1L;
+        Book existingBook = new Book(
+                "Clean Code",
+                "Robert C. Martin",
+                "9780132350884",
+                BookCategory.PROGRAMMING
+        );
+
+        BookRequest request = new BookRequest();
+        request.setTitle("Clean Code Updated");
+        request.setAuthor("Robert C. Martin");
+        request.setIsbn("978-0-13-235088-4");
+        request.setCategory(BookCategory.PROGRAMMING);
+
+        BookResponse expectedResponse = new BookResponse();
+        expectedResponse.setId(bookId);
+        expectedResponse.setTitle("Clean Code Updated");
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(existingBook));
+        when(bookRepository.save(existingBook)).thenReturn(existingBook);
+        when(bookMapper.toResponse(existingBook)).thenReturn(expectedResponse);
+
+        BookResponse result = bookService.updateBook(bookId, request);
+
+        assertSame(expectedResponse, result);
+        verify(bookRepository, never()).existsByIsbn(any());
+        verify(bookMapper).updateEntity(request, existingBook);
+        verify(bookRepository).save(existingBook);
+    }
+
+    @Test
+    void shouldBlockDeleteWhenBookHasIssueRecords() {
+        Long bookId = 1L;
+        Book existingBook = new Book(
+                "Clean Code",
+                "Robert C. Martin",
+                "9780132350884",
+                BookCategory.PROGRAMMING
+        );
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(existingBook));
+        when(bookIssueRepository.existsByBookId(bookId)).thenReturn(true);
+
+        assertThrows(
+                ResourceInUseException.class,
+                () -> bookService.deleteBook(bookId)
+        );
+
+        verify(bookIssueRepository).existsByBookId(bookId);
+        verify(bookRepository, never()).delete(any(Book.class));
+    }
+
+    @Test
+    void shouldDeleteBookWhenNoIssueRecordsExist() {
+        Long bookId = 1L;
+        Book existingBook = new Book(
+                "Clean Code",
+                "Robert C. Martin",
+                "9780132350884",
+                BookCategory.PROGRAMMING
+        );
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(existingBook));
+        when(bookIssueRepository.existsByBookId(bookId)).thenReturn(false);
+
+        bookService.deleteBook(bookId);
+
+        verify(bookIssueRepository).existsByBookId(bookId);
+        verify(bookRepository).delete(existingBook);
+    }
+}

@@ -4,9 +4,11 @@ import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
+import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import org.springframework.stereotype.Service;
@@ -17,10 +19,16 @@ import java.util.List;
 public class MemberServiceImpl implements MemberService {
 
     private final MemberRepository memberRepository;
+    private final BookIssueRepository bookIssueRepository;
     private final MemberMapper memberMapper;
 
-    public MemberServiceImpl(MemberRepository memberRepository,MemberMapper memberMapper){
+    public MemberServiceImpl(
+            MemberRepository memberRepository,
+            BookIssueRepository bookIssueRepository,
+            MemberMapper memberMapper
+    ) {
         this.memberRepository = memberRepository;
+        this.bookIssueRepository = bookIssueRepository;
         this.memberMapper = memberMapper;
     }
 
@@ -82,6 +90,11 @@ public class MemberServiceImpl implements MemberService {
     public void deleteMember(Long id) {
         if(!memberRepository.existsById(id)){
             throw new MemberNotFoundException(id);
+        }
+        if (bookIssueRepository.existsByMemberId(id)) {
+            throw new ResourceInUseException(
+                    "Cannot delete member with id " + id + " because they have existing issue records."
+            );
         }
         memberRepository.deleteById(id);
     }
