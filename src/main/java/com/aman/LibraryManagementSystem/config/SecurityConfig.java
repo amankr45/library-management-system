@@ -261,7 +261,8 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/books/**",
                                 "/members/**",
-                                "/book-issues/**"
+                                "/book-issues/**",
+                                "/issues/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()

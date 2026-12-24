@@ -10,6 +10,8 @@ import java.time.LocalDate;
 public class BookIssueResponse {
     private Long id;
     private Long bookId;
+    private Long copyId;
+    private String copyBarcode;
     private Long memberId;
     private LocalDate issueDate;
     private LocalDate dueDate;
@@ -56,6 +58,8 @@ public class BookIssueResponse {
     ){
         this.id = id;
         this.bookId = bookId;
+        this.copyId = copyId;
+        this.copyBarcode = copyBarcode;
         this.memberId = memberId;
         this.issueDate = issueDate;
         this.dueDate = dueDate;
@@ -72,6 +76,14 @@ public class BookIssueResponse {
 
     public Long getBookId() {
         return bookId;
+    }
+
+    public Long getCopyId() {
+        return copyId;
+    }
+
+    public String getCopyBarcode() {
+        return copyBarcode;
     }
 
     public Long getMemberId() {
