@@ -1,20 +1,25 @@
 # AGENTS.md
 
-## Local Container Build
+## Local Container Build (Cloud Native Buildpacks)
 
-Build the multi-stage container image from a clean checkout (no host `target/` artifacts required):
+Build the layered, non-root OCI image (`library-management-api`) from a clean checkout using Spring Boot Cloud Native Buildpacks (no `Dockerfile` required):
 
 ```bash
-docker build -t library-management-api .
+mvn spring-boot:build-image -DskipTests
 ```
 
-Verify that the runtime container executes as a non-root user:
+(Omit `-DskipTests` if the PostgreSQL test database is already running on `localhost:5435/library_test_db`.)
+
+Verify that the image runs as the non-root `cnb` user and includes Paketo buildpack/SBOM metadata:
 
 ```bash
-docker run --rm --entrypoint id library-management-api
+docker inspect --format 'User={{.Config.User}} Created={{.Created}}' library-management-api
+docker inspect --format '{{index .Config.Labels "io.buildpacks.lifecycle.metadata"}}' library-management-api
 ```
 
 ## Docker Compose Verification
+
+Compose does not invoke Maven Buildpacks directly, so build the image first with `mvn spring-boot:build-image` and then start the stack:
 
 1. Create a local `.env` file from the template and fill in values (for `JWT_SECRET`, supply a Base64-encoded 256-bit secret):
 
@@ -22,10 +27,11 @@ docker run --rm --entrypoint id library-management-api
 cp .env.example .env
 ```
 
-2. Build and start the full stack (`postgres` and `app`):
+2. Build the OCI image and start the full stack (`postgres` and `app`):
 
 ```bash
-docker compose up --build -d
+mvn spring-boot:build-image -DskipTests
+docker compose up -d
 ```
 
 3. Check service status and logs:
