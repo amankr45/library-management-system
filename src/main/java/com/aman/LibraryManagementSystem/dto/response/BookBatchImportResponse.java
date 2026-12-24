@@ -12,8 +12,7 @@ public class BookBatchImportResponse {
     private int copiesCreated;
     private List<BatchImportRowError> errors;
 
-    public BookBatchImportResponse() {
-    }
+    public BookBatchImportResponse() {}
 
     public BookBatchImportResponse(
             int totalRows,
@@ -22,8 +21,7 @@ public class BookBatchImportResponse {
             int titlesCreated,
             int existingTitlesMatched,
             int copiesCreated,
-            List<BatchImportRowError> errors
-    ) {
+            List<BatchImportRowError> errors) {
         this.totalRows = totalRows;
         this.succeededRows = succeededRows;
         this.failedRows = failedRows;

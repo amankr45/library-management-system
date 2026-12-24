@@ -1,5 +1,8 @@
 package com.aman.LibraryManagementSystem.service;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
@@ -12,23 +15,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class MemberServiceImplTest {
 
-    @Mock
-    private MemberRepository memberRepository;
+    @Mock private MemberRepository memberRepository;
 
-    @Mock
-    private BookIssueRepository bookIssueRepository;
+    @Mock private BookIssueRepository bookIssueRepository;
 
-    @Mock
-    private MemberMapper memberMapper;
+    @Mock private MemberMapper memberMapper;
 
-    @InjectMocks
-    private MemberServiceImpl memberService;
+    @InjectMocks private MemberServiceImpl memberService;
 
     @Test
     void shouldBlockDeleteWhenMemberHasIssueRecords() {
@@ -37,10 +33,7 @@ class MemberServiceImplTest {
         when(memberRepository.existsById(memberId)).thenReturn(true);
         when(bookIssueRepository.existsByMemberId(memberId)).thenReturn(true);
 
-        assertThrows(
-                ResourceInUseException.class,
-                () -> memberService.deleteMember(memberId)
-        );
+        assertThrows(ResourceInUseException.class, () -> memberService.deleteMember(memberId));
 
         verify(bookIssueRepository).existsByMemberId(memberId);
         verify(memberRepository, never()).deleteById(any());
@@ -65,10 +58,7 @@ class MemberServiceImplTest {
 
         when(memberRepository.existsById(memberId)).thenReturn(false);
 
-        assertThrows(
-                MemberNotFoundException.class,
-                () -> memberService.deleteMember(memberId)
-        );
+        assertThrows(MemberNotFoundException.class, () -> memberService.deleteMember(memberId));
 
         verifyNoInteractions(bookIssueRepository);
         verify(memberRepository, never()).deleteById(any());

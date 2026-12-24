@@ -1,25 +1,23 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 import com.aman.LibraryManagementSystem.dto.response.GoogleUserResponse;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 
-import java.io.IOException;
-import java.security.GeneralSecurityException;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class GoogleAuthServiceImplTest {
 
-    @Mock
-    private GoogleIdTokenVerifier verifier;
+    @Mock private GoogleIdTokenVerifier verifier;
 
     @Test
     void shouldVerifyValidGoogleTokenWhenEmailIsVerifiedAndNoDomainRestriction() throws Exception {
@@ -56,10 +54,10 @@ class GoogleAuthServiceImplTest {
         when(idToken.getPayload()).thenReturn(payload);
         when(verifier.verify("unverified-token")).thenReturn(idToken);
 
-        BadCredentialsException exception = assertThrows(
-                BadCredentialsException.class,
-                () -> service.verifyGoogleToken("unverified-token")
-        );
+        BadCredentialsException exception =
+                assertThrows(
+                        BadCredentialsException.class,
+                        () -> service.verifyGoogleToken("unverified-token"));
 
         assertEquals("Google account email address is not verified.", exception.getMessage());
     }
@@ -76,10 +74,10 @@ class GoogleAuthServiceImplTest {
         when(idToken.getPayload()).thenReturn(payload);
         when(verifier.verify("missing-verified-token")).thenReturn(idToken);
 
-        BadCredentialsException exception = assertThrows(
-                BadCredentialsException.class,
-                () -> service.verifyGoogleToken("missing-verified-token")
-        );
+        BadCredentialsException exception =
+                assertThrows(
+                        BadCredentialsException.class,
+                        () -> service.verifyGoogleToken("missing-verified-token"));
 
         assertEquals("Google account email address is not verified.", exception.getMessage());
     }
@@ -98,9 +96,7 @@ class GoogleAuthServiceImplTest {
         when(verifier.verify("blank-sub-token")).thenReturn(idToken);
 
         assertThrows(
-                BadCredentialsException.class,
-                () -> service.verifyGoogleToken("blank-sub-token")
-        );
+                BadCredentialsException.class, () -> service.verifyGoogleToken("blank-sub-token"));
     }
 
     @Test
@@ -118,8 +114,7 @@ class GoogleAuthServiceImplTest {
 
         assertThrows(
                 BadCredentialsException.class,
-                () -> service.verifyGoogleToken("blank-email-token")
-        );
+                () -> service.verifyGoogleToken("blank-email-token"));
     }
 
     @Test
@@ -136,10 +131,10 @@ class GoogleAuthServiceImplTest {
         when(idToken.getPayload()).thenReturn(payload);
         when(verifier.verify("wrong-domain-token")).thenReturn(idToken);
 
-        BadCredentialsException exception = assertThrows(
-                BadCredentialsException.class,
-                () -> service.verifyGoogleToken("wrong-domain-token")
-        );
+        BadCredentialsException exception =
+                assertThrows(
+                        BadCredentialsException.class,
+                        () -> service.verifyGoogleToken("wrong-domain-token"));
 
         assertEquals("Google account hosted domain is not authorized.", exception.getMessage());
     }
@@ -159,8 +154,7 @@ class GoogleAuthServiceImplTest {
 
         assertThrows(
                 BadCredentialsException.class,
-                () -> service.verifyGoogleToken("missing-domain-token")
-        );
+                () -> service.verifyGoogleToken("missing-domain-token"));
     }
 
     @Test
@@ -190,10 +184,12 @@ class GoogleAuthServiceImplTest {
         assertThrows(BadCredentialsException.class, () -> service.verifyGoogleToken("   "));
 
         when(verifier.verify("invalid-token")).thenReturn(null);
-        assertThrows(BadCredentialsException.class, () -> service.verifyGoogleToken("invalid-token"));
+        assertThrows(
+                BadCredentialsException.class, () -> service.verifyGoogleToken("invalid-token"));
 
         when(verifier.verify("security-error")).thenThrow(new GeneralSecurityException("bad sig"));
-        assertThrows(BadCredentialsException.class, () -> service.verifyGoogleToken("security-error"));
+        assertThrows(
+                BadCredentialsException.class, () -> service.verifyGoogleToken("security-error"));
 
         when(verifier.verify("io-error")).thenThrow(new IOException("network error"));
         assertThrows(BadCredentialsException.class, () -> service.verifyGoogleToken("io-error"));

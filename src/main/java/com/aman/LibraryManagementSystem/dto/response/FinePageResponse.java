@@ -11,8 +11,7 @@ public class FinePageResponse {
     private boolean first;
     private boolean last;
 
-    public FinePageResponse() {
-    }
+    public FinePageResponse() {}
 
     public FinePageResponse(
             List<FineResponse> content,
@@ -21,8 +20,7 @@ public class FinePageResponse {
             long totalElements,
             int totalPages,
             boolean first,
-            boolean last
-    ) {
+            boolean last) {
         this.content = content;
         this.page = page;
         this.size = size;

@@ -1,24 +1,22 @@
 package com.aman.LibraryManagementSystem.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class BookRepositoryTest {
 
-    @Autowired
-    private BookRepository bookRepository;
+    @Autowired private BookRepository bookRepository;
 
     // ============================================================
     // SAVE
@@ -27,32 +25,26 @@ class BookRepositoryTest {
     @Test
     void shouldSaveBookSuccessfully() {
 
-        Book book = new Book(
-                "Clean Code",
-                "Robert C. Martin",
-                "TEST-BOOK-001",
-                BookCategory.PROGRAMMING
-        );
+        Book book =
+                new Book(
+                        "Clean Code",
+                        "Robert C. Martin",
+                        "TEST-BOOK-001",
+                        BookCategory.PROGRAMMING);
 
         Book savedBook = bookRepository.save(book);
 
-        assertThat(savedBook.getId())
-                .isNotNull();
+        assertThat(savedBook.getId()).isNotNull();
 
-        assertThat(savedBook.getTitle())
-                .isEqualTo("Clean Code");
+        assertThat(savedBook.getTitle()).isEqualTo("Clean Code");
 
-        assertThat(savedBook.getAuthor())
-                .isEqualTo("Robert C. Martin");
+        assertThat(savedBook.getAuthor()).isEqualTo("Robert C. Martin");
 
-        assertThat(savedBook.getIsbn())
-                .isEqualTo("TEST-BOOK-001");
+        assertThat(savedBook.getIsbn()).isEqualTo("TEST-BOOK-001");
 
-        assertThat(savedBook.getCategory())
-                .isEqualTo(BookCategory.PROGRAMMING);
+        assertThat(savedBook.getCategory()).isEqualTo(BookCategory.PROGRAMMING);
 
-        assertThat(savedBook.getStatus())
-                .isEqualTo(BookStatus.AVAILABLE);
+        assertThat(savedBook.getStatus()).isEqualTo(BookStatus.AVAILABLE);
     }
 
     // ============================================================
@@ -62,23 +54,19 @@ class BookRepositoryTest {
     @Test
     void shouldFindBookByIdSuccessfully() {
 
-        Book book = bookRepository.save(
-                new Book(
-                        "Effective Java",
-                        "Joshua Bloch",
-                        "TEST-BOOK-002",
-                        BookCategory.PROGRAMMING
-                )
-        );
+        Book book =
+                bookRepository.save(
+                        new Book(
+                                "Effective Java",
+                                "Joshua Bloch",
+                                "TEST-BOOK-002",
+                                BookCategory.PROGRAMMING));
 
-        Optional<Book> result =
-                bookRepository.findById(book.getId());
+        Optional<Book> result = bookRepository.findById(book.getId());
 
-        assertThat(result)
-                .isPresent();
+        assertThat(result).isPresent();
 
-        assertThat(result.get().getTitle())
-                .isEqualTo("Effective Java");
+        assertThat(result.get().getTitle()).isEqualTo("Effective Java");
     }
 
     // ============================================================
@@ -93,24 +81,14 @@ class BookRepositoryTest {
                         "Clean Architecture",
                         "Robert C. Martin",
                         "TEST-BOOK-003",
-                        BookCategory.PROGRAMMING
-                )
-        );
+                        BookCategory.PROGRAMMING));
 
         bookRepository.save(
-                new Book(
-                        "The Hobbit",
-                        "J.R.R. Tolkien",
-                        "TEST-BOOK-004",
-                        BookCategory.FICTION
-                )
-        );
+                new Book("The Hobbit", "J.R.R. Tolkien", "TEST-BOOK-004", BookCategory.FICTION));
 
-        List<Book> books =
-                bookRepository.findAll();
+        List<Book> books = bookRepository.findAll();
 
-        assertThat(books)
-                .hasSize(2);
+        assertThat(books).hasSize(2);
     }
 
     // ============================================================
@@ -125,28 +103,18 @@ class BookRepositoryTest {
                         "Domain Driven Design",
                         "Eric Evans",
                         "TEST-BOOK-012",
-                        BookCategory.PROGRAMMING
-                )
-        );
+                        BookCategory.PROGRAMMING));
 
-        boolean exists =
-                bookRepository.existsByIsbn(
-                        "TEST-BOOK-012"
-                );
+        boolean exists = bookRepository.existsByIsbn("TEST-BOOK-012");
 
-        assertThat(exists)
-                .isTrue();
+        assertThat(exists).isTrue();
     }
 
     @Test
     void shouldReturnFalseWhenIsbnDoesNotExist() {
 
-        boolean exists =
-                bookRepository.existsByIsbn(
-                        "NON-EXISTING-ISBN"
-                );
+        boolean exists = bookRepository.existsByIsbn("NON-EXISTING-ISBN");
 
-        assertThat(exists)
-                .isFalse();
+        assertThat(exists).isFalse();
     }
 }

@@ -1,18 +1,16 @@
 package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.config.CirculationProperties;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import org.springframework.stereotype.Component;
 
 @Component
 public class FineCalculator {
 
-    private static final BigDecimal ZERO_AMOUNT =
-            BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    private static final BigDecimal ZERO_AMOUNT = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
     private final CirculationProperties properties;
 
@@ -39,12 +37,15 @@ public class FineCalculator {
             return new FineCalculationResult(overdueDays, ZERO_AMOUNT);
         }
 
-        BigDecimal fineAmount = dailyRate
-                .multiply(BigDecimal.valueOf(overdueDays))
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal fineAmount =
+                dailyRate
+                        .multiply(BigDecimal.valueOf(overdueDays))
+                        .setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal maxCap = properties.getFine().getMaxCap();
-        if (maxCap != null && maxCap.compareTo(BigDecimal.ZERO) > 0 && fineAmount.compareTo(maxCap) > 0) {
+        if (maxCap != null
+                && maxCap.compareTo(BigDecimal.ZERO) > 0
+                && fineAmount.compareTo(maxCap) > 0) {
             fineAmount = maxCap.setScale(2, RoundingMode.HALF_UP);
         }
 
@@ -52,7 +53,6 @@ public class FineCalculator {
     }
 
     public record FineCalculationResult(long overdueDays, BigDecimal fineAmount) {
-        public static final FineCalculationResult ZERO =
-                new FineCalculationResult(0L, ZERO_AMOUNT);
+        public static final FineCalculationResult ZERO = new FineCalculationResult(0L, ZERO_AMOUNT);
     }
 }
