@@ -21,15 +21,13 @@ public class CirculationPolicyRequest {
     @Min(value = 1, message = "Renewal duration days must be at least 1.")
     private Integer renewalDurationDays;
 
-    public CirculationPolicyRequest() {
-    }
+    public CirculationPolicyRequest() {}
 
     public CirculationPolicyRequest(
             Integer loanDurationDays,
             Integer maxActiveLoans,
             Integer maxRenewals,
-            Integer renewalDurationDays
-    ) {
+            Integer renewalDurationDays) {
         this.loanDurationDays = loanDurationDays;
         this.maxActiveLoans = maxActiveLoans;
         this.maxRenewals = maxRenewals;

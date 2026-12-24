@@ -12,15 +12,9 @@ public class ErrorResponse {
     private String path;
     private Map<String, String> fieldErrors;
 
-    public ErrorResponse() {
-    }
+    public ErrorResponse() {}
 
-    public ErrorResponse(
-            int status,
-            String error,
-            String message,
-            String path
-    ) {
+    public ErrorResponse(int status, String error, String message, String path) {
         this.timestamp = LocalDateTime.now();
         this.status = status;
         this.error = error;
@@ -32,9 +26,7 @@ public class ErrorResponse {
         return timestamp;
     }
 
-    public void setTimestamp(
-            LocalDateTime timestamp
-    ) {
+    public void setTimestamp(LocalDateTime timestamp) {
         this.timestamp = timestamp;
     }
 
@@ -42,9 +34,7 @@ public class ErrorResponse {
         return status;
     }
 
-    public void setStatus(
-            int status
-    ) {
+    public void setStatus(int status) {
         this.status = status;
     }
 
@@ -52,9 +42,7 @@ public class ErrorResponse {
         return error;
     }
 
-    public void setError(
-            String error
-    ) {
+    public void setError(String error) {
         this.error = error;
     }
 
@@ -62,9 +50,7 @@ public class ErrorResponse {
         return message;
     }
 
-    public void setMessage(
-            String message
-    ) {
+    public void setMessage(String message) {
         this.message = message;
     }
 
@@ -72,9 +58,7 @@ public class ErrorResponse {
         return path;
     }
 
-    public void setPath(
-            String path
-    ) {
+    public void setPath(String path) {
         this.path = path;
     }
 
@@ -82,9 +66,7 @@ public class ErrorResponse {
         return fieldErrors;
     }
 
-    public void setFieldErrors(
-            Map<String, String> fieldErrors
-    ) {
+    public void setFieldErrors(Map<String, String> fieldErrors) {
         this.fieldErrors = fieldErrors;
     }
 }

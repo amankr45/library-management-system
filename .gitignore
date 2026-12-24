@@ -1,4 +1,4 @@
-﻿README.md
+README.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -22,12 +22,13 @@ target/
 .idea/
 .gitattributes
 .~lock..gitignore#
-mvnw
-mvnw.cmd
 LibraryApplication.run.xml
 
 # Environment variables
 .env.*
+
+# Logs
+*.log
 
 
 ### NetBeans ###
@@ -42,3 +43,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Logs ###
+*.log
