@@ -15,5 +15,7 @@ public interface BookIssueRepository extends JpaRepository<BookIssue,Long> {
 
     List<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId);
 
-    long countByMemberIdAndIssueStatusIn(Long memberId, Collection<IssueStatus> statuses);
+    List<BookIssue> findByBookCopyIsNull();
+
+    List<BookIssue> findByBookCopyIdOrderByIssueDateDesc(Long bookCopyId);
 }
