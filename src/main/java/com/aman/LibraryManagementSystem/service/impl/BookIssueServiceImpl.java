@@ -4,11 +4,11 @@ import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
-import com.aman.LibraryManagementSystem.entity.CirculationPolicy;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
@@ -17,11 +17,9 @@ import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededEx
 import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
-import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
-import com.aman.LibraryManagementSystem.repository.CirculationPolicyRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,20 +39,17 @@ public class BookIssueServiceImpl implements BookIssueService {
     private final BookIssueRepository bookIssueRepository;
     private final BookRepository bookRepository;
     private final MemberRepository memberRepository;
-    private final CirculationPolicyRepository circulationPolicyRepository;
     private final BookIssueMapper bookIssueMapper;
 
     public BookIssueServiceImpl(
             BookIssueRepository bookIssueRepository,
             BookRepository bookRepository,
             MemberRepository memberRepository,
-            CirculationPolicyRepository circulationPolicyRepository,
             BookIssueMapper bookIssueMapper
     ){
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
-        this.circulationPolicyRepository = circulationPolicyRepository;
         this.bookIssueMapper = bookIssueMapper;
     }
 
@@ -86,24 +81,23 @@ public class BookIssueServiceImpl implements BookIssueService {
             throw new MemberNotActiveException(request.getMemberId(), member.getStatus());
         }
 
-        CirculationPolicy policy = circulationPolicyRepository.findById(member.getMembershipType())
-                .orElseThrow(() -> new CirculationPolicyNotFoundException(member.getMembershipType()));
+        MembershipType membershipType = member.getMembershipType();
 
         long activeLoanCount = bookIssueRepository.countByMemberIdAndIssueStatusIn(
                 request.getMemberId(),
                 ACTIVE_ISSUE_STATUSES
         );
 
-        if (activeLoanCount >= policy.getMaxActiveLoans()) {
+        if (activeLoanCount >= membershipType.getMaxActiveLoans()) {
             throw new BorrowingLimitExceededException(
                     "Member with id : " + request.getMemberId()
                             + " has reached the maximum active loan limit of "
-                            + policy.getMaxActiveLoans()
+                            + membershipType.getMaxActiveLoans()
             );
         }
 
         LocalDate issueDate = LocalDate.now();
-        LocalDate dueDate = issueDate.plusDays(policy.getLoanDurationDays());
+        LocalDate dueDate = issueDate.plusDays(membershipType.getLoanDurationDays());
 
         BookIssue bookIssue = bookIssueMapper.toEntity(
                 request,
@@ -180,18 +174,17 @@ public class BookIssueServiceImpl implements BookIssueService {
             throw new MemberNotActiveException(member.getId(), member.getStatus());
         }
 
-        CirculationPolicy policy = circulationPolicyRepository.findById(member.getMembershipType())
-                .orElseThrow(() -> new CirculationPolicyNotFoundException(member.getMembershipType()));
+        MembershipType membershipType = member.getMembershipType();
 
-        if (bookIssue.getRenewalCount() >= policy.getMaxRenewals()) {
+        if (bookIssue.getRenewalCount() >= membershipType.getMaxRenewals()) {
             throw new RenewalNotAllowedException(
                     "Cannot renew book issue with id : " + issueId
                             + " because the maximum renewal limit of "
-                            + policy.getMaxRenewals() + " has been reached."
+                            + membershipType.getMaxRenewals() + " has been reached."
             );
         }
 
-        bookIssue.setDueDate(bookIssue.getDueDate().plusDays(policy.getRenewalDurationDays()));
+        bookIssue.setDueDate(bookIssue.getDueDate().plusDays(membershipType.getRenewalDurationDays()));
         bookIssue.setRenewalCount(bookIssue.getRenewalCount() + 1);
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
