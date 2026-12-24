@@ -1,56 +1,71 @@
 # AGENTS.md
 
-## Local Verification
+## Local Container Build
 
-This project uses Java 21, Maven Wrapper (`./mvnw`, pinned to Maven `3.9.16`), and PostgreSQL 16 for integration and repository tests.
-
-### Prerequisites
-
-- Java 21 (Temurin or OpenJDK 21)
-- Docker (to run the PostgreSQL 16 test database)
-
-### 1. Start PostgreSQL 16
-
-The test suite (`src/test/resources/application.properties`) connects to PostgreSQL at `jdbc:postgresql://localhost:5435/library_test_db` with user `libraryuser` and password `librarypass`.
-
-Start a local PostgreSQL 16 container matching CI:
+Build the multi-stage container image from a clean checkout (no host `target/` artifacts required):
 
 ```bash
-docker run -d \
-  --name library-test-postgres \
-  -e POSTGRES_DB=library_test_db \
-  -e POSTGRES_USER=libraryuser \
-  -e POSTGRES_PASSWORD=librarypass \
-  -p 5435:5432 \
-  postgres:16
+docker build -t library-management-api .
 ```
 
-Wait until PostgreSQL is ready:
+Verify that the runtime container executes as a non-root user:
 
 ```bash
-until docker exec library-test-postgres pg_isready -U libraryuser -d library_test_db; do
-  sleep 1
-done
+docker run --rm --entrypoint id library-management-api
 ```
 
-### 2. Run Build and Test Verification
+## Docker Compose Verification
 
-Run the exact verification command executed by `.github/workflows/ci.yml`:
+1. Create a local `.env` file from the template and fill in values (for `JWT_SECRET`, supply a Base64-encoded 256-bit secret):
 
 ```bash
-./mvnw --batch-mode --no-transfer-progress verify
+cp .env.example .env
 ```
 
-For interactive local runs, you can also run:
+2. Build and start the full stack (`postgres` and `app`):
 
 ```bash
-./mvnw verify
+docker compose up --build -d
 ```
 
-### 3. Clean Up PostgreSQL Container
-
-When finished testing, stop and remove the temporary container:
+3. Check service status and logs:
 
 ```bash
-docker rm -f library-test-postgres
+docker compose ps
+docker compose logs -f app
+```
+
+4. Tear down the stack when finished:
+
+```bash
+docker compose down
+```
+
+## Healthcheck Verification
+
+Verify that PostgreSQL and the Spring Boot API both report `healthy`:
+
+```bash
+docker inspect --format '{{.State.Health.Status}}' library-postgres
+docker inspect --format '{{.State.Health.Status}}' library-app
+```
+
+Probe the unauthenticated Spring Boot Actuator health endpoint exposed on host port `8085`:
+
+```bash
+curl -fsS http://localhost:8085/actuator/health
+```
+
+Expected response:
+
+```json
+{"status":"UP"}
+```
+
+## Running Tests
+
+Run the Maven test suite (requires PostgreSQL reachable at `localhost:5435/library_test_db` as configured in `src/test/resources/application.properties`):
+
+```bash
+mvn test
 ```
