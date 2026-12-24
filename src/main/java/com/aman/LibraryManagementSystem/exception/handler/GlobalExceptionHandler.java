@@ -5,8 +5,8 @@ import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
-import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
-import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
+import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
+import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
@@ -154,57 +154,9 @@ public class GlobalExceptionHandler {
                 );
     }
 
-    @ExceptionHandler(MemberNotActiveException.class)
-    public ResponseEntity<ErrorResponse> handleMemberNotActive(
-            MemberNotActiveException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(BorrowingLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handleBorrowingLimitExceeded(
-            BorrowingLimitExceededException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(RenewalNotAllowedException.class)
-    public ResponseEntity<ErrorResponse> handleRenewalNotAllowed(
-            RenewalNotAllowedException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(CirculationPolicyNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleCirculationPolicyNotFound(
-            CirculationPolicyNotFoundException exception,
+    @ExceptionHandler(FineNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleFineNotFound(
+            FineNotFoundException exception,
             HttpServletRequest request
     ) {
         return ResponseEntity
@@ -218,26 +170,9 @@ public class GlobalExceptionHandler {
                 );
     }
 
-
-    @ExceptionHandler(BookCopyNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookCopyNotFoundException(
-            BookCopyNotFoundException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.NOT_FOUND,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(DuplicateBarcodeException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBarcodeException(
-            DuplicateBarcodeException exception,
+    @ExceptionHandler(FineAlreadySettledException.class)
+    public ResponseEntity<ErrorResponse> handleFineAlreadySettled(
+            FineAlreadySettledException exception,
             HttpServletRequest request
     ) {
         return ResponseEntity
@@ -251,53 +186,6 @@ public class GlobalExceptionHandler {
                 );
     }
 
-    @ExceptionHandler(InvalidBookCopyStatusException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidBookCopyStatusException(
-            InvalidBookCopyStatusException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.BAD_REQUEST,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(InvalidBatchImportException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidBatchImportException(
-            InvalidBatchImportException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.BAD_REQUEST,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceededException(
-            MaxUploadSizeExceededException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONTENT_TOO_LARGE)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONTENT_TOO_LARGE,
-                                "Uploaded file exceeds maximum allowed size of 5 MB",
-                                request
-                        )
-                );
-    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(

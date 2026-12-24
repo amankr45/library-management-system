@@ -251,7 +251,7 @@ public class SecurityConfig {
                                 "/books/**",
                                 "/members/**",
                                 "/book-issues/**",
-                                "/issues/**"
+                                "/fines/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()
@@ -273,15 +273,7 @@ public class SecurityConfig {
                                 "/books/**",
                                 "/members/**",
                                 "/book-issues/**",
-                                "/issues/**"
-                        ).hasAnyRole(
-                                Role.ADMIN.name(),
-                                Role.LIBRARIAN.name()
-                        )
-
-                        .requestMatchers(
-                                HttpMethod.PATCH,
-                                "/books/**"
+                                "/fines/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()

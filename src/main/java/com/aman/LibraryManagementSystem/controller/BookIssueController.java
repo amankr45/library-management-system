@@ -1,9 +1,14 @@
 package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -46,7 +51,7 @@ public class BookIssueController {
 
     @Operation(
             summary = "Return a book",
-            description = "Marks a previously issued book copy as returned."
+            description = "Marks a previously issued book as returned and assesses any late fine."
     )
     @RequestMapping(value = "/{issueId}/return", method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<BookIssueResponse> returnBook(
@@ -58,25 +63,58 @@ public class BookIssueController {
     }
 
     @Operation(
-            summary = "Renew a book loan",
-            description = "Extends the due date of an active book issue according to the member's circulation policy."
+            summary = "Get book issues",
+            description = """
+                    Retrieves a paginated list of book issues with optional
+                    status, memberId, bookId, and overdueOnly filtering.
+                    """
     )
-    @PutMapping("/{issueId}/renew")
-    public ResponseEntity<BookIssueResponse> renewBook(
-            @PathVariable Long issueId
+    @GetMapping
+    public ResponseEntity<BookIssuePageResponse> getAllBookIssues(
+            @RequestParam(required = false)
+            IssueStatus status,
+
+            @RequestParam(required = false)
+            Long memberId,
+
+            @RequestParam(required = false)
+            Long bookId,
+
+            @RequestParam(required = false)
+            Boolean overdueOnly,
+
+            @PageableDefault(
+                    size = 20,
+                    sort = "issueDate",
+                    direction = Sort.Direction.DESC
+            )
+            Pageable pageable
     ){
-        BookIssueResponse response = bookIssueService.renewBook(issueId);
+        BookIssuePageResponse response = bookIssueService.getBookIssues(
+                status,
+                memberId,
+                bookId,
+                overdueOnly,
+                pageable
+        );
 
         return ResponseEntity.ok(response);
     }
 
     @Operation(
-            summary = "Get all book issues",
-            description = "Retrieves every book issue record."
+            summary = "Get overdue book issues",
+            description = "Retrieves a paginated list of overdue book issues sorted by due date ascending."
     )
-    @GetMapping
-    public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(){
-        List<BookIssueResponse> response = bookIssueService.getAllBookIssues();
+    @GetMapping("/overdue")
+    public ResponseEntity<BookIssuePageResponse> getOverdueBookIssues(
+            @PageableDefault(
+                    size = 20,
+                    sort = "dueDate",
+                    direction = Sort.Direction.ASC
+            )
+            Pageable pageable
+    ){
+        BookIssuePageResponse response = bookIssueService.getOverdueBookIssues(pageable);
 
         return ResponseEntity.ok(response);
     }

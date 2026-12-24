@@ -3,6 +3,8 @@ package com.aman.LibraryManagementSystem.entity;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 
@@ -44,8 +46,11 @@ public class BookIssue {
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
-    @Column(name = "renewal_count", nullable = false, columnDefinition = "integer default 0")
-    private int renewalCount = 0;
+    @Column(nullable = false)
+    private Long overdueDays = 0L;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
     protected BookIssue(){
     }
@@ -77,7 +82,8 @@ public class BookIssue {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
-        this.renewalCount = 0;
+        this.overdueDays = 0L;
+        this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     }
 
     public Long getId() {
@@ -116,12 +122,12 @@ public class BookIssue {
         return issueStatus;
     }
 
-    public int getRenewalCount() {
-        return renewalCount;
+    public Long getOverdueDays() {
+        return overdueDays;
     }
 
-    public void setDueDate(LocalDate dueDate) {
-        this.dueDate = dueDate;
+    public BigDecimal getFineAmount() {
+        return fineAmount;
     }
 
     public void setReturnDate(LocalDate returnDate) {
@@ -132,7 +138,11 @@ public class BookIssue {
         this.issueStatus = issueStatus;
     }
 
-    public void setRenewalCount(int renewalCount) {
-        this.renewalCount = renewalCount;
+    public void setOverdueDays(Long overdueDays) {
+        this.overdueDays = overdueDays;
+    }
+
+    public void setFineAmount(BigDecimal fineAmount) {
+        this.fineAmount = fineAmount;
     }
 }

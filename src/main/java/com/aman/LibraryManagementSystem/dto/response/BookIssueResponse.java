@@ -1,7 +1,10 @@
 package com.aman.LibraryManagementSystem.dto.response;
 
+import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 public class BookIssueResponse {
@@ -14,7 +17,9 @@ public class BookIssueResponse {
     private LocalDate dueDate;
     private LocalDate returnDate;
     private IssueStatus issueStatus;
-    private int renewalCount;
+    private Long overdueDays;
+    private BigDecimal fineAmount;
+    private FineStatus fineStatus;
 
     public BookIssueResponse(
         Long id,
@@ -25,19 +30,31 @@ public class BookIssueResponse {
         LocalDate returnDate,
         IssueStatus issueStatus
     ){
-        this(id, bookId, null, null, memberId, issueDate, dueDate, returnDate, issueStatus);
+        this(
+                id,
+                bookId,
+                memberId,
+                issueDate,
+                dueDate,
+                returnDate,
+                issueStatus,
+                0L,
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                null
+        );
     }
 
     public BookIssueResponse(
         Long id,
         Long bookId,
-        Long copyId,
-        String copyBarcode,
         Long memberId,
         LocalDate issueDate,
         LocalDate dueDate,
         LocalDate returnDate,
-        IssueStatus issueStatus
+        IssueStatus issueStatus,
+        Long overdueDays,
+        BigDecimal fineAmount,
+        FineStatus fineStatus
     ){
         this.id = id;
         this.bookId = bookId;
@@ -48,7 +65,9 @@ public class BookIssueResponse {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
-        this.renewalCount = renewalCount;
+        this.overdueDays = overdueDays;
+        this.fineAmount = fineAmount;
+        this.fineStatus = fineStatus;
     }
 
     public Long getId() {
@@ -87,7 +106,15 @@ public class BookIssueResponse {
         return issueStatus;
     }
 
-    public int getRenewalCount() {
-        return renewalCount;
+    public Long getOverdueDays() {
+        return overdueDays;
+    }
+
+    public BigDecimal getFineAmount() {
+        return fineAmount;
+    }
+
+    public FineStatus getFineStatus() {
+        return fineStatus;
     }
 }

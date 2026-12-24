@@ -6,9 +6,12 @@ import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 @Component
@@ -38,7 +41,22 @@ public class BookIssueMapper {
     }
 
     public BookIssueResponse toResponse(BookIssue bookIssue){
-        BookCopy copy = bookIssue.getBookCopy();
+        return toResponse(
+                bookIssue,
+                bookIssue.getOverdueDays() != null ? bookIssue.getOverdueDays() : 0L,
+                bookIssue.getFineAmount() != null
+                        ? bookIssue.getFineAmount()
+                        : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                null
+        );
+    }
+
+    public BookIssueResponse toResponse(
+            BookIssue bookIssue,
+            Long overdueDays,
+            BigDecimal fineAmount,
+            FineStatus fineStatus
+    ){
         return new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
@@ -49,7 +67,9 @@ public class BookIssueMapper {
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
                 bookIssue.getIssueStatus(),
-                bookIssue.getRenewalCount()
+                overdueDays,
+                fineAmount,
+                fineStatus
         );
     }
 }
