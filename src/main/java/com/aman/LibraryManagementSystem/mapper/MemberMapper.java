@@ -18,8 +18,7 @@ public class MemberMapper {
                 request.getName(),
                 request.getEmail(),
                 request.getPhone(),
-                request.getMembershipType()
-        );
+                request.getMembershipType());
     }
 
     public MemberResponse toResponse(Member member) {
@@ -34,8 +33,7 @@ public class MemberMapper {
                 member.getEmail(),
                 member.getPhone(),
                 member.getMembershipType(),
-                member.getStatus()
-        );
+                member.getStatus());
     }
 
     public void updateEntity(MemberRequest request, Member member) {

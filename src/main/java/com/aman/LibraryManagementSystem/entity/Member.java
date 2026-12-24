@@ -1,9 +1,8 @@
 package com.aman.LibraryManagementSystem.entity;
 
-import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import jakarta.persistence.*;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,15 +11,8 @@ import java.util.List;
 public class Member {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.SEQUENCE,
-            generator = "memberSeqGen"
-    )
-    @SequenceGenerator(
-            name = "memberSeqGen",
-            sequenceName = "member_sequence",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "memberSeqGen")
+    @SequenceGenerator(name = "memberSeqGen", sequenceName = "member_sequence", allocationSize = 1)
     private Long id;
 
     @Column(nullable = false, length = 100)
@@ -40,21 +32,12 @@ public class Member {
     @Column(nullable = false, length = 30)
     private MemberStatus status;
 
-    @OneToMany(
-            mappedBy = "member",
-            fetch = FetchType.LAZY
-    )
+    @OneToMany(mappedBy = "member", fetch = FetchType.LAZY)
     private List<BookIssue> bookIssues = new ArrayList<>();
 
-    protected Member() {
-    }
+    protected Member() {}
 
-    public Member(
-            String name,
-            String email,
-            String phone,
-            MembershipType membershipType
-    ) {
+    public Member(String name, String email, String phone, MembershipType membershipType) {
         this.name = name;
         this.email = email;
         this.phone = phone;

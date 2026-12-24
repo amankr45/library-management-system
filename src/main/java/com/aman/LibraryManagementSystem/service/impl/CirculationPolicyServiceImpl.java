@@ -8,10 +8,9 @@ import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFou
 import com.aman.LibraryManagementSystem.mapper.CirculationPolicyMapper;
 import com.aman.LibraryManagementSystem.repository.CirculationPolicyRepository;
 import com.aman.LibraryManagementSystem.service.CirculationPolicyService;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 public class CirculationPolicyServiceImpl implements CirculationPolicyService {
@@ -21,8 +20,7 @@ public class CirculationPolicyServiceImpl implements CirculationPolicyService {
 
     public CirculationPolicyServiceImpl(
             CirculationPolicyRepository circulationPolicyRepository,
-            CirculationPolicyMapper circulationPolicyMapper
-    ) {
+            CirculationPolicyMapper circulationPolicyMapper) {
         this.circulationPolicyRepository = circulationPolicyRepository;
         this.circulationPolicyMapper = circulationPolicyMapper;
     }
@@ -30,8 +28,7 @@ public class CirculationPolicyServiceImpl implements CirculationPolicyService {
     @Override
     @Transactional(readOnly = true)
     public List<CirculationPolicyResponse> getAllPolicies() {
-        return circulationPolicyRepository.findAll()
-                .stream()
+        return circulationPolicyRepository.findAll().stream()
                 .map(circulationPolicyMapper::toResponse)
                 .toList();
     }
@@ -39,8 +36,10 @@ public class CirculationPolicyServiceImpl implements CirculationPolicyService {
     @Override
     @Transactional(readOnly = true)
     public CirculationPolicyResponse getPolicyByMembershipType(MembershipType membershipType) {
-        CirculationPolicy policy = circulationPolicyRepository.findById(membershipType)
-                .orElseThrow(() -> new CirculationPolicyNotFoundException(membershipType));
+        CirculationPolicy policy =
+                circulationPolicyRepository
+                        .findById(membershipType)
+                        .orElseThrow(() -> new CirculationPolicyNotFoundException(membershipType));
 
         return circulationPolicyMapper.toResponse(policy);
     }
@@ -48,11 +47,11 @@ public class CirculationPolicyServiceImpl implements CirculationPolicyService {
     @Override
     @Transactional
     public CirculationPolicyResponse updatePolicy(
-            MembershipType membershipType,
-            CirculationPolicyRequest request
-    ) {
-        CirculationPolicy policy = circulationPolicyRepository.findById(membershipType)
-                .orElseThrow(() -> new CirculationPolicyNotFoundException(membershipType));
+            MembershipType membershipType, CirculationPolicyRequest request) {
+        CirculationPolicy policy =
+                circulationPolicyRepository
+                        .findById(membershipType)
+                        .orElseThrow(() -> new CirculationPolicyNotFoundException(membershipType));
 
         circulationPolicyMapper.updateEntity(request, policy);
         CirculationPolicy updatedPolicy = circulationPolicyRepository.save(policy);

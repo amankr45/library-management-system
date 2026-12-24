@@ -1,7 +1,7 @@
 package com.aman.LibraryManagementSystem.dto.response;
 
-import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 
 public class MemberResponse {
     private Long id;
@@ -11,16 +11,15 @@ public class MemberResponse {
     private MembershipType membershipType;
     private MemberStatus memberStatus;
 
-    public MemberResponse(){
-    }
+    public MemberResponse() {}
 
-    public MemberResponse(Long id,
-                          String name,
-                          String email,
-                          String phone,
-                          MembershipType membershipType,
-                          MemberStatus memberStatus)
-    {
+    public MemberResponse(
+            Long id,
+            String name,
+            String email,
+            String phone,
+            MembershipType membershipType,
+            MemberStatus memberStatus) {
         this.id = id;
         this.name = name;
         this.email = email;

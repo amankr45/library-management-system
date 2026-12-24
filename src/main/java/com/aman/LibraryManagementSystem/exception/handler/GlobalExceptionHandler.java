@@ -3,7 +3,6 @@ package com.aman.LibraryManagementSystem.exception.handler;
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
-import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
 import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
@@ -17,6 +16,10 @@ import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveExceptio
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -31,16 +34,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.stream.Collectors;
-
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler({
             BookNotFoundException.class,
@@ -84,180 +81,118 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(
-            MethodArgumentNotValidException exception,
-            HttpServletRequest request
-    ) {
+            MethodArgumentNotValidException exception, HttpServletRequest request) {
         Map<String, String> fieldErrors = new HashMap<>();
 
-        exception.getBindingResult()
+        exception
+                .getBindingResult()
                 .getFieldErrors()
-                .forEach(error -> {
+                .forEach(
+                        error -> {
+                            String field = error.getField();
+                            String errorCode = error.getCode();
 
-                    String field = error.getField();
-                    String errorCode = error.getCode();
+                            String existingError = fieldErrors.get(field);
 
-                    String existingError =
-                            fieldErrors.get(field);
+                            if (existingError == null || "NotBlank".equals(errorCode)) {
 
-                    if (existingError == null
-                            || "NotBlank".equals(errorCode)) {
+                                fieldErrors.put(field, error.getDefaultMessage());
+                            }
+                        });
 
-                        fieldErrors.put(
-                                field,
-                                error.getDefaultMessage()
-                        );
-                    }
-                });
-
-        ErrorResponse response = buildErrorResponse(
-                HttpStatus.BAD_REQUEST,
-                "Validation failed",
-                request
-        );
+        ErrorResponse response =
+                buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed", request);
 
         response.setFieldErrors(fieldErrors);
 
-        return ResponseEntity
-                .badRequest()
-                .body(response);
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgumentException(
+            IllegalArgumentException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
     }
 
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ErrorResponse> handleDisabledException(
-            DisabledException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.FORBIDDEN,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            DisabledException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(buildErrorResponse(HttpStatus.FORBIDDEN, exception.getMessage(), request));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(
-            AccessDeniedException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.FORBIDDEN,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            AccessDeniedException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(buildErrorResponse(HttpStatus.FORBIDDEN, exception.getMessage(), request));
     }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(
-            AuthenticationException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.UNAUTHORIZED,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            AuthenticationException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(buildErrorResponse(HttpStatus.UNAUTHORIZED, exception.getMessage(), request));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException(
-            HttpMessageNotReadableException exception,
-            HttpServletRequest request
-    ) {
-        log.debug(
+            HttpMessageNotReadableException exception, HttpServletRequest request) {
+        LOG.debug(
                 "Malformed request body on {}: {}",
                 request.getRequestURI(),
-                exception.getMessage()
-        );
+                exception.getMessage());
 
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(
                         buildErrorResponse(
                                 HttpStatus.BAD_REQUEST,
                                 "Malformed JSON request or invalid field value.",
-                                request
-                        )
-                );
+                                request));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleMethodArgumentTypeMismatchException(
-            MethodArgumentTypeMismatchException exception,
-            HttpServletRequest request
-    ) {
+            MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         String parameterName = exception.getName();
         Object value = exception.getValue();
         Class<?> requiredType = exception.getRequiredType();
 
         String message;
         if (requiredType != null && requiredType.isEnum()) {
-            String allowedValues = Arrays.stream(requiredType.getEnumConstants())
-                    .map(Object::toString)
-                    .collect(Collectors.joining(", "));
-            message = String.format(
-                    "Invalid value '%s' for parameter '%s'. Allowed values: [%s].",
-                    value,
-                    parameterName,
-                    allowedValues
-            );
+            String allowedValues =
+                    Arrays.stream(requiredType.getEnumConstants())
+                            .map(Object::toString)
+                            .collect(Collectors.joining(", "));
+            message =
+                    String.format(
+                            "Invalid value '%s' for parameter '%s'. Allowed values: [%s].",
+                            value, parameterName, allowedValues);
         } else {
-            message = String.format(
-                    "Invalid value '%s' for parameter '%s'.",
-                    value,
-                    parameterName
-            );
+            message = String.format("Invalid value '%s' for parameter '%s'.", value, parameterName);
         }
 
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.BAD_REQUEST,
-                                message,
-                                request
-                        )
-                );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, message, request));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolationException(
-            DataIntegrityViolationException exception,
-            HttpServletRequest request
-    ) {
-        log.warn(
-                "Data integrity violation on {}",
-                request.getRequestURI(),
-                exception
-        );
+            DataIntegrityViolationException exception, HttpServletRequest request) {
+        LOG.warn("Data integrity violation on {}", request.getRequestURI(), exception);
 
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(
                         buildErrorResponse(
                                 HttpStatus.CONFLICT,
                                 "Request conflicts with existing data or database constraints.",
-                                request
-                        )
-                );
+                                request));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(
-            Exception exception,
-            HttpServletRequest request
-    ) {
+            Exception exception, HttpServletRequest request) {
         if (exception instanceof AuthenticationException authException) {
             throw authException;
         }
@@ -265,21 +200,14 @@ public class GlobalExceptionHandler {
             throw accessDeniedException;
         }
 
-        log.error(
-                "Unexpected error on {}",
-                request.getRequestURI(),
-                exception
-        );
+        LOG.error("Unexpected error on {}", request.getRequestURI(), exception);
 
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(
                         buildErrorResponse(
                                 HttpStatus.INTERNAL_SERVER_ERROR,
                                 "An unexpected error occurred. Please try again later.",
-                                request
-                        )
-                );
+                                request));
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponseEntity(
@@ -299,15 +227,8 @@ public class GlobalExceptionHandler {
     }
 
     private ErrorResponse buildErrorResponse(
-            HttpStatus status,
-            String message,
-            HttpServletRequest request
-    ) {
+            HttpStatus status, String message, HttpServletRequest request) {
         return new ErrorResponse(
-                status.value(),
-                status.getReasonPhrase(),
-                message,
-                request.getRequestURI()
-        );
+                status.value(), status.getReasonPhrase(), message, request.getRequestURI());
     }
 }

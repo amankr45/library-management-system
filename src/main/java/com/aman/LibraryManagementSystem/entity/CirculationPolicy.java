@@ -24,16 +24,14 @@ public class CirculationPolicy {
     @Column(name = "renewal_duration_days", nullable = false)
     private int renewalDurationDays;
 
-    protected CirculationPolicy() {
-    }
+    protected CirculationPolicy() {}
 
     public CirculationPolicy(
             MembershipType membershipType,
             int loanDurationDays,
             int maxActiveLoans,
             int maxRenewals,
-            int renewalDurationDays
-    ) {
+            int renewalDurationDays) {
         this.membershipType = membershipType;
         this.loanDurationDays = loanDurationDays;
         this.maxActiveLoans = maxActiveLoans;

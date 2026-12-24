@@ -20,15 +20,14 @@ public class MemberRequest {
     @NotBlank(message = "Phone number is required.")
     @Pattern(
             regexp = "^\\+?[1-9]\\d{6,14}$",
-            message = "Phone number must be a valid international phone number (7 to 15 digits, optional leading '+')."
-    )
+            message =
+                    "Phone number must be a valid international phone number (7 to 15 digits, optional leading '+').")
     private String phone;
 
     @NotNull(message = "Membership type is required.")
     private MembershipType membershipType;
 
-    public MemberRequest() {
-    }
+    public MemberRequest() {}
 
     public String getName() {
         return name;

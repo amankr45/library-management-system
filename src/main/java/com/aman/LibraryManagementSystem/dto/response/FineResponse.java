@@ -1,7 +1,6 @@
 package com.aman.LibraryManagementSystem.dto.response;
 
 import com.aman.LibraryManagementSystem.enums.FineStatus;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -25,8 +24,7 @@ public class FineResponse {
             FineStatus status,
             LocalDate assessedDate,
             LocalDate settledDate,
-            String waiverReason
-    ) {
+            String waiverReason) {
         this.id = id;
         this.bookIssueId = bookIssueId;
         this.memberId = memberId;

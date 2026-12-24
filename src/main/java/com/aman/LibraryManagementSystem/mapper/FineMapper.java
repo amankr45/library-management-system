@@ -17,7 +17,6 @@ public class FineMapper {
                 fine.getStatus(),
                 fine.getAssessedDate(),
                 fine.getSettledDate(),
-                fine.getWaiverReason()
-        );
+                fine.getWaiverReason());
     }
 }
