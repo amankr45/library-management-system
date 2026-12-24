@@ -2,30 +2,22 @@ package com.aman.LibraryManagementSystem.entity;
 
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-
 
 @Entity
 @Table(
         name = "book_issues",
         indexes = {
-                @Index(
-                        name = "idx_book_issues_member_issue_date",
-                        columnList = "member_id, issue_date DESC"
-                ),
-                @Index(
-                        name = "idx_book_issues_book_issue_date",
-                        columnList = "book_id, issue_date DESC"
-                ),
-                @Index(
-                        name = "idx_book_issues_issue_date",
-                        columnList = "issue_date DESC"
-                )
-        }
-)
+            @Index(
+                    name = "idx_book_issues_member_issue_date",
+                    columnList = "member_id, issue_date DESC"),
+            @Index(
+                    name = "idx_book_issues_book_issue_date",
+                    columnList = "book_id, issue_date DESC"),
+            @Index(name = "idx_book_issues_issue_date", columnList = "issue_date DESC")
+        })
 public class BookIssue {
 
     @Id
@@ -33,20 +25,19 @@ public class BookIssue {
     @SequenceGenerator(
             name = "bookIssueSeqGen",
             sequenceName = "book_issue_sequence",
-            allocationSize = 1
-    )
+            allocationSize = 1)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "book_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "book_id", nullable = false)
     private Book book;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "book_copy_id")
     private BookCopy bookCopy;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "member_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
     @Column(nullable = false)
@@ -55,8 +46,7 @@ public class BookIssue {
     @Column(nullable = false)
     private LocalDate dueDate;
 
-    @Column
-    private LocalDate returnDate;
+    @Column private LocalDate returnDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -74,8 +64,7 @@ public class BookIssue {
     @Column(nullable = false)
     private int renewalCount = 0;
 
-    protected BookIssue(){
-    }
+    protected BookIssue() {}
 
     public BookIssue(
             Book book,
@@ -83,8 +72,7 @@ public class BookIssue {
             LocalDate issueDate,
             LocalDate dueDate,
             LocalDate returnDate,
-            IssueStatus issueStatus
-    ){
+            IssueStatus issueStatus) {
         this(book, null, member, issueDate, dueDate, returnDate, issueStatus);
     }
 
@@ -95,8 +83,7 @@ public class BookIssue {
             LocalDate issueDate,
             LocalDate dueDate,
             LocalDate returnDate,
-            IssueStatus issueStatus
-    ){
+            IssueStatus issueStatus) {
         this.book = book;
         this.bookCopy = bookCopy;
         this.member = member;

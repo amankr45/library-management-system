@@ -8,41 +8,24 @@ import jakarta.persistence.*;
 public class BookCopy {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.SEQUENCE,
-            generator = "bookCopySeqGen"
-    )
-    @SequenceGenerator(
-            name = "bookCopySeqGen",
-            sequenceName = "book_copy_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "bookCopySeqGen")
+    @SequenceGenerator(name = "bookCopySeqGen", sequenceName = "book_copy_seq", allocationSize = 1)
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "book_id", nullable = false)
     private Book book;
 
-    @Column(
-            name = "barcode",
-            nullable = false,
-            unique = true,
-            length = 64
-    )
+    @Column(name = "barcode", nullable = false, unique = true, length = 64)
     private String barcode;
 
     @Enumerated(EnumType.STRING)
-    @Column(
-            name = "status",
-            nullable = false
-    )
+    @Column(name = "status", nullable = false)
     private BookStatus status;
 
-    @Version
-    private Long version;
+    @Version private Long version;
 
-    protected BookCopy() {
-    }
+    protected BookCopy() {}
 
     public BookCopy(Book book, String barcode, BookStatus status) {
         this.book = book;

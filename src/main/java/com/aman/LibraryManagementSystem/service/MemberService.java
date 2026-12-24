@@ -8,10 +8,14 @@ import org.springframework.data.domain.Pageable;
 
 public interface MemberService {
     MemberResponse createMember(MemberRequest request);
-    MemberResponse getMemberById(Long id);
-    PageResponse<MemberResponse> getAllMembers(Pageable pageable);
-    MemberResponse updateMember(Long id, MemberRequest request);
-    MemberResponse updateMemberStatus(Long id, MemberStatus status);
-    void deleteMember(Long id);
 
+    MemberResponse getMemberById(Long id);
+
+    PageResponse<MemberResponse> getAllMembers(Pageable pageable);
+
+    MemberResponse updateMember(Long id, MemberRequest request);
+
+    MemberResponse updateMemberStatus(Long id, MemberStatus status);
+
+    void deleteMember(Long id);
 }

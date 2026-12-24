@@ -9,9 +9,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 @EnableConfigurationProperties(CirculationProperties.class)
 public class LibraryApplication {
 
-	public static void main(String[] args) {
-		System.out.println("Welcome to library management system");
-		SpringApplication.run(LibraryApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        System.out.println("Welcome to library management system");
+        SpringApplication.run(LibraryApplication.class, args);
+    }
 }

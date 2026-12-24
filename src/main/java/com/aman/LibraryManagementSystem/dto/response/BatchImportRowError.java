@@ -6,8 +6,7 @@ public class BatchImportRowError {
     private String isbn;
     private String message;
 
-    public BatchImportRowError() {
-    }
+    public BatchImportRowError() {}
 
     public BatchImportRowError(int lineNumber, String isbn, String message) {
         this.lineNumber = lineNumber;

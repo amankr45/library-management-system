@@ -54,10 +54,7 @@ public class BookSeedGenerator {
 
             String category = parts[2].trim();
 
-            String isbn = String.format(
-                    "978100000%04d",
-                    i
-            );
+            String isbn = "978100000%04d".formatted(i);
 
             String status =
                     BOOK_STATUSES[

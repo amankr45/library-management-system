@@ -1,5 +1,5 @@
 -- ============================================================
--- V4: Add composite and descending indexes on book_issues
+-- V6: Add composite and descending indexes on book_issues
 -- Supports paginated history queries ordered by issue_date DESC
 -- without full table scans or in-memory sorts.
 -- ============================================================

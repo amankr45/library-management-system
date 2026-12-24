@@ -2,7 +2,6 @@ package com.aman.LibraryManagementSystem.dto.request;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-
 import java.util.List;
 
 public class CreateBookCopiesRequest {
@@ -13,8 +12,7 @@ public class CreateBookCopiesRequest {
 
     private List<String> barcodes;
 
-    public CreateBookCopiesRequest() {
-    }
+    public CreateBookCopiesRequest() {}
 
     public CreateBookCopiesRequest(Integer count) {
         this.count = count;

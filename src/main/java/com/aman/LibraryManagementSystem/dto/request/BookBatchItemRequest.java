@@ -9,16 +9,10 @@ public class BookBatchItemRequest {
     private Integer copies;
     private String barcode;
 
-    public BookBatchItemRequest() {
-    }
+    public BookBatchItemRequest() {}
 
     public BookBatchItemRequest(
-            String title,
-            String author,
-            String isbn,
-            String category,
-            Integer copies
-    ) {
+            String title, String author, String isbn, String category, Integer copies) {
         this.title = title;
         this.author = author;
         this.isbn = isbn;

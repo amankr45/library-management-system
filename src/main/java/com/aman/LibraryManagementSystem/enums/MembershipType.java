@@ -11,11 +11,7 @@ public enum MembershipType {
     private final int renewalDurationDays;
 
     MembershipType(
-            int loanDurationDays,
-            int maxActiveLoans,
-            int maxRenewals,
-            int renewalDurationDays
-    ) {
+            int loanDurationDays, int maxActiveLoans, int maxRenewals, int renewalDurationDays) {
         this.loanDurationDays = loanDurationDays;
         this.maxActiveLoans = maxActiveLoans;
         this.maxRenewals = maxRenewals;

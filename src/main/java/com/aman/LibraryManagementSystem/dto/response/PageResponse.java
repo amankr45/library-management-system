@@ -1,10 +1,9 @@
 package com.aman.LibraryManagementSystem.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.springframework.data.domain.Page;
-
 import java.util.List;
 import java.util.function.Function;
+import org.springframework.data.domain.Page;
 
 @Schema(description = "Paginated response envelope")
 public class PageResponse<T> {
@@ -30,8 +29,7 @@ public class PageResponse<T> {
     @Schema(description = "Whether this is the last page", example = "false")
     private boolean last;
 
-    public PageResponse() {
-    }
+    public PageResponse() {}
 
     public PageResponse(
             List<T> content,
@@ -40,8 +38,7 @@ public class PageResponse<T> {
             long totalElements,
             int totalPages,
             boolean first,
-            boolean last
-    ) {
+            boolean last) {
         this.content = content;
         this.page = page;
         this.size = size;
@@ -52,10 +49,7 @@ public class PageResponse<T> {
     }
 
     public static <E, T> PageResponse<T> from(Page<E> page, Function<E, T> mapper) {
-        List<T> mappedContent = page.getContent()
-                .stream()
-                .map(mapper)
-                .toList();
+        List<T> mappedContent = page.getContent().stream().map(mapper).toList();
 
         return new PageResponse<>(
                 mappedContent,
@@ -64,8 +58,7 @@ public class PageResponse<T> {
                 page.getTotalElements(),
                 page.getTotalPages(),
                 page.isFirst(),
-                page.isLast()
-        );
+                page.isLast());
     }
 
     public List<T> getContent() {
