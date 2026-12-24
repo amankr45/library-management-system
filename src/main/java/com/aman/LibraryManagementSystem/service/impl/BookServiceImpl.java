@@ -113,13 +113,17 @@ public class BookServiceImpl implements BookService {
     public BookPageResponse getAllBooks(
             String search, BookCategory category, BookStatus status, Pageable pageable) {
 
-        Specification<Book> specification =
-                Specification.allOf(
-                        BookSpecifications.search(search),
-                        BookSpecifications.hasCategory(category),
-                        BookSpecifications.hasStatus(status));
+        Page<Book> books;
+        if (search != null && !search.isBlank()) {
+            books = repository.searchBooks(search, category, status, pageable);
+        } else {
+            Specification<Book> specification =
+                    Specification.allOf(
+                            BookSpecifications.hasCategory(category),
+                            BookSpecifications.hasStatus(status));
 
-        Page<Book> books = repository.findAll(specification, pageable);
+            books = repository.findAll(specification, pageable);
+        }
 
         List<Long> bookIds = books.getContent().stream().map(Book::getId).toList();
 
