@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.aman.LibraryManagementSystem.TestcontainersConfiguration;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
 import java.util.Optional;
@@ -9,9 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.context.annotation.Import;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(TestcontainersConfiguration.class)
 class MemberRepositoryTest {
 
     @Autowired private MemberRepository memberRepository;

@@ -8,7 +8,7 @@ import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.Collections;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -27,7 +27,7 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
         this(
                 new GoogleIdTokenVerifier.Builder(
                                 new NetHttpTransport(), GsonFactory.getDefaultInstance())
-                        .setAudience(Collections.singletonList(googleClientId))
+                        .setAudience(List.of(googleClientId))
                         .build(),
                 allowedDomain);
     }

@@ -165,6 +165,12 @@ public class GlobalExceptionHandler {
                                 request));
     }
 
+    private ResponseEntity<ErrorResponse> buildErrorResponseEntity(
+            HttpStatus status, Exception exception, HttpServletRequest request) {
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
+    }
+
     private ErrorResponse buildErrorResponse(
             HttpStatus status, String message, HttpServletRequest request) {
         return new ErrorResponse(
