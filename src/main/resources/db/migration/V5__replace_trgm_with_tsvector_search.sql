@@ -1,5 +1,5 @@
 -- ============================================================
--- V4: Replace pg_trgm wildcard indexes with PostgreSQL tsvector
+-- V5: Replace pg_trgm wildcard indexes with PostgreSQL tsvector
 -- full-text search (GIN) and B-tree ISBN prefix/exact index.
 -- ============================================================
 

@@ -1,5 +1,5 @@
 -- ============================================================
--- V3: Align users table with User entity (google_id, nullable password)
+-- V4: Align users table with User entity (google_id, nullable password)
 -- Preserves V1 checksum while ensuring Hibernate validate passes.
 -- ============================================================
 

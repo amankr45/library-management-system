@@ -9,9 +9,5 @@ import org.springframework.data.domain.Pageable;
 public interface BookSearchRepository {
 
     Page<Book> searchBooks(
-            String search,
-            BookCategory category,
-            BookStatus status,
-            Pageable pageable
-    );
+            String search, BookCategory category, BookStatus status, Pageable pageable);
 }

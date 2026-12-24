@@ -7,81 +7,42 @@ import jakarta.persistence.*;
 @Table(
         name = "users",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_users_email", columnNames = "email"),
-                @UniqueConstraint(name = "uk_users_google_id", columnNames = "google_id")
-        }
-)
+            @UniqueConstraint(name = "uk_users_email", columnNames = "email"),
+            @UniqueConstraint(name = "uk_users_google_id", columnNames = "google_id")
+        })
 public class User {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.SEQUENCE,
-            generator = "userSeqGen"
-    )
-    @SequenceGenerator(
-            name = "userSeqGen",
-            sequenceName = "user_id_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "userSeqGen")
+    @SequenceGenerator(name = "userSeqGen", sequenceName = "user_id_seq", allocationSize = 1)
     private Long id;
 
-    @Column(
-            nullable = false,
-            length = 100
-    )
+    @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(
-            nullable = false,
-            unique = true,
-            length = 150
-    )
+    @Column(nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(
-            name = "google_id",
-            unique = true,
-            length = 255
-    )
+    @Column(name = "google_id", unique = true, length = 255)
     private String googleId;
 
-    @Column(
-            nullable = true,
-            length = 255
-    )
+    @Column(nullable = true, length = 255)
     private String password;
 
     @Enumerated(EnumType.STRING)
-    @Column(
-            nullable = false,
-            length = 30
-    )
+    @Column(nullable = false, length = 30)
     private Role role;
 
-    @Column(
-            nullable = false
-    )
+    @Column(nullable = false)
     private boolean enabled = true;
 
-    protected User() {
-    }
+    protected User() {}
 
-    public User(
-            String name,
-            String email,
-            String password,
-            Role role
-    ) {
+    public User(String name, String email, String password, Role role) {
         this(name, email, password, role, null);
     }
 
-    public User(
-            String name,
-            String email,
-            String password,
-            Role role,
-            String googleId
-    ) {
+    public User(String name, String email, String password, Role role, String googleId) {
         this.name = name;
         this.email = email;
         this.password = password;

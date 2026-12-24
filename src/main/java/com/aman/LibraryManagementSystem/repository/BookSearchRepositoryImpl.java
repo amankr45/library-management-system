@@ -6,12 +6,6 @@ import com.aman.LibraryManagementSystem.enums.BookStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.support.PageableExecutionUtils;
-import org.springframework.stereotype.Repository;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,33 +13,35 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.support.PageableExecutionUtils;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public class BookSearchRepositoryImpl implements BookSearchRepository {
 
-    private static final Map<String, String> SORT_COLUMN_ALLOWLIST = Map.of(
-            "id", "b.id",
-            "title", "b.title",
-            "author", "b.author",
-            "isbn", "b.isbn",
-            "category", "b.category",
-            "status", "b.status"
-    );
+    private static final Map<String, String> SORT_COLUMN_ALLOWLIST =
+            Map.of(
+                    "id", "b.id",
+                    "title", "b.title",
+                    "author", "b.author",
+                    "isbn", "b.isbn",
+                    "category", "b.category",
+                    "status", "b.status");
 
     private static final Pattern NON_TOKEN_CHARS = Pattern.compile("[^\\p{L}\\p{N}]+");
-    private static final Pattern ISBN_CANDIDATE_CHARS = Pattern.compile("^[0-9][0-9\\-\\s]*[0-9Xx]?$");
-    private static final Pattern EXACT_ISBN_PATTERN = Pattern.compile("^(\\d{13}|\\d{10}|\\d{9}[xX])$");
+    private static final Pattern ISBN_CANDIDATE_CHARS =
+            Pattern.compile("^[0-9][0-9\\-\\s]*[0-9Xx]?$");
+    private static final Pattern EXACT_ISBN_PATTERN =
+            Pattern.compile("^(\\d{13}|\\d{10}|\\d{9}[xX])$");
 
-    @PersistenceContext
-    private EntityManager entityManager;
+    @PersistenceContext private EntityManager entityManager;
 
     @Override
     public Page<Book> searchBooks(
-            String search,
-            BookCategory category,
-            BookStatus status,
-            Pageable pageable
-    ) {
+            String search, BookCategory category, BookStatus status, Pageable pageable) {
         String orderByClause = buildOrderByClause(pageable.getSort());
 
         List<String> predicates = new ArrayList<>();
@@ -82,15 +78,15 @@ public class BookSearchRepositoryImpl implements BookSearchRepository {
             parameters.put("status", status.name());
         }
 
-        String whereClause = predicates.isEmpty()
-                ? ""
-                : " WHERE " + String.join(" AND ", predicates);
+        String whereClause =
+                predicates.isEmpty() ? "" : " WHERE " + String.join(" AND ", predicates);
 
         String selectSql =
-                "SELECT b.id, b.title, b.author, b.isbn, b.category, b.status " +
-                "FROM books b" +
-                whereClause +
-                " ORDER BY " + orderByClause;
+                "SELECT b.id, b.title, b.author, b.isbn, b.category, b.status "
+                        + "FROM books b"
+                        + whereClause
+                        + " ORDER BY "
+                        + orderByClause;
 
         Query dataQuery = entityManager.createNativeQuery(selectSql, Book.class);
         parameters.forEach(dataQuery::setParameter);
@@ -103,12 +99,15 @@ public class BookSearchRepositoryImpl implements BookSearchRepository {
         @SuppressWarnings("unchecked")
         List<Book> content = dataQuery.getResultList();
 
-        return PageableExecutionUtils.getPage(content, pageable, () -> {
-            String countSql = "SELECT count(b.id) FROM books b" + whereClause;
-            Query countQuery = entityManager.createNativeQuery(countSql);
-            parameters.forEach(countQuery::setParameter);
-            return ((Number) countQuery.getSingleResult()).longValue();
-        });
+        return PageableExecutionUtils.getPage(
+                content,
+                pageable,
+                () -> {
+                    String countSql = "SELECT count(b.id) FROM books b" + whereClause;
+                    Query countQuery = entityManager.createNativeQuery(countSql);
+                    parameters.forEach(countQuery::setParameter);
+                    return ((Number) countQuery.getSingleResult()).longValue();
+                });
     }
 
     static boolean isIsbnQuery(String trimmedSearch) {
@@ -130,7 +129,7 @@ public class BookSearchRepositoryImpl implements BookSearchRepository {
         }
         return normalized.length() >= 5
                 || (normalized.length() >= 3
-                && (normalized.startsWith("978") || normalized.startsWith("979")));
+                        && (normalized.startsWith("978") || normalized.startsWith("979")));
     }
 
     static boolean isExactIsbn(String normalizedIsbn) {
@@ -138,10 +137,7 @@ public class BookSearchRepositoryImpl implements BookSearchRepository {
     }
 
     static String normalizeIsbnQuery(String trimmedSearch) {
-        return trimmedSearch
-                .replace("-", "")
-                .replace(" ", "")
-                .toLowerCase(Locale.ROOT);
+        return trimmedSearch.replace("-", "").replace(" ", "").toLowerCase(Locale.ROOT);
     }
 
     static String buildPrefixTsQuery(String rawSearch) {
@@ -163,23 +159,20 @@ public class BookSearchRepositoryImpl implements BookSearchRepository {
             return "b.id ASC";
         }
         return sort.stream()
-                .map(order -> {
-                    String column = SORT_COLUMN_ALLOWLIST.get(order.getProperty());
-                    if (column == null) {
-                        throw new IllegalArgumentException(
-                                "Invalid sort property: " + order.getProperty()
-                        );
-                    }
-                    String direction = order.isAscending() ? "ASC" : "DESC";
-                    return column + " " + direction;
-                })
+                .map(
+                        order -> {
+                            String column = SORT_COLUMN_ALLOWLIST.get(order.getProperty());
+                            if (column == null) {
+                                throw new IllegalArgumentException(
+                                        "Invalid sort property: " + order.getProperty());
+                            }
+                            String direction = order.isAscending() ? "ASC" : "DESC";
+                            return column + " " + direction;
+                        })
                 .collect(Collectors.joining(", "));
     }
 
     private static String escapeLike(String value) {
-        return value
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }
