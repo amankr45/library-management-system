@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
@@ -10,8 +11,11 @@ import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundExcepti
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,7 +27,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import java.time.LocalDate;
 import java.util.List;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -146,21 +152,75 @@ class BookIssueControllerTest {
         BookIssueResponse response =
                 createIssuedBookIssueResponse();
 
-        when(bookIssueService.getAllBookIssues())
-                .thenReturn(List.of(response));
+        PageResponse<BookIssueResponse> pageResponse = new PageResponse<>(
+                List.of(response),
+                0,
+                20,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(bookIssueService.getAllBookIssues(any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/book-issues")
                                 .with(jwt())
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].bookId").value(101))
-                .andExpect(jsonPath("$[0].memberId").value(1))
-                .andExpect(jsonPath("$[0].issueStatus").value("ISSUED"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].bookId").value(101))
+                .andExpect(jsonPath("$.content[0].memberId").value(1))
+                .andExpect(jsonPath("$.content[0].issueStatus").value("ISSUED"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(bookIssueService)
-                .getAllBookIssues();
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService).getAllBookIssues(pageableCaptor.capture());
+
+        Pageable captured = pageableCaptor.getValue();
+        assertThat(captured.getPageNumber()).isEqualTo(0);
+        assertThat(captured.getPageSize()).isEqualTo(20);
+        assertThat(captured.getSort().getOrderFor("issueDate")).isNotNull();
+        assertThat(captured.getSort().getOrderFor("issueDate").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    void shouldClampOversizedPageRequestOnGetAllBookIssues() throws Exception {
+
+        PageResponse<BookIssueResponse> pageResponse = new PageResponse<>(
+                List.of(createIssuedBookIssueResponse()),
+                0,
+                100,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(bookIssueService.getAllBookIssues(any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/book-issues")
+                                .with(jwt())
+                                .param("page", "0")
+                                .param("size", "10000")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService).getAllBookIssues(pageableCaptor.capture());
+
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
     }
 
     // ============================================================
@@ -205,19 +265,84 @@ class BookIssueControllerTest {
         BookIssueResponse response =
                 createIssuedBookIssueResponse();
 
-        when(bookIssueService.getBookIssueHistoryByMember(memberId))
-                .thenReturn(List.of(response));
+        PageResponse<BookIssueResponse> pageResponse = new PageResponse<>(
+                List.of(response),
+                0,
+                20,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(bookIssueService.getBookIssueHistoryByMember(eq(memberId), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/book-issues/member/{memberId}", memberId)
                                 .with(jwt())
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].memberId").value(1))
-                .andExpect(jsonPath("$[0].bookId").value(101));
+                .andExpect(jsonPath("$.content[0].memberId").value(1))
+                .andExpect(jsonPath("$.content[0].bookId").value(101))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(bookIssueService)
-                .getBookIssueHistoryByMember(memberId);
+                .getBookIssueHistoryByMember(eq(memberId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(20);
+    }
+
+    @Test
+    void shouldClampOversizedPageRequestOnMemberHistory() throws Exception {
+
+        Long memberId = 1L;
+
+        PageResponse<BookIssueResponse> pageResponse = new PageResponse<>(
+                List.of(createIssuedBookIssueResponse()),
+                0,
+                100,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(bookIssueService.getBookIssueHistoryByMember(eq(memberId), any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/book-issues/member/{memberId}", memberId)
+                                .with(jwt())
+                                .param("size", "10000")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService)
+                .getBookIssueHistoryByMember(eq(memberId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenMemberDoesNotExistForHistory() throws Exception {
+
+        Long memberId = 999L;
+
+        when(bookIssueService.getBookIssueHistoryByMember(eq(memberId), any(Pageable.class)))
+                .thenThrow(new MemberNotFoundException(memberId));
+
+        mockMvc.perform(
+                        get("/book-issues/member/{memberId}", memberId)
+                                .with(jwt())
+                )
+                .andExpect(status().isNotFound());
     }
 
     // ============================================================
@@ -233,19 +358,84 @@ class BookIssueControllerTest {
         BookIssueResponse response =
                 createIssuedBookIssueResponse();
 
-        when(bookIssueService.getBookIssueHistoryByBook(bookId))
-                .thenReturn(List.of(response));
+        PageResponse<BookIssueResponse> pageResponse = new PageResponse<>(
+                List.of(response),
+                0,
+                20,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(bookIssueService.getBookIssueHistoryByBook(eq(bookId), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/book-issues/book/{bookId}", bookId)
                                 .with(jwt())
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].bookId").value(101))
-                .andExpect(jsonPath("$[0].memberId").value(1));
+                .andExpect(jsonPath("$.content[0].bookId").value(101))
+                .andExpect(jsonPath("$.content[0].memberId").value(1))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(bookIssueService)
-                .getBookIssueHistoryByBook(bookId);
+                .getBookIssueHistoryByBook(eq(bookId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(20);
+    }
+
+    @Test
+    void shouldClampOversizedPageRequestOnBookHistory() throws Exception {
+
+        Long bookId = 101L;
+
+        PageResponse<BookIssueResponse> pageResponse = new PageResponse<>(
+                List.of(createIssuedBookIssueResponse()),
+                0,
+                100,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(bookIssueService.getBookIssueHistoryByBook(eq(bookId), any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/book-issues/book/{bookId}", bookId)
+                                .with(jwt())
+                                .param("size", "10000")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService)
+                .getBookIssueHistoryByBook(eq(bookId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenBookDoesNotExistForHistory() throws Exception {
+
+        Long bookId = 999L;
+
+        when(bookIssueService.getBookIssueHistoryByBook(eq(bookId), any(Pageable.class)))
+                .thenThrow(new BookNotFoundException(bookId));
+
+        mockMvc.perform(
+                        get("/book-issues/book/{bookId}", bookId)
+                                .with(jwt())
+                )
+                .andExpect(status().isNotFound());
     }
 
     // ============================================================

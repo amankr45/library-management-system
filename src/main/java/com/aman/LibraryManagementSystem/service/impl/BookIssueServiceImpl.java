@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.service.impl;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -17,11 +18,12 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Service
 public class BookIssueServiceImpl implements BookIssueService {
@@ -117,11 +119,9 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getAllBookIssues(){
-        return bookIssueRepository.findAll()
-                .stream()
-                .map(bookIssueMapper :: toResponse)
-                .toList();
+    public PageResponse<BookIssueResponse> getAllBookIssues(Pageable pageable){
+        Page<BookIssue> bookIssues = bookIssueRepository.findAll(pageable);
+        return PageResponse.from(bookIssues, bookIssueMapper::toResponse);
     }
 
     @Override
@@ -138,31 +138,29 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId){
+    public PageResponse<BookIssueResponse> getBookIssueHistoryByMember(Long memberId, Pageable pageable){
         memberRepository.findById(memberId)
                 .orElseThrow(() ->
                     new MemberNotFoundException(memberId)
                 );
 
-        return bookIssueRepository
-                .findByMemberIdOrderByIssueDateDesc(memberId)
-                .stream()
-                .map(bookIssueMapper :: toResponse)
-                .toList();
+        Page<BookIssue> bookIssues = bookIssueRepository
+                .findByMemberIdOrderByIssueDateDesc(memberId, pageable);
+
+        return PageResponse.from(bookIssues, bookIssueMapper::toResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId){
+    public PageResponse<BookIssueResponse> getBookIssueHistoryByBook(Long bookId, Pageable pageable){
         bookRepository.findById(bookId)
                 .orElseThrow(() ->
                     new BookNotFoundException(bookId)
                 );
 
-        return bookIssueRepository
-                .findByBookIdOrderByIssueDateDesc(bookId)
-                .stream()
-                .map(bookIssueMapper :: toResponse)
-                .toList();
+        Page<BookIssue> bookIssues = bookIssueRepository
+                .findByBookIdOrderByIssueDateDesc(bookId, pageable);
+
+        return PageResponse.from(bookIssues, bookIssueMapper::toResponse);
     }
 }

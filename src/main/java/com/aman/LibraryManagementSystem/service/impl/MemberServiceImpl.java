@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.service.impl;
 
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
@@ -9,9 +10,9 @@ import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.MemberService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class MemberServiceImpl implements MemberService {
@@ -45,10 +46,9 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    public List<MemberResponse> getAllMembers() {
-        return memberRepository.findAll()
-                .stream()
-                .map(memberMapper :: toResponse).toList();
+    public PageResponse<MemberResponse> getAllMembers(Pageable pageable) {
+        Page<Member> members = memberRepository.findAll(pageable);
+        return PageResponse.from(members, memberMapper::toResponse);
     }
 
     @Override

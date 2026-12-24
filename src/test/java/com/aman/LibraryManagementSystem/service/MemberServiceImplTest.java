@@ -1,0 +1,84 @@
+package com.aman.LibraryManagementSystem.service;
+
+import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
+import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.mapper.MemberMapper;
+import com.aman.LibraryManagementSystem.repository.MemberRepository;
+import com.aman.LibraryManagementSystem.service.impl.MemberServiceImpl;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class MemberServiceImplTest {
+
+    @Mock
+    private MemberRepository memberRepository;
+
+    @Mock
+    private MemberMapper memberMapper;
+
+    @InjectMocks
+    private MemberServiceImpl memberService;
+
+    @Test
+    void shouldGetAllMembersPaginatedSuccessfully() {
+        Pageable pageable = PageRequest.of(0, 20);
+        Member member1 = mock(Member.class);
+        Member member2 = mock(Member.class);
+        MemberResponse response1 = mock(MemberResponse.class);
+        MemberResponse response2 = mock(MemberResponse.class);
+
+        Page<Member> page = new PageImpl<>(List.of(member1, member2), pageable, 25);
+
+        when(memberRepository.findAll(pageable)).thenReturn(page);
+        when(memberMapper.toResponse(member1)).thenReturn(response1);
+        when(memberMapper.toResponse(member2)).thenReturn(response2);
+
+        PageResponse<MemberResponse> result = memberService.getAllMembers(pageable);
+
+        assertEquals(2, result.getContent().size());
+        assertSame(response1, result.getContent().get(0));
+        assertSame(response2, result.getContent().get(1));
+        assertEquals(0, result.getPage());
+        assertEquals(20, result.getSize());
+        assertEquals(25, result.getTotalElements());
+        assertEquals(2, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertFalse(result.isLast());
+
+        verify(memberRepository).findAll(pageable);
+        verify(memberMapper).toResponse(member1);
+        verify(memberMapper).toResponse(member2);
+    }
+
+    @Test
+    void shouldReturnEmptyPageWhenNoMembersExist() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(memberRepository.findAll(pageable)).thenReturn(Page.empty(pageable));
+
+        PageResponse<MemberResponse> result = memberService.getAllMembers(pageable);
+
+        assertNotNull(result);
+        assertTrue(result.getContent().isEmpty());
+        assertEquals(0, result.getTotalElements());
+        assertEquals(0, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
+
+        verify(memberRepository).findAll(pageable);
+        verifyNoInteractions(memberMapper);
+    }
+}

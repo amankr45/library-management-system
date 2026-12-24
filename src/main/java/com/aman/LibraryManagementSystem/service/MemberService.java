@@ -2,13 +2,13 @@ package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
-
-import java.util.List;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
+import org.springframework.data.domain.Pageable;
 
 public interface MemberService {
     MemberResponse createMember(MemberRequest request);
     MemberResponse getMemberById(Long id);
-    List<MemberResponse> getAllMembers();
+    PageResponse<MemberResponse> getAllMembers(Pageable pageable);
     MemberResponse updateMember(Long id, MemberRequest request);
     void deleteMember(Long id);
 

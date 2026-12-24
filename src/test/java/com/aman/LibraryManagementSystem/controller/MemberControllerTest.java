@@ -2,14 +2,18 @@ package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +24,7 @@ import org.springframework.context.annotation.Import;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import java.util.List;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
@@ -103,16 +108,71 @@ class MemberControllerTest {
     @Test
     void shouldGetAllMembersSuccessfully() throws Exception {
 
-        when(memberService.getAllMembers())
-                .thenReturn(List.of(createMemberResponse()));
+        PageResponse<MemberResponse> pageResponse = new PageResponse<>(
+                List.of(createMemberResponse()),
+                0,
+                20,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(memberService.getAllMembers(any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(get("/members").with(jwt()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].name").value("Aman Kumar"))
-                .andExpect(jsonPath("$[0].membershipType").value("STUDENT"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Aman Kumar"))
+                .andExpect(jsonPath("$.content[0].membershipType").value("STUDENT"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(memberService).getAllMembers();
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(memberService).getAllMembers(pageableCaptor.capture());
+
+        Pageable captured = pageableCaptor.getValue();
+        assertThat(captured.getPageNumber()).isEqualTo(0);
+        assertThat(captured.getPageSize()).isEqualTo(20);
+        assertThat(captured.getSort().getOrderFor("id")).isNotNull();
+        assertThat(captured.getSort().getOrderFor("id").getDirection())
+                .isEqualTo(Sort.Direction.ASC);
+    }
+
+    @Test
+    void shouldClampOversizedPageRequestToMaxPageSize() throws Exception {
+
+        PageResponse<MemberResponse> pageResponse = new PageResponse<>(
+                List.of(createMemberResponse()),
+                0,
+                100,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(memberService.getAllMembers(any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/members")
+                                .with(jwt())
+                                .param("page", "0")
+                                .param("size", "10000")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(memberService).getAllMembers(pageableCaptor.capture());
+
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
     }
 
     @Test

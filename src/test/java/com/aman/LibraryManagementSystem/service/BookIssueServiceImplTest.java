@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -22,6 +23,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -388,14 +393,17 @@ class BookIssueServiceImplTest {
     void shouldGetAllBookIssues() {
 
         // Arrange
+        Pageable pageable = PageRequest.of(0, 20);
         BookIssue issue1 = mock(BookIssue.class);
         BookIssue issue2 = mock(BookIssue.class);
 
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
-        when(bookIssueRepository.findAll())
-                .thenReturn(List.of(issue1, issue2));
+        Page<BookIssue> page = new PageImpl<>(List.of(issue1, issue2), pageable, 2);
+
+        when(bookIssueRepository.findAll(pageable))
+                .thenReturn(page);
 
         when(bookIssueMapper.toResponse(issue1))
                 .thenReturn(response1);
@@ -404,16 +412,22 @@ class BookIssueServiceImplTest {
                 .thenReturn(response2);
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getAllBookIssues();
+        PageResponse<BookIssueResponse> result =
+                bookIssueService.getAllBookIssues(pageable);
 
         // Assert
-        assertEquals(2, result.size());
-        assertSame(response1, result.get(0));
-        assertSame(response2, result.get(1));
+        assertEquals(2, result.getContent().size());
+        assertSame(response1, result.getContent().get(0));
+        assertSame(response2, result.getContent().get(1));
+        assertEquals(0, result.getPage());
+        assertEquals(20, result.getSize());
+        assertEquals(2, result.getTotalElements());
+        assertEquals(1, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(bookIssueRepository)
-                .findAll();
+                .findAll(pageable);
 
         verify(bookIssueMapper)
                 .toResponse(issue1);
@@ -456,6 +470,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long memberId = 1L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         Member member = mock(Member.class);
         BookIssue issue1 = mock(BookIssue.class);
@@ -464,13 +479,15 @@ class BookIssueServiceImplTest {
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
+        Page<BookIssue> page = new PageImpl<>(List.of(issue1, issue2), pageable, 2);
+
         when(memberRepository.findById(memberId))
                 .thenReturn(Optional.of(member));
 
         when(
                 bookIssueRepository
-                        .findByMemberIdOrderByIssueDateDesc(memberId)
-        ).thenReturn(List.of(issue1, issue2));
+                        .findByMemberIdOrderByIssueDateDesc(memberId, pageable)
+        ).thenReturn(page);
 
         when(bookIssueMapper.toResponse(issue1))
                 .thenReturn(response1);
@@ -479,19 +496,25 @@ class BookIssueServiceImplTest {
                 .thenReturn(response2);
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByMember(memberId);
+        PageResponse<BookIssueResponse> result =
+                bookIssueService.getBookIssueHistoryByMember(memberId, pageable);
 
         // Assert
-        assertEquals(2, result.size());
-        assertSame(response1, result.get(0));
-        assertSame(response2, result.get(1));
+        assertEquals(2, result.getContent().size());
+        assertSame(response1, result.getContent().get(0));
+        assertSame(response2, result.getContent().get(1));
+        assertEquals(0, result.getPage());
+        assertEquals(20, result.getSize());
+        assertEquals(2, result.getTotalElements());
+        assertEquals(1, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(memberRepository)
                 .findById(memberId);
 
         verify(bookIssueRepository)
-                .findByMemberIdOrderByIssueDateDesc(memberId);
+                .findByMemberIdOrderByIssueDateDesc(memberId, pageable);
 
         verify(bookIssueMapper)
                 .toResponse(issue1);
@@ -505,6 +528,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long bookId = 101L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         Book book = mock(Book.class);
         BookIssue issue1 = mock(BookIssue.class);
@@ -513,13 +537,15 @@ class BookIssueServiceImplTest {
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
+        Page<BookIssue> page = new PageImpl<>(List.of(issue1, issue2), pageable, 2);
+
         when(bookRepository.findById(bookId))
                 .thenReturn(Optional.of(book));
 
         when(
                 bookIssueRepository
-                        .findByBookIdOrderByIssueDateDesc(bookId)
-        ).thenReturn(List.of(issue1, issue2));
+                        .findByBookIdOrderByIssueDateDesc(bookId, pageable)
+        ).thenReturn(page);
 
         when(bookIssueMapper.toResponse(issue1))
                 .thenReturn(response1);
@@ -528,19 +554,25 @@ class BookIssueServiceImplTest {
                 .thenReturn(response2);
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByBook(bookId);
+        PageResponse<BookIssueResponse> result =
+                bookIssueService.getBookIssueHistoryByBook(bookId, pageable);
 
         // Assert
-        assertEquals(2, result.size());
-        assertSame(response1, result.get(0));
-        assertSame(response2, result.get(1));
+        assertEquals(2, result.getContent().size());
+        assertSame(response1, result.getContent().get(0));
+        assertSame(response2, result.getContent().get(1));
+        assertEquals(0, result.getPage());
+        assertEquals(20, result.getSize());
+        assertEquals(2, result.getTotalElements());
+        assertEquals(1, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(bookRepository)
                 .findById(bookId);
 
         verify(bookIssueRepository)
-                .findByBookIdOrderByIssueDateDesc(bookId);
+                .findByBookIdOrderByIssueDateDesc(bookId, pageable);
 
         verify(bookIssueMapper)
                 .toResponse(issue1);
@@ -554,6 +586,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long memberId = 999L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         when(memberRepository.findById(memberId))
                 .thenReturn(Optional.empty());
@@ -561,7 +594,7 @@ class BookIssueServiceImplTest {
         // Act & Assert
         assertThrows(
                 MemberNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(memberId)
+                () -> bookIssueService.getBookIssueHistoryByMember(memberId, pageable)
         );
 
         verify(memberRepository)
@@ -578,6 +611,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long bookId = 999L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         when(bookRepository.findById(bookId))
                 .thenReturn(Optional.empty());
@@ -585,7 +619,7 @@ class BookIssueServiceImplTest {
         // Act & Assert
         assertThrows(
                 BookNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(bookId)
+                () -> bookIssueService.getBookIssueHistoryByBook(bookId, pageable)
         );
 
         verify(bookRepository)
@@ -601,19 +635,24 @@ class BookIssueServiceImplTest {
     void shouldReturnEmptyListWhenNoBookIssuesExist() {
 
         // Arrange
-        when(bookIssueRepository.findAll())
-                .thenReturn(List.of());
+        Pageable pageable = PageRequest.of(0, 20);
+        when(bookIssueRepository.findAll(pageable))
+                .thenReturn(Page.empty(pageable));
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getAllBookIssues();
+        PageResponse<BookIssueResponse> result =
+                bookIssueService.getAllBookIssues(pageable);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEmpty());
+        assertTrue(result.getContent().isEmpty());
+        assertEquals(0, result.getTotalElements());
+        assertEquals(0, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(bookIssueRepository)
-                .findAll();
+                .findAll(pageable);
 
         verifyNoInteractions(
                 bookIssueMapper
@@ -625,6 +664,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long memberId = 999L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         Member member = mock(Member.class);
 
@@ -633,22 +673,25 @@ class BookIssueServiceImplTest {
 
         when(
                 bookIssueRepository
-                        .findByMemberIdOrderByIssueDateDesc(memberId)
-        ).thenReturn(List.of());
+                        .findByMemberIdOrderByIssueDateDesc(memberId, pageable)
+        ).thenReturn(Page.empty(pageable));
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByMember(memberId);
+        PageResponse<BookIssueResponse> result =
+                bookIssueService.getBookIssueHistoryByMember(memberId, pageable);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEmpty());
+        assertTrue(result.getContent().isEmpty());
+        assertEquals(0, result.getTotalElements());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(memberRepository)
                 .findById(memberId);
 
         verify(bookIssueRepository)
-                .findByMemberIdOrderByIssueDateDesc(memberId);
+                .findByMemberIdOrderByIssueDateDesc(memberId, pageable);
 
         verifyNoInteractions(
                 bookIssueMapper
@@ -660,6 +703,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long bookId = 999L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         Book book = mock(Book.class);
 
@@ -668,22 +712,25 @@ class BookIssueServiceImplTest {
 
         when(
                 bookIssueRepository
-                        .findByBookIdOrderByIssueDateDesc(bookId)
-        ).thenReturn(List.of());
+                        .findByBookIdOrderByIssueDateDesc(bookId, pageable)
+        ).thenReturn(Page.empty(pageable));
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByBook(bookId);
+        PageResponse<BookIssueResponse> result =
+                bookIssueService.getBookIssueHistoryByBook(bookId, pageable);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEmpty());
+        assertTrue(result.getContent().isEmpty());
+        assertEquals(0, result.getTotalElements());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
 
         verify(bookRepository)
                 .findById(bookId);
 
         verify(bookIssueRepository)
-                .findByBookIdOrderByIssueDateDesc(bookId);
+                .findByBookIdOrderByIssueDateDesc(bookId, pageable);
 
         verifyNoInteractions(
                 bookIssueMapper
@@ -695,6 +742,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long memberId = 999L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         when(memberRepository.findById(memberId))
                 .thenReturn(Optional.empty());
@@ -702,7 +750,7 @@ class BookIssueServiceImplTest {
         // Act & Assert
         assertThrows(
                 MemberNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(memberId)
+                () -> bookIssueService.getBookIssueHistoryByMember(memberId, pageable)
         );
 
         verify(memberRepository)
@@ -719,6 +767,7 @@ class BookIssueServiceImplTest {
 
         // Arrange
         Long bookId = 999L;
+        Pageable pageable = PageRequest.of(0, 20);
 
         when(bookRepository.findById(bookId))
                 .thenReturn(Optional.empty());
@@ -726,7 +775,7 @@ class BookIssueServiceImplTest {
         // Act & Assert
         assertThrows(
                 BookNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(bookId)
+                () -> bookIssueService.getBookIssueHistoryByBook(bookId, pageable)
         );
 
         verify(bookRepository)

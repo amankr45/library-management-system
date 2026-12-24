@@ -2,19 +2,19 @@ package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
-
-import java.util.List;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
+import org.springframework.data.domain.Pageable;
 
 public interface BookIssueService {
     BookIssueResponse issueBook(BookIssueRequest request);
 
     BookIssueResponse returnBook(Long issueId);
 
-    List<BookIssueResponse> getAllBookIssues();
+    PageResponse<BookIssueResponse> getAllBookIssues(Pageable pageable);
 
     BookIssueResponse getBookIssueById(Long issueId);
 
-    List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId);
+    PageResponse<BookIssueResponse> getBookIssueHistoryByMember(Long memberId, Pageable pageable);
 
-    List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId);
+    PageResponse<BookIssueResponse> getBookIssueHistoryByBook(Long bookId, Pageable pageable);
 }

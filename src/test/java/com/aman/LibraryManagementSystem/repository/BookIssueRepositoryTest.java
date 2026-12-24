@@ -6,13 +6,18 @@ import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,6 +33,9 @@ class BookIssueRepositoryTest {
 
     @Autowired
     private MemberRepository memberRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     void shouldFindBookIssuesByBookIdOrderedByIssueDateDescending() {
@@ -92,14 +100,47 @@ class BookIssueRepositoryTest {
                 )
         );
 
-        List<BookIssue> issues =
+        Page<BookIssue> issues =
                 bookIssueRepository
-                        .findByBookIdOrderByIssueDateDesc(firstBook.getId());
+                        .findByBookIdOrderByIssueDateDesc(
+                                firstBook.getId(),
+                                PageRequest.of(0, 10)
+                        );
 
-        assertThat(issues)
+        assertThat(issues.getContent())
                 .hasSize(2)
                 .extracting(BookIssue::getId)
                 .containsExactly(newerIssue.getId(), olderIssue.getId());
+        assertThat(issues.getTotalElements()).isEqualTo(2);
+        assertThat(issues.getTotalPages()).isEqualTo(1);
+        assertThat(issues.isFirst()).isTrue();
+        assertThat(issues.isLast()).isTrue();
+
+        Page<BookIssue> firstPage =
+                bookIssueRepository
+                        .findByBookIdOrderByIssueDateDesc(
+                                firstBook.getId(),
+                                PageRequest.of(0, 1)
+                        );
+        assertThat(firstPage.getContent())
+                .extracting(BookIssue::getId)
+                .containsExactly(newerIssue.getId());
+        assertThat(firstPage.getTotalElements()).isEqualTo(2);
+        assertThat(firstPage.getTotalPages()).isEqualTo(2);
+        assertThat(firstPage.isFirst()).isTrue();
+        assertThat(firstPage.isLast()).isFalse();
+
+        Page<BookIssue> secondPage =
+                bookIssueRepository
+                        .findByBookIdOrderByIssueDateDesc(
+                                firstBook.getId(),
+                                PageRequest.of(1, 1)
+                        );
+        assertThat(secondPage.getContent())
+                .extracting(BookIssue::getId)
+                .containsExactly(olderIssue.getId());
+        assertThat(secondPage.isFirst()).isFalse();
+        assertThat(secondPage.isLast()).isTrue();
     }
 
     @Test
@@ -165,14 +206,46 @@ class BookIssueRepositoryTest {
                 )
         );
 
-        List<BookIssue> issues =
+        Page<BookIssue> issues =
                 bookIssueRepository
-                        .findByMemberIdOrderByIssueDateDesc(firstMember.getId());
+                        .findByMemberIdOrderByIssueDateDesc(
+                                firstMember.getId(),
+                                PageRequest.of(0, 10)
+                        );
 
-        assertThat(issues)
+        assertThat(issues.getContent())
                 .hasSize(2)
                 .extracting(BookIssue::getId)
                 .containsExactly(newerIssue.getId(), olderIssue.getId());
+        assertThat(issues.getTotalElements()).isEqualTo(2);
+        assertThat(issues.getTotalPages()).isEqualTo(1);
+        assertThat(issues.isFirst()).isTrue();
+        assertThat(issues.isLast()).isTrue();
+
+        Page<BookIssue> firstPage =
+                bookIssueRepository
+                        .findByMemberIdOrderByIssueDateDesc(
+                                firstMember.getId(),
+                                PageRequest.of(0, 1)
+                        );
+        assertThat(firstPage.getContent())
+                .extracting(BookIssue::getId)
+                .containsExactly(newerIssue.getId());
+        assertThat(firstPage.getTotalPages()).isEqualTo(2);
+        assertThat(firstPage.isFirst()).isTrue();
+        assertThat(firstPage.isLast()).isFalse();
+
+        Page<BookIssue> secondPage =
+                bookIssueRepository
+                        .findByMemberIdOrderByIssueDateDesc(
+                                firstMember.getId(),
+                                PageRequest.of(1, 1)
+                        );
+        assertThat(secondPage.getContent())
+                .extracting(BookIssue::getId)
+                .containsExactly(olderIssue.getId());
+        assertThat(secondPage.isFirst()).isFalse();
+        assertThat(secondPage.isLast()).isTrue();
     }
 
     @Test
@@ -187,12 +260,16 @@ class BookIssueRepositoryTest {
                 )
         );
 
-        List<BookIssue> issues =
+        Page<BookIssue> issues =
                 bookIssueRepository
-                        .findByBookIdOrderByIssueDateDesc(book.getId());
+                        .findByBookIdOrderByIssueDateDesc(
+                                book.getId(),
+                                PageRequest.of(0, 10)
+                        );
 
-        assertThat(issues)
+        assertThat(issues.getContent())
                 .isEmpty();
+        assertThat(issues.getTotalElements()).isZero();
     }
 
     @Test
@@ -207,11 +284,44 @@ class BookIssueRepositoryTest {
                 )
         );
 
-        List<BookIssue> issues =
+        Page<BookIssue> issues =
                 bookIssueRepository
-                        .findByMemberIdOrderByIssueDateDesc(member.getId());
+                        .findByMemberIdOrderByIssueDateDesc(
+                                member.getId(),
+                                PageRequest.of(0, 10)
+                        );
 
-        assertThat(issues)
+        assertThat(issues.getContent())
                 .isEmpty();
+        assertThat(issues.getTotalElements()).isZero();
+    }
+
+    @Test
+    void shouldCreateCompositeIndexesOnBookIssuesTable() {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery("""
+                SELECT indexname, indexdef
+                FROM pg_indexes
+                WHERE tablename = 'book_issues'
+                """).getResultList();
+
+        Map<String, String> indexes = rows.stream()
+                .collect(Collectors.toMap(
+                        row -> (String) row[0],
+                        row -> (String) row[1]
+                ));
+
+        assertThat(indexes)
+                .containsKeys(
+                        "idx_book_issues_member_issue_date",
+                        "idx_book_issues_book_issue_date",
+                        "idx_book_issues_issue_date"
+                );
+        assertThat(indexes.get("idx_book_issues_member_issue_date"))
+                .contains("member_id", "issue_date DESC");
+        assertThat(indexes.get("idx_book_issues_book_issue_date"))
+                .contains("book_id", "issue_date DESC");
+        assertThat(indexes.get("idx_book_issues_issue_date"))
+                .contains("issue_date DESC");
     }
 }
