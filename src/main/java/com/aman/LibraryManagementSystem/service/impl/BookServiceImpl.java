@@ -14,17 +14,32 @@ import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.mapper.BookMapper;
+import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookSpecifications;
 import com.aman.LibraryManagementSystem.service.BookService;
+import com.aman.LibraryManagementSystem.util.CsvParser;
 import com.aman.LibraryManagementSystem.util.InputSanitizer;
+import com.aman.LibraryManagementSystem.validation.IsbnValidator;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -34,12 +49,6 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Objects;
 
 @Service
 public class BookServiceImpl implements BookService {
@@ -51,16 +60,19 @@ public class BookServiceImpl implements BookService {
     private static final Pattern AUTHOR_REGEX = Pattern.compile(BookRequest.AUTHOR_PATTERN);
 
     private final BookRepository repository;
+    private final BookCopyRepository bookCopyRepository;
     private final BookIssueRepository bookIssueRepository;
     private final BookMapper mapper;
     private final TransactionTemplate requiresNewTx;
 
     public BookServiceImpl(
             BookRepository repository,
+            BookCopyRepository bookCopyRepository,
             BookIssueRepository bookIssueRepository,
-            BookMapper mapper
-    ) {
+            BookMapper mapper,
+            PlatformTransactionManager transactionManager) {
         this.repository = repository;
+        this.bookCopyRepository = bookCopyRepository;
         this.bookIssueRepository = bookIssueRepository;
         this.mapper = mapper;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
@@ -89,8 +101,7 @@ public class BookServiceImpl implements BookService {
     @Transactional(readOnly = true)
     public BookResponse getBookById(Long id) {
 
-        Book book = repository.findById(id)
-                .orElseThrow(() -> new BookNotFoundException(id));
+        Book book = repository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
 
         List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(id);
 
@@ -100,40 +111,37 @@ public class BookServiceImpl implements BookService {
     @Override
     @Transactional(readOnly = true)
     public BookPageResponse getAllBooks(
-            String search,
-            BookCategory category,
-            BookStatus status,
-            Pageable pageable
-    ) {
+            String search, BookCategory category, BookStatus status, Pageable pageable) {
 
-        Specification<Book> specification =
-                Specification.allOf(
-                        BookSpecifications.search(search),
-                        BookSpecifications.hasCategory(category),
-                        BookSpecifications.hasStatus(status)
-                );
+        Page<Book> books;
+        if (search != null && !search.isBlank()) {
+            books = repository.searchBooks(search, category, status, pageable);
+        } else {
+            Specification<Book> specification =
+                    Specification.allOf(
+                            BookSpecifications.hasCategory(category),
+                            BookSpecifications.hasStatus(status));
 
-        Page<Book> books = repository.findAll(
-                specification,
-                pageable
-        );
+            books = repository.findAll(specification, pageable);
+        }
 
-        List<Long> bookIds = books.getContent().stream()
-                .map(Book::getId)
-                .toList();
+        List<Long> bookIds = books.getContent().stream().map(Book::getId).toList();
 
-        Map<Long, List<BookCopy>> copiesByBookId = bookIds.isEmpty()
-                ? Map.of()
-                : bookCopyRepository.findByBookIdIn(bookIds).stream()
-                        .collect(Collectors.groupingBy(copy -> copy.getBook().getId()));
+        Map<Long, List<BookCopy>> copiesByBookId =
+                bookIds.isEmpty()
+                        ? Map.of()
+                        : bookCopyRepository.findByBookIdIn(bookIds).stream()
+                                .collect(Collectors.groupingBy(copy -> copy.getBook().getId()));
 
-        List<BookResponse> content = books.getContent()
-                .stream()
-                .map(book -> mapper.toResponse(
-                        book,
-                        copiesByBookId.getOrDefault(book.getId(), List.of())
-                ))
-                .toList();
+        List<BookResponse> content =
+                books.getContent().stream()
+                        .map(
+                                book ->
+                                        mapper.toResponse(
+                                                book,
+                                                copiesByBookId.getOrDefault(
+                                                        book.getId(), List.of())))
+                        .toList();
 
         return new BookPageResponse(
                 content,
@@ -142,26 +150,14 @@ public class BookServiceImpl implements BookService {
                 books.getTotalElements(),
                 books.getTotalPages(),
                 books.isFirst(),
-                books.isLast()
-        );
+                books.isLast());
     }
 
     @Override
     @Transactional
-    public BookResponse updateBook(
-            Long id,
-            BookRequest request
-    ) {
+    public BookResponse updateBook(Long id, BookRequest request) {
 
-        Book book = repository.findById(id)
-                .orElseThrow(() -> new BookNotFoundException(id));
-
-        String normalizedIsbn = InputSanitizer.normalizeIsbn(request.getIsbn());
-        repository.findByIsbn(normalizedIsbn)
-                .filter(existing -> !existing.getId().equals(id))
-                .ifPresent(existing -> {
-                    throw new DuplicateBookException(normalizedIsbn);
-                });
+        Book book = repository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
 
         String normalizedIsbn = InputSanitizer.normalizeIsbn(request.getIsbn());
         if (!Objects.equals(book.getIsbn(), normalizedIsbn)
@@ -181,13 +177,11 @@ public class BookServiceImpl implements BookService {
     @Transactional
     public void deleteBook(Long id) {
 
-        Book book = repository.findById(id)
-                .orElseThrow(() -> new BookNotFoundException(id));
+        Book book = repository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
 
         if (bookIssueRepository.existsByBookId(id)) {
             throw new ResourceInUseException(
-                    "Cannot delete book with id " + id + " because it has existing issue records."
-            );
+                    "Cannot delete book with id " + id + " because it has existing issue records.");
         }
 
         repository.delete(book);
@@ -200,8 +194,7 @@ public class BookServiceImpl implements BookService {
             throw new BookNotFoundException(bookId);
         }
 
-        return bookCopyRepository.findByBookIdOrderByIdAsc(bookId)
-                .stream()
+        return bookCopyRepository.findByBookIdOrderByIdAsc(bookId).stream()
                 .map(mapper::toCopyResponse)
                 .toList();
     }
@@ -209,8 +202,8 @@ public class BookServiceImpl implements BookService {
     @Override
     @Transactional
     public List<BookCopyResponse> addBookCopies(Long bookId, CreateBookCopiesRequest request) {
-        Book book = repository.findById(bookId)
-                .orElseThrow(() -> new BookNotFoundException(bookId));
+        Book book =
+                repository.findById(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
 
         List<String> barcodes = request != null ? request.getBarcodes() : null;
         int count;
@@ -218,8 +211,11 @@ public class BookServiceImpl implements BookService {
             count = barcodes.size();
             if (request.getCount() != null && request.getCount() != count) {
                 throw new InvalidBatchImportException(
-                        "Provided count (" + request.getCount() + ") must match number of barcodes (" + count + ")"
-                );
+                        "Provided count ("
+                                + request.getCount()
+                                + ") must match number of barcodes ("
+                                + count
+                                + ")");
             }
         } else {
             count = (request != null && request.getCount() != null) ? request.getCount() : 1;
@@ -227,36 +223,31 @@ public class BookServiceImpl implements BookService {
 
         if (count < 1 || count > MAX_COPIES_PER_ROW) {
             throw new InvalidBatchImportException(
-                    "Copy count must be between 1 and " + MAX_COPIES_PER_ROW
-            );
+                    "Copy count must be between 1 and " + MAX_COPIES_PER_ROW);
         }
 
         List<BookCopy> created = createCopiesForBook(book, count, barcodes);
         syncBookDerivedStatus(book);
 
-        return created.stream()
-                .map(mapper::toCopyResponse)
-                .toList();
+        return created.stream().map(mapper::toCopyResponse).toList();
     }
 
     @Override
     @Transactional
     public BookCopyResponse updateBookCopyStatus(
-            Long bookId,
-            Long copyId,
-            UpdateBookCopyStatusRequest request
-    ) {
-        Book book = repository.findById(bookId)
-                .orElseThrow(() -> new BookNotFoundException(bookId));
+            Long bookId, Long copyId, UpdateBookCopyStatusRequest request) {
+        Book book =
+                repository.findById(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
 
-        BookCopy copy = bookCopyRepository.findByIdAndBookId(copyId, bookId)
-                .orElseThrow(() -> new BookCopyNotFoundException(bookId, copyId));
+        BookCopy copy =
+                bookCopyRepository
+                        .findByIdAndBookId(copyId, bookId)
+                        .orElseThrow(() -> new BookCopyNotFoundException(bookId, copyId));
 
         BookStatus newStatus = request.getStatus();
         if (newStatus == BookStatus.ISSUED) {
             throw new InvalidBookCopyStatusException(
-                    "Copy status cannot be set to ISSUED directly; use the issue endpoint instead"
-            );
+                    "Copy status cannot be set to ISSUED directly; use the issue endpoint instead");
         }
 
         copy.setStatus(newStatus);
@@ -285,7 +276,8 @@ public class BookServiceImpl implements BookService {
         }
 
         if (rows.size() < 2) {
-            throw new InvalidBatchImportException("CSV file must contain a header row and at least one data row");
+            throw new InvalidBatchImportException(
+                    "CSV file must contain a header row and at least one data row");
         }
 
         Map<String, Integer> headerIndex = parseHeaderIndex(rows.getFirst().fields());
@@ -297,8 +289,7 @@ public class BookServiceImpl implements BookService {
         }
         if (!missingColumns.isEmpty()) {
             throw new InvalidBatchImportException(
-                    "Missing required CSV column(s): " + String.join(", ", missingColumns)
-            );
+                    "Missing required CSV column(s): " + String.join(", ", missingColumns));
         }
 
         Integer copiesIdx = headerIndex.getOrDefault("copies", headerIndex.get("quantity"));
@@ -315,7 +306,16 @@ public class BookServiceImpl implements BookService {
             String copiesRaw = copiesIdx != null ? getField(fields, copiesIdx) : null;
             String barcode = barcodeIdx != null ? getField(fields, barcodeIdx) : null;
 
-            workItems.add(new RowWorkItem(row.lineNumber(), title, author, isbn, category, copiesRaw, null, barcode));
+            workItems.add(
+                    new RowWorkItem(
+                            row.lineNumber(),
+                            title,
+                            author,
+                            isbn,
+                            category,
+                            copiesRaw,
+                            null,
+                            barcode));
         }
 
         return processWorkItems(workItems);
@@ -324,12 +324,12 @@ public class BookServiceImpl implements BookService {
     @Override
     public BookBatchImportResponse importBooksBatch(List<BookBatchItemRequest> items) {
         if (items == null || items.isEmpty()) {
-            throw new InvalidBatchImportException("Batch import request must contain at least one book");
+            throw new InvalidBatchImportException(
+                    "Batch import request must contain at least one book");
         }
         if (items.size() > MAX_BATCH_ROWS) {
             throw new InvalidBatchImportException(
-                    "Batch import exceeds maximum allowed row limit of " + MAX_BATCH_ROWS
-            );
+                    "Batch import exceeds maximum allowed row limit of " + MAX_BATCH_ROWS);
         }
 
         List<RowWorkItem> workItems = new ArrayList<>(items.size());
@@ -339,16 +339,16 @@ public class BookServiceImpl implements BookService {
             if (item == null) {
                 workItems.add(new RowWorkItem(rowNumber, null, null, null, null, null, null, null));
             } else {
-                workItems.add(new RowWorkItem(
-                        rowNumber,
-                        item.getTitle(),
-                        item.getAuthor(),
-                        item.getIsbn(),
-                        item.getCategory(),
-                        null,
-                        item.getCopies(),
-                        item.getBarcode()
-                ));
+                workItems.add(
+                        new RowWorkItem(
+                                rowNumber,
+                                item.getTitle(),
+                                item.getAuthor(),
+                                item.getIsbn(),
+                                item.getCategory(),
+                                null,
+                                item.getCopies(),
+                                item.getBarcode()));
             }
         }
 
@@ -367,16 +367,15 @@ public class BookServiceImpl implements BookService {
             RowValidationResult validation = validateRow(item);
             if (!validation.valid()) {
                 failedRows++;
-                errors.add(new BatchImportRowError(
-                        item.lineNumber(),
-                        item.isbn(),
-                        validation.errorMessage()
-                ));
+                errors.add(
+                        new BatchImportRowError(
+                                item.lineNumber(), item.isbn(), validation.errorMessage()));
                 continue;
             }
 
             try {
-                RowUpsertOutcome outcome = requiresNewTx.execute(status -> upsertTitleAndCopies(validation));
+                RowUpsertOutcome outcome =
+                        requiresNewTx.execute(status -> upsertTitleAndCopies(validation));
                 if (outcome != null) {
                     succeededRows++;
                     if (outcome.createdNewTitle()) {
@@ -386,13 +385,12 @@ public class BookServiceImpl implements BookService {
                     }
                     copiesCreated += outcome.copiesAdded();
                 }
-            } catch (DuplicateBarcodeException | InvalidBatchImportException | DataIntegrityViolationException ex) {
+            } catch (DuplicateBarcodeException
+                    | InvalidBatchImportException
+                    | DataIntegrityViolationException ex) {
                 failedRows++;
-                errors.add(new BatchImportRowError(
-                        item.lineNumber(),
-                        item.isbn(),
-                        ex.getMessage()
-                ));
+                errors.add(
+                        new BatchImportRowError(item.lineNumber(), item.isbn(), ex.getMessage()));
             }
         }
 
@@ -403,15 +401,15 @@ public class BookServiceImpl implements BookService {
                 titlesCreated,
                 existingTitlesMatched,
                 copiesCreated,
-                errors
-        );
+                errors);
     }
 
     private RowUpsertOutcome upsertTitleAndCopies(RowValidationResult valid) {
         Optional<Book> existingOpt = repository.findByIsbn(valid.normalizedIsbn());
-        List<String> barcodes = (valid.barcode() != null && !valid.barcode().isBlank())
-                ? List.of(valid.barcode())
-                : null;
+        List<String> barcodes =
+                (valid.barcode() != null && !valid.barcode().isBlank())
+                        ? List.of(valid.barcode())
+                        : null;
 
         if (existingOpt.isPresent()) {
             Book existing = existingOpt.get();
@@ -419,12 +417,12 @@ public class BookServiceImpl implements BookService {
             syncBookDerivedStatus(existing);
             return new RowUpsertOutcome(false, valid.copies());
         } else {
-            Book newBook = new Book(
-                    valid.title(),
-                    valid.author(),
-                    valid.normalizedIsbn(),
-                    valid.category()
-            );
+            Book newBook =
+                    new Book(
+                            valid.title(),
+                            valid.author(),
+                            valid.normalizedIsbn(),
+                            valid.category());
             Book savedBook = repository.save(newBook);
             createCopiesForBook(savedBook, valid.copies(), barcodes);
             return new RowUpsertOutcome(true, valid.copies());
@@ -463,10 +461,12 @@ public class BookServiceImpl implements BookService {
         if (item.category() == null || item.category().isBlank()) {
             rowErrors.add("Category is required");
         } else {
-            String normalizedCat = item.category().trim()
-                    .toUpperCase(Locale.ROOT)
-                    .replace(' ', '_')
-                    .replace('-', '_');
+            String normalizedCat =
+                    item.category()
+                            .trim()
+                            .toUpperCase(Locale.ROOT)
+                            .replace(' ', '_')
+                            .replace('-', '_');
             try {
                 category = BookCategory.valueOf(normalizedCat);
             } catch (IllegalArgumentException ex) {
@@ -497,9 +497,11 @@ public class BookServiceImpl implements BookService {
         }
 
         if (!rowErrors.isEmpty()) {
-            return new RowValidationResult(false, null, null, null, null, 0, null, String.join("; ", rowErrors));
+            return new RowValidationResult(
+                    false, null, null, null, null, 0, null, String.join("; ", rowErrors));
         }
-        return new RowValidationResult(true, title, author, normalizedIsbn, category, copies, barcode, null);
+        return new RowValidationResult(
+                true, title, author, normalizedIsbn, category, copies, barcode, null);
     }
 
     private List<BookCopy> createCopiesForBook(Book book, int count, List<String> customBarcodes) {
@@ -571,9 +573,7 @@ public class BookServiceImpl implements BookService {
             String category,
             String copiesRaw,
             Integer copiesInt,
-            String barcode
-    ) {
-    }
+            String barcode) {}
 
     private record RowValidationResult(
             boolean valid,
@@ -583,13 +583,7 @@ public class BookServiceImpl implements BookService {
             BookCategory category,
             int copies,
             String barcode,
-            String errorMessage
-    ) {
-    }
+            String errorMessage) {}
 
-    private record RowUpsertOutcome(
-            boolean createdNewTitle,
-            int copiesAdded
-    ) {
-    }
+    private record RowUpsertOutcome(boolean createdNewTitle, int copiesAdded) {}
 }

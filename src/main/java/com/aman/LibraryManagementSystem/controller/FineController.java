@@ -14,10 +14,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-@Tag(
-        name = "Fines",
-        description = "Endpoints for listing and settling overdue circulation fines"
-)
+@Tag(name = "Fines", description = "Endpoints for listing and settling overdue circulation fines")
 @RestController
 @RequestMapping("/fines")
 public class FineController {
@@ -30,62 +27,44 @@ public class FineController {
 
     @Operation(
             summary = "Get fines",
-            description = "Retrieves a paginated list of fines with optional memberId and status filtering."
-    )
+            description =
+                    "Retrieves a paginated list of fines with optional memberId and status filtering.")
     @GetMapping
     public ResponseEntity<FinePageResponse> getFines(
-            @RequestParam(required = false)
-            Long memberId,
-
-            @RequestParam(required = false)
-            FineStatus status,
-
-            @PageableDefault(
-                    size = 20,
-                    sort = "assessedDate",
-                    direction = Sort.Direction.DESC
-            )
-            Pageable pageable
-    ) {
+            @RequestParam(required = false) Long memberId,
+            @RequestParam(required = false) FineStatus status,
+            @PageableDefault(size = 20, sort = "assessedDate", direction = Sort.Direction.DESC)
+                    Pageable pageable) {
         FinePageResponse response = fineService.getFines(memberId, status, pageable);
         return ResponseEntity.ok(response);
     }
 
     @Operation(
             summary = "Get fine by ID",
-            description = "Retrieves a single fine ledger entry by its ID."
-    )
+            description = "Retrieves a single fine ledger entry by its ID.")
     @GetMapping("/{fineId}")
-    public ResponseEntity<FineResponse> getFineById(
-            @PathVariable Long fineId
-    ) {
+    public ResponseEntity<FineResponse> getFineById(@PathVariable Long fineId) {
         FineResponse response = fineService.getFineById(fineId);
         return ResponseEntity.ok(response);
     }
 
     @Operation(
             summary = "Pay a fine",
-            description = "Marks an unpaid fine as PAID and records the settlement date."
-    )
+            description = "Marks an unpaid fine as PAID and records the settlement date.")
     @PutMapping("/{fineId}/pay")
-    public ResponseEntity<FineResponse> payFine(
-            @PathVariable Long fineId
-    ) {
+    public ResponseEntity<FineResponse> payFine(@PathVariable Long fineId) {
         FineResponse response = fineService.payFine(fineId);
         return ResponseEntity.ok(response);
     }
 
     @Operation(
             summary = "Waive a fine",
-            description = "Marks an unpaid fine as WAIVED with an optional reason and records the settlement date."
-    )
+            description =
+                    "Marks an unpaid fine as WAIVED with an optional reason and records the settlement date.")
     @PutMapping("/{fineId}/waive")
     public ResponseEntity<FineResponse> waiveFine(
             @PathVariable Long fineId,
-            @Valid
-            @RequestBody(required = false)
-            WaiveFineRequest request
-    ) {
+            @Valid @RequestBody(required = false) WaiveFineRequest request) {
         String reason = request != null ? request.getReason() : null;
         FineResponse response = fineService.waiveFine(fineId, reason);
         return ResponseEntity.ok(response);

@@ -1,7 +1,3 @@
-package com.aman.LibraryManagementSystem.util;
-
-import com.aman.LibraryManagementSystem.enums.BookStatus;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -10,10 +6,21 @@ import java.util.List;
 
 public class BookSeedGenerator {
 
+    private static final String[] BOOK_STATUSES = {
+            "AVAILABLE",
+            "ISSUED",
+            "LOST",
+            "DAMAGED",
+            "RESERVED"
+    };
+
     public static void main(String[] args) throws IOException {
 
-        Path csvPath = Path.of("database/books.csv");
-        Path outputPath = Path.of("database/books_seed.sql");
+        Path baseDir = Files.exists(Path.of("database/books.csv"))
+                ? Path.of("database")
+                : Path.of(".");
+        Path csvPath = baseDir.resolve("books.csv");
+        Path outputPath = baseDir.resolve("books_seed.sql");
 
         List<String> lines = Files.readAllLines(csvPath);
         StringBuilder sqlBuilder = new StringBuilder();
@@ -49,9 +56,9 @@ public class BookSeedGenerator {
 
             String isbn = "978100000%04d".formatted(i);
 
-            BookStatus status =
-                    BookStatus.values()[
-                            (i - 1) % BookStatus.values().length
+            String status =
+                    BOOK_STATUSES[
+                            (i - 1) % BOOK_STATUSES.length
                             ];
 
             sqlBuilder.append("""

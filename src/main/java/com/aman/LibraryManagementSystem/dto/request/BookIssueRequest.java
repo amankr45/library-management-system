@@ -12,14 +12,13 @@ public class BookIssueRequest {
 
     private Long copyId;
 
-    public BookIssueRequest(){
-    }
+    public BookIssueRequest() {}
 
-    public BookIssueRequest(Long bookId,Long memberId){
+    public BookIssueRequest(Long bookId, Long memberId) {
         this(bookId, memberId, null);
     }
 
-    public BookIssueRequest(Long bookId, Long memberId, Long copyId){
+    public BookIssueRequest(Long bookId, Long memberId, Long copyId) {
         this.bookId = bookId;
         this.memberId = memberId;
         this.copyId = copyId;

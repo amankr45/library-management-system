@@ -1,5 +1,10 @@
 package com.aman.LibraryManagementSystem.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
 import com.aman.LibraryManagementSystem.dto.response.FinePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.FineResponse;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
@@ -11,6 +16,13 @@ import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.FineMapper;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.service.impl.FineServiceImpl;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,37 +34,19 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
-import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class FineServiceImplTest {
 
-    @Mock
-    private FineRepository fineRepository;
+    @Mock private FineRepository fineRepository;
 
-    @Mock
-    private FineMapper fineMapper;
+    @Mock private FineMapper fineMapper;
 
     private Clock fixedClock;
     private FineServiceImpl fineService;
 
     @BeforeEach
     void setUp() {
-        fixedClock = Clock.fixed(
-                Instant.parse("2026-09-05T10:00:00Z"),
-                ZoneId.of("UTC")
-        );
+        fixedClock = Clock.fixed(Instant.parse("2026-09-05T10:00:00Z"), ZoneId.of("UTC"));
         fineService = new FineServiceImpl(fineRepository, fineMapper, fixedClock);
     }
 
@@ -60,22 +54,21 @@ class FineServiceImplTest {
     void shouldGetPaginatedFinesFilteredByMemberAndStatus() {
         Pageable pageable = PageRequest.of(0, 20);
         Fine fine = mock(Fine.class);
-        FineResponse fineResponse = new FineResponse(
-                10L,
-                1L,
-                2L,
-                4L,
-                new BigDecimal("4.00"),
-                FineStatus.UNPAID,
-                LocalDate.of(2026, 9, 1),
-                null,
-                null
-        );
+        FineResponse fineResponse =
+                new FineResponse(
+                        10L,
+                        1L,
+                        2L,
+                        4L,
+                        new BigDecimal("4.00"),
+                        FineStatus.UNPAID,
+                        LocalDate.of(2026, 9, 1),
+                        null,
+                        null);
 
         Page<Fine> page = new PageImpl<>(List.of(fine), pageable, 1);
 
-        when(fineRepository.findAll(any(Specification.class), eq(pageable)))
-                .thenReturn(page);
+        when(fineRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
         when(fineMapper.toResponse(fine)).thenReturn(fineResponse);
 
         FinePageResponse result = fineService.getFines(2L, FineStatus.UNPAID, pageable);
@@ -93,25 +86,25 @@ class FineServiceImplTest {
     void shouldPayUnpaidFineSuccessfully() {
         BookIssue issue = mock(BookIssue.class);
         Member member = mock(Member.class);
-        Fine fine = new Fine(
-                issue,
-                member,
-                3L,
-                new BigDecimal("3.00"),
-                FineStatus.UNPAID,
-                LocalDate.of(2026, 9, 1)
-        );
-        FineResponse expectedResponse = new FineResponse(
-                10L,
-                1L,
-                2L,
-                3L,
-                new BigDecimal("3.00"),
-                FineStatus.PAID,
-                LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 9, 5),
-                null
-        );
+        Fine fine =
+                new Fine(
+                        issue,
+                        member,
+                        3L,
+                        new BigDecimal("3.00"),
+                        FineStatus.UNPAID,
+                        LocalDate.of(2026, 9, 1));
+        FineResponse expectedResponse =
+                new FineResponse(
+                        10L,
+                        1L,
+                        2L,
+                        3L,
+                        new BigDecimal("3.00"),
+                        FineStatus.PAID,
+                        LocalDate.of(2026, 9, 1),
+                        LocalDate.of(2026, 9, 5),
+                        null);
 
         when(fineRepository.findById(10L)).thenReturn(Optional.of(fine));
         when(fineRepository.save(fine)).thenReturn(fine);
@@ -129,25 +122,25 @@ class FineServiceImplTest {
     void shouldWaiveUnpaidFineWithReasonSuccessfully() {
         BookIssue issue = mock(BookIssue.class);
         Member member = mock(Member.class);
-        Fine fine = new Fine(
-                issue,
-                member,
-                3L,
-                new BigDecimal("3.00"),
-                FineStatus.UNPAID,
-                LocalDate.of(2026, 9, 1)
-        );
-        FineResponse expectedResponse = new FineResponse(
-                10L,
-                1L,
-                2L,
-                3L,
-                new BigDecimal("3.00"),
-                FineStatus.WAIVED,
-                LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 9, 5),
-                "First-time late return"
-        );
+        Fine fine =
+                new Fine(
+                        issue,
+                        member,
+                        3L,
+                        new BigDecimal("3.00"),
+                        FineStatus.UNPAID,
+                        LocalDate.of(2026, 9, 1));
+        FineResponse expectedResponse =
+                new FineResponse(
+                        10L,
+                        1L,
+                        2L,
+                        3L,
+                        new BigDecimal("3.00"),
+                        FineStatus.WAIVED,
+                        LocalDate.of(2026, 9, 1),
+                        LocalDate.of(2026, 9, 5),
+                        "First-time late return");
 
         when(fineRepository.findById(10L)).thenReturn(Optional.of(fine));
         when(fineRepository.save(fine)).thenReturn(fine);
@@ -164,42 +157,38 @@ class FineServiceImplTest {
 
     @Test
     void shouldRejectPayingAlreadyPaidFine() {
-        Fine fine = new Fine(
-                mock(BookIssue.class),
-                mock(Member.class),
-                3L,
-                new BigDecimal("3.00"),
-                FineStatus.PAID,
-                LocalDate.of(2026, 9, 1)
-        );
+        Fine fine =
+                new Fine(
+                        mock(BookIssue.class),
+                        mock(Member.class),
+                        3L,
+                        new BigDecimal("3.00"),
+                        FineStatus.PAID,
+                        LocalDate.of(2026, 9, 1));
 
         when(fineRepository.findById(10L)).thenReturn(Optional.of(fine));
 
-        assertThrows(
-                FineAlreadySettledException.class,
-                () -> fineService.payFine(10L)
-        );
+        assertThrows(FineAlreadySettledException.class, () -> fineService.payFine(10L));
 
         verify(fineRepository, never()).save(any());
     }
 
     @Test
     void shouldRejectWaivingAlreadyWaivedFine() {
-        Fine fine = new Fine(
-                mock(BookIssue.class),
-                mock(Member.class),
-                3L,
-                new BigDecimal("3.00"),
-                FineStatus.WAIVED,
-                LocalDate.of(2026, 9, 1)
-        );
+        Fine fine =
+                new Fine(
+                        mock(BookIssue.class),
+                        mock(Member.class),
+                        3L,
+                        new BigDecimal("3.00"),
+                        FineStatus.WAIVED,
+                        LocalDate.of(2026, 9, 1));
 
         when(fineRepository.findById(10L)).thenReturn(Optional.of(fine));
 
         assertThrows(
                 FineAlreadySettledException.class,
-                () -> fineService.waiveFine(10L, "Duplicate waiver")
-        );
+                () -> fineService.waiveFine(10L, "Duplicate waiver"));
 
         verify(fineRepository, never()).save(any());
     }
@@ -208,17 +197,8 @@ class FineServiceImplTest {
     void shouldThrowFineNotFoundExceptionForUnknownFineId() {
         when(fineRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(
-                FineNotFoundException.class,
-                () -> fineService.payFine(999L)
-        );
-        assertThrows(
-                FineNotFoundException.class,
-                () -> fineService.waiveFine(999L, "Reason")
-        );
-        assertThrows(
-                FineNotFoundException.class,
-                () -> fineService.getFineById(999L)
-        );
+        assertThrows(FineNotFoundException.class, () -> fineService.payFine(999L));
+        assertThrows(FineNotFoundException.class, () -> fineService.waiveFine(999L, "Reason"));
+        assertThrows(FineNotFoundException.class, () -> fineService.getFineById(999L));
     }
 }

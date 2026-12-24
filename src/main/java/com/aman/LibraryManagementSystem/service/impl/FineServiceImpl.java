@@ -10,15 +10,14 @@ import com.aman.LibraryManagementSystem.mapper.FineMapper;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.specification.FineSpecifications;
 import com.aman.LibraryManagementSystem.service.FineService;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Clock;
-import java.time.LocalDate;
-import java.util.List;
 
 @Service
 public class FineServiceImpl implements FineService {
@@ -27,11 +26,7 @@ public class FineServiceImpl implements FineService {
     private final FineMapper fineMapper;
     private final Clock clock;
 
-    public FineServiceImpl(
-            FineRepository fineRepository,
-            FineMapper fineMapper,
-            Clock clock
-    ) {
+    public FineServiceImpl(FineRepository fineRepository, FineMapper fineMapper, Clock clock) {
         this.fineRepository = fineRepository;
         this.fineMapper = fineMapper;
         this.clock = clock;
@@ -39,22 +34,16 @@ public class FineServiceImpl implements FineService {
 
     @Override
     @Transactional(readOnly = true)
-    public FinePageResponse getFines(
-            Long memberId,
-            FineStatus status,
-            Pageable pageable
-    ) {
-        Specification<Fine> specification = Specification.allOf(
-                FineSpecifications.hasMemberId(memberId),
-                FineSpecifications.hasStatus(status)
-        );
+    public FinePageResponse getFines(Long memberId, FineStatus status, Pageable pageable) {
+        Specification<Fine> specification =
+                Specification.allOf(
+                        FineSpecifications.hasMemberId(memberId),
+                        FineSpecifications.hasStatus(status));
 
         Page<Fine> fines = fineRepository.findAll(specification, pageable);
 
-        List<FineResponse> content = fines.getContent()
-                .stream()
-                .map(fineMapper::toResponse)
-                .toList();
+        List<FineResponse> content =
+                fines.getContent().stream().map(fineMapper::toResponse).toList();
 
         return new FinePageResponse(
                 content,
@@ -63,15 +52,16 @@ public class FineServiceImpl implements FineService {
                 fines.getTotalElements(),
                 fines.getTotalPages(),
                 fines.isFirst(),
-                fines.isLast()
-        );
+                fines.isLast());
     }
 
     @Override
     @Transactional(readOnly = true)
     public FineResponse getFineById(Long fineId) {
-        Fine fine = fineRepository.findById(fineId)
-                .orElseThrow(() -> new FineNotFoundException(fineId));
+        Fine fine =
+                fineRepository
+                        .findById(fineId)
+                        .orElseThrow(() -> new FineNotFoundException(fineId));
 
         return fineMapper.toResponse(fine);
     }
@@ -79,13 +69,17 @@ public class FineServiceImpl implements FineService {
     @Override
     @Transactional
     public FineResponse payFine(Long fineId) {
-        Fine fine = fineRepository.findById(fineId)
-                .orElseThrow(() -> new FineNotFoundException(fineId));
+        Fine fine =
+                fineRepository
+                        .findById(fineId)
+                        .orElseThrow(() -> new FineNotFoundException(fineId));
 
         if (fine.getStatus() != FineStatus.UNPAID) {
             throw new FineAlreadySettledException(
-                    "Fine with id " + fineId + " has already been settled with status : " + fine.getStatus()
-            );
+                    "Fine with id "
+                            + fineId
+                            + " has already been settled with status : "
+                            + fine.getStatus());
         }
 
         fine.setStatus(FineStatus.PAID);
@@ -98,18 +92,20 @@ public class FineServiceImpl implements FineService {
     @Override
     @Transactional
     public FineResponse waiveFine(Long fineId, String reason) {
-        Fine fine = fineRepository.findById(fineId)
-                .orElseThrow(() -> new FineNotFoundException(fineId));
+        Fine fine =
+                fineRepository
+                        .findById(fineId)
+                        .orElseThrow(() -> new FineNotFoundException(fineId));
 
         if (fine.getStatus() != FineStatus.UNPAID) {
             throw new FineAlreadySettledException(
-                    "Fine with id " + fineId + " has already been settled with status : " + fine.getStatus()
-            );
+                    "Fine with id "
+                            + fineId
+                            + " has already been settled with status : "
+                            + fine.getStatus());
         }
 
-        String normalizedReason = (reason != null && !reason.isBlank())
-                ? reason.trim()
-                : null;
+        String normalizedReason = (reason != null && !reason.isBlank()) ? reason.trim() : null;
 
         fine.setStatus(FineStatus.WAIVED);
         fine.setSettledDate(LocalDate.now(clock));
