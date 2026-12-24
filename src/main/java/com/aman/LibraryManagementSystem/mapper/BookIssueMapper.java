@@ -59,10 +59,7 @@ public class BookIssueMapper {
     }
 
     public BookIssueResponse toResponse(
-            BookIssue bookIssue,
-            IssueStatus effectiveStatus,
-            int effectiveOverdueDays,
-            BigDecimal effectiveFineAmount) {
+            BookIssue bookIssue, long overdueDays, BigDecimal fineAmount, FineStatus fineStatus) {
         BookCopy copy = bookIssue.getBookCopy();
         return new BookIssueResponse(
                 bookIssue.getId(),
@@ -100,6 +97,30 @@ public class BookIssueMapper {
                 fineAmount,
                 finePaid,
                 fineStatus,
+                bookIssue.isFinePaid(),
+                bookIssue.getRenewalCount());
+    }
+
+    public BookIssueResponse toResponse(
+            BookIssue bookIssue,
+            IssueStatus effectiveStatus,
+            int effectiveOverdueDays,
+            BigDecimal effectiveFineAmount) {
+        BookCopy copy = bookIssue.getBookCopy();
+        return new BookIssueResponse(
+                bookIssue.getId(),
+                bookIssue.getBook().getId(),
+                copy != null ? copy.getId() : null,
+                copy != null ? copy.getBarcode() : null,
+                bookIssue.getMember().getId(),
+                bookIssue.getIssueDate(),
+                bookIssue.getDueDate(),
+                bookIssue.getReturnDate(),
+                effectiveStatus,
+                effectiveOverdueDays,
+                effectiveFineAmount,
+                null,
+                bookIssue.isFinePaid(),
                 bookIssue.getRenewalCount());
     }
 }

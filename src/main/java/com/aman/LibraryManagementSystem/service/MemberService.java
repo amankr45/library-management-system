@@ -3,14 +3,16 @@ package com.aman.LibraryManagementSystem.service;
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import org.springframework.data.domain.Pageable;
 
 public interface MemberService {
     MemberResponse createMember(MemberRequest request);
 
     MemberResponse getMemberById(Long id);
 
-    CursorPageResponse<MemberResponse> getAllMembers(String cursor, Integer limit);
+    PageResponse<MemberResponse> getAllMembers(Pageable pageable);
 
     MemberResponse updateMember(Long id, MemberRequest request);
 

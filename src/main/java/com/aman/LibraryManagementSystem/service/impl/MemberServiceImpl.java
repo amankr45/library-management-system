@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.service.impl;
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
@@ -12,9 +13,7 @@ import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.MemberService;
-import com.aman.LibraryManagementSystem.util.CursorCodec;
-import java.util.List;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,28 +55,9 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public CursorPageResponse<MemberResponse> getAllMembers(String cursor, Integer limit) {
-        int effectiveLimit = CursorCodec.resolveLimit(limit);
-        Long cursorId = cursor == null ? null : CursorCodec.decodeMemberCursor(cursor);
-
-        Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
-        List<Member> fetched =
-                cursorId == null
-                        ? memberRepository.findFirstPage(fetchLimit)
-                        : memberRepository.findNextPage(cursorId, fetchLimit);
-
-        boolean hasNext = fetched.size() > effectiveLimit;
-        List<Member> pageItems = hasNext ? fetched.subList(0, effectiveLimit) : fetched;
-        List<MemberResponse> content = pageItems.stream().map(memberMapper::toResponse).toList();
-
-        String nextCursor = null;
-        if (hasNext && !pageItems.isEmpty()) {
-            Member lastItem = pageItems.get(pageItems.size() - 1);
-            nextCursor = CursorCodec.encodeMemberCursor(lastItem.getId());
-        }
-
-        return new CursorPageResponse<>(content, content.size(), hasNext, nextCursor);
+    public PageResponse<MemberResponse> getAllMembers(Pageable pageable) {
+        Page<Member> members = memberRepository.findAll(pageable);
+        return PageResponse.from(members, memberMapper::toResponse);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +21,7 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.enums.Role;
@@ -32,10 +34,13 @@ import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -111,73 +116,54 @@ class MemberControllerTest {
     @Test
     void shouldGetAllMembersSuccessfully() throws Exception {
 
-        CursorPageResponse<MemberResponse> page =
-                new CursorPageResponse<>(List.of(createMemberResponse()), 1, true, "bTox");
+        PageResponse<MemberResponse> pageResponse =
+                new PageResponse<>(List.of(createMemberResponse()), 0, 20, 1, 1, true, true);
 
-        when(memberService.getAllMembers(null, null)).thenReturn(page);
+        when(memberService.getAllMembers(any(Pageable.class))).thenReturn(pageResponse);
 
         mockMvc.perform(get("/members").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.size").value(1))
-                .andExpect(jsonPath("$.hasNext").value(true))
-                .andExpect(jsonPath("$.nextCursor").value("bTox"))
                 .andExpect(jsonPath("$.content[0].id").value(1))
                 .andExpect(jsonPath("$.content[0].name").value("Aman Kumar"))
-                .andExpect(jsonPath("$.content[0].membershipType").value("STUDENT"));
+                .andExpect(jsonPath("$.content[0].membershipType").value("STUDENT"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(memberService).getAllMembers(null, null);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(memberService).getAllMembers(pageableCaptor.capture());
+
+        Pageable captured = pageableCaptor.getValue();
+        assertThat(captured.getPageNumber()).isEqualTo(0);
+        assertThat(captured.getPageSize()).isEqualTo(20);
+        assertThat(captured.getSort().getOrderFor("id")).isNotNull();
+        assertThat(captured.getSort().getOrderFor("id").getDirection())
+                .isEqualTo(Sort.Direction.ASC);
     }
 
     @Test
-    void shouldPassCursorAndLimitParametersWhenGettingMembers() throws Exception {
+    void shouldClampOversizedPageRequestToMaxPageSize() throws Exception {
 
-        CursorPageResponse<MemberResponse> page =
-                new CursorPageResponse<>(List.of(createMemberResponse()), 1, false, null);
+        PageResponse<MemberResponse> pageResponse =
+                new PageResponse<>(List.of(createMemberResponse()), 0, 100, 1, 1, true, true);
 
-        when(memberService.getAllMembers("bTox", 10)).thenReturn(page);
+        when(memberService.getAllMembers(any(Pageable.class))).thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/members")
-                                .param("cursor", "bTox")
-                                .param("limit", "10")
-                                .with(jwtWithRole(Role.LIBRARIAN)))
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("page", "0")
+                                .param("size", "10000"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.size").value(1))
-                .andExpect(jsonPath("$.hasNext").value(false))
-                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+                .andExpect(jsonPath("$.size").value(100));
 
-        verify(memberService).getAllMembers("bTox", 10);
-    }
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(memberService).getAllMembers(pageableCaptor.capture());
 
-    @Test
-    void shouldReturnBadRequestWhenMemberCursorIsInvalid() throws Exception {
-
-        when(memberService.getAllMembers("bad-cursor", null))
-                .thenThrow(new InvalidCursorException("Invalid cursor token."));
-
-        mockMvc.perform(
-                        get("/members")
-                                .param("cursor", "bad-cursor")
-                                .with(jwtWithRole(Role.LIBRARIAN)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.error").value("Bad Request"))
-                .andExpect(jsonPath("$.message").value("Invalid cursor token."))
-                .andExpect(jsonPath("$.path").value("/members"));
-    }
-
-    @Test
-    void shouldReturnBadRequestWhenMemberLimitIsNonPositive() throws Exception {
-
-        when(memberService.getAllMembers(null, 0))
-                .thenThrow(
-                        new InvalidPaginationParameterException(
-                                "Limit must be a positive integer."));
-
-        mockMvc.perform(get("/members").param("limit", "0").with(jwtWithRole(Role.LIBRARIAN)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Limit must be a positive integer."));
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
     }
 
     @Test
@@ -392,8 +378,8 @@ class MemberControllerTest {
 
         doThrow(
                         new DataIntegrityViolationException(
-                                "ERROR: update or delete on table \"members\" violates foreign key"
-                                        + " constraint \"fk_book_issues_member\""))
+                                "ERROR: update or delete on table \"members\" violates"
+                                        + " foreign key constraint \"fk_book_issues_member\""))
                 .when(memberService)
                 .deleteMember(1L);
 

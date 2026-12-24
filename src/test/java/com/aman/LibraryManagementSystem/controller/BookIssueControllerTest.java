@@ -1,5 +1,6 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -16,7 +17,7 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
-import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
@@ -156,23 +157,76 @@ class BookIssueControllerTest {
 
         BookIssueResponse response = createIssuedBookIssueResponse();
 
-        when(bookIssueService.getAllBookIssues()).thenReturn(List.of(response));
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(List.of(response), 0, 20, 1, 1, true, true);
+
+        when(bookIssueService.getAllBookIssues(any(Pageable.class))).thenReturn(pageResponse);
 
         mockMvc.perform(get("/book-issues").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].bookId").value(101))
-                .andExpect(jsonPath("$[0].memberId").value(1))
-                .andExpect(jsonPath("$[0].issueStatus").value("ISSUED"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].bookId").value(101))
+                .andExpect(jsonPath("$.content[0].memberId").value(1))
+                .andExpect(jsonPath("$.content[0].issueStatus").value("ISSUED"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(bookIssueService).getAllBookIssues();
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService).getAllBookIssues(pageableCaptor.capture());
+
+        Pageable captured = pageableCaptor.getValue();
+        assertThat(captured.getPageNumber()).isEqualTo(0);
+        assertThat(captured.getPageSize()).isEqualTo(20);
+        assertThat(captured.getSort().getOrderFor("issueDate")).isNotNull();
+        assertThat(captured.getSort().getOrderFor("issueDate").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    void shouldClampOversizedPageRequestOnGetAllBookIssues() throws Exception {
+
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(
+                        List.of(createIssuedBookIssueResponse()), 0, 100, 1, 1, true, true);
+
+        when(bookIssueService.getAllBookIssues(any(Pageable.class))).thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/book-issues")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("page", "0")
+                                .param("size", "10000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService).getAllBookIssues(pageableCaptor.capture());
+
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
     }
 
     @Test
     void shouldPassCursorAndLimitWhenGettingAllBookIssues() throws Exception {
 
-        CursorPageResponse<BookIssueResponse> page =
-                new CursorPageResponse<>(List.of(createIssuedBookIssueResponse()), 1, false, null);
+        BookIssueResponse overdueResponse =
+                new BookIssueResponse(
+                        2L,
+                        102L,
+                        5L,
+                        LocalDate.of(2026, 8, 1),
+                        LocalDate.of(2026, 8, 15),
+                        null,
+                        IssueStatus.OVERDUE,
+                        4L,
+                        new BigDecimal("4.00"),
+                        FineStatus.UNPAID);
+
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(List.of(overdueResponse), 0, 20, 1L, 1, true, true);
 
         when(bookIssueService.getAllBookIssues("Ymk6MjAyNi0wOC0xMzox", 25)).thenReturn(page);
 
@@ -295,39 +349,68 @@ class BookIssueControllerTest {
 
         BookIssueResponse response = createIssuedBookIssueResponse();
 
-        CursorPageResponse<BookIssueResponse> page =
-                new CursorPageResponse<>(List.of(response), 1, false, null);
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(List.of(response), 0, 20, 1, 1, true, true);
 
-        when(bookIssueService.getBookIssueHistoryByMember(memberId, null, null)).thenReturn(page);
+        when(bookIssueService.getBookIssueHistoryByMember(eq(memberId), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/book-issues/member/{memberId}", memberId)
                                 .with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.size").value(1))
-                .andExpect(jsonPath("$.hasNext").value(false))
-                .andExpect(jsonPath("$.nextCursor").doesNotExist())
                 .andExpect(jsonPath("$.content[0].memberId").value(1))
-                .andExpect(jsonPath("$.content[0].bookId").value(101));
+                .andExpect(jsonPath("$.content[0].bookId").value(101))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(bookIssueService).getBookIssueHistoryByMember(memberId, null, null);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService)
+                .getBookIssueHistoryByMember(eq(memberId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(20);
     }
 
     @Test
-    void shouldReturnBadRequestWhenMemberHistoryCursorIsInvalid() throws Exception {
+    void shouldClampOversizedPageRequestOnMemberHistory() throws Exception {
 
-        when(bookIssueService.getBookIssueHistoryByMember(1L, "bad", 10))
-                .thenThrow(new InvalidCursorException("Invalid cursor token."));
+        Long memberId = 1L;
+
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(
+                        List.of(createIssuedBookIssueResponse()), 0, 100, 1, 1, true, true);
+
+        when(bookIssueService.getBookIssueHistoryByMember(eq(memberId), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
-                        get("/book-issues/member/{memberId}", 1L)
-                                .param("cursor", "bad")
-                                .param("limit", "10")
+                        get("/book-issues/member/{memberId}", memberId)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("size", "10000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService)
+                .getBookIssueHistoryByMember(eq(memberId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenMemberDoesNotExistForHistory() throws Exception {
+
+        Long memberId = 999L;
+
+        when(bookIssueService.getBookIssueHistoryByMember(eq(memberId), any(Pageable.class)))
+                .thenThrow(new MemberNotFoundException(memberId));
+
+        mockMvc.perform(
+                        get("/book-issues/member/{memberId}", memberId)
                                 .with(jwtWithRole(Role.LIBRARIAN)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Invalid cursor token."))
-                .andExpect(jsonPath("$.path").value("/book-issues/member/1"));
+                .andExpect(status().isNotFound());
     }
 
     // ============================================================
@@ -341,37 +424,62 @@ class BookIssueControllerTest {
 
         BookIssueResponse response = createIssuedBookIssueResponse();
 
-        CursorPageResponse<BookIssueResponse> page =
-                new CursorPageResponse<>(List.of(response), 1, false, null);
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(List.of(response), 0, 20, 1, 1, true, true);
 
-        when(bookIssueService.getBookIssueHistoryByBook(bookId, null, null)).thenReturn(page);
+        when(bookIssueService.getBookIssueHistoryByBook(eq(bookId), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(get("/book-issues/book/{bookId}", bookId).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.size").value(1))
-                .andExpect(jsonPath("$.hasNext").value(false))
-                .andExpect(jsonPath("$.nextCursor").doesNotExist())
                 .andExpect(jsonPath("$.content[0].bookId").value(101))
-                .andExpect(jsonPath("$.content[0].memberId").value(1));
+                .andExpect(jsonPath("$.content[0].memberId").value(1))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
 
-        verify(bookIssueService).getBookIssueHistoryByBook(bookId, null, null);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService).getBookIssueHistoryByBook(eq(bookId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(20);
     }
 
     @Test
-    void shouldReturnBadRequestWhenBookHistoryCursorIsInvalid() throws Exception {
+    void shouldClampOversizedPageRequestOnBookHistory() throws Exception {
 
-        when(bookIssueService.getBookIssueHistoryByBook(101L, "bad", 10))
-                .thenThrow(new InvalidCursorException("Invalid cursor token."));
+        Long bookId = 101L;
+
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(
+                        List.of(createIssuedBookIssueResponse()), 0, 100, 1, 1, true, true);
+
+        when(bookIssueService.getBookIssueHistoryByBook(eq(bookId), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
-                        get("/book-issues/book/{bookId}", 101L)
-                                .param("cursor", "bad")
-                                .param("limit", "10")
-                                .with(jwtWithRole(Role.LIBRARIAN)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Invalid cursor token."))
-                .andExpect(jsonPath("$.path").value("/book-issues/book/101"));
+                        get("/book-issues/book/{bookId}", bookId)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("size", "10000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService).getBookIssueHistoryByBook(eq(bookId), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenBookDoesNotExistForHistory() throws Exception {
+
+        Long bookId = 999L;
+
+        when(bookIssueService.getBookIssueHistoryByBook(eq(bookId), any(Pageable.class)))
+                .thenThrow(new BookNotFoundException(bookId));
+
+        mockMvc.perform(get("/book-issues/book/{bookId}", bookId).with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isNotFound());
     }
 
     // ============================================================
@@ -603,7 +711,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(get("/book-issues").with(jwt())).andExpect(status().isForbidden());
 
-        verify(bookIssueService, never()).getAllBookIssues();
+        verify(bookIssueService, never()).getAllBookIssues(any(Pageable.class));
     }
 
     // ============================================================
@@ -677,22 +785,28 @@ class BookIssueControllerTest {
                         new BigDecimal("15.00"),
                         false);
 
-        when(bookIssueService.getBookIssuesByStatus(IssueStatus.OVERDUE))
-                .thenReturn(List.of(overdueResponse));
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(List.of(overdueResponse), 0, 20, 1, 1, true, true);
+
+        when(bookIssueService.getBookIssues(
+                        eq(IssueStatus.OVERDUE), isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/book-issues")
                                 .param("status", "OVERDUE")
                                 .with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(6))
-                .andExpect(jsonPath("$[0].issueStatus").value("OVERDUE"))
-                .andExpect(jsonPath("$[0].overdueDays").value(3))
-                .andExpect(jsonPath("$[0].fineAmount").value(15.00))
-                .andExpect(jsonPath("$[0].finePaid").value(false));
+                .andExpect(jsonPath("$.content[0].id").value(6))
+                .andExpect(jsonPath("$.content[0].issueStatus").value("OVERDUE"))
+                .andExpect(jsonPath("$.content[0].overdueDays").value(3))
+                .andExpect(jsonPath("$.content[0].fineAmount").value(15.00))
+                .andExpect(jsonPath("$.content[0].finePaid").value(false));
 
-        verify(bookIssueService).getBookIssuesByStatus(IssueStatus.OVERDUE);
-        verify(bookIssueService, never()).getAllBookIssues();
+        verify(bookIssueService)
+                .getBookIssues(
+                        eq(IssueStatus.OVERDUE), isNull(), isNull(), isNull(), any(Pageable.class));
+        verify(bookIssueService, never()).getAllBookIssues(any(Pageable.class));
     }
 
     @Test

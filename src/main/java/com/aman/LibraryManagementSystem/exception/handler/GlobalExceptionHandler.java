@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -57,6 +58,41 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BookCopyNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleBookCopyNotFoundException(
             BookCopyNotFoundException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(DuplicateBarcodeException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateBarcodeException(
+            DuplicateBarcodeException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler({InvalidBookCopyStatusException.class, InvalidBatchImportException.class})
+    public ResponseEntity<ErrorResponse> handleInvalidBookOperationException(
+            RuntimeException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(DuplicateBookException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateBookException(
+            DuplicateBookException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(DuplicateMemberException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateMemberException(
+            DuplicateMemberException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(MemberNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleMemberNotFoundException(
+            MemberNotFoundException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
     }
@@ -141,6 +177,17 @@ public class GlobalExceptionHandler {
             IllegalArgumentException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(InvalidDataAccessApiUsageException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidDataAccessApiUsageException(
+            InvalidDataAccessApiUsageException exception, HttpServletRequest request) {
+        String message =
+                exception.getMostSpecificCause() != null
+                        ? exception.getMostSpecificCause().getMessage()
+                        : exception.getMessage();
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, message, request));
     }
 
     @ExceptionHandler(DisabledException.class)

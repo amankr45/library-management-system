@@ -204,12 +204,33 @@ public class SecurityConfig {
                                         .requestMatchers("/actuator/health")
                                         .permitAll()
                                         .requestMatchers(
+                                                HttpMethod.DELETE, "/books/**", "/members/**")
+                                        .hasRole(Role.ADMIN.name())
+                                        .requestMatchers(
+                                                HttpMethod.GET,
                                                 "/books/**",
                                                 "/members/**",
                                                 "/book-issues/**",
-                                                "/issues/**",
                                                 "/fines/**",
                                                 "/circulation-policies/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .requestMatchers(
+                                                HttpMethod.POST,
+                                                "/books/**",
+                                                "/members/**",
+                                                "/book-issues/**",
+                                                "/issues/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .requestMatchers(
+                                                HttpMethod.PUT,
+                                                "/books/**",
+                                                "/members/**",
+                                                "/book-issues/**",
+                                                "/fines/**",
+                                                "/circulation-policies/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .requestMatchers(
+                                                HttpMethod.PATCH, "/books/**", "/members/**")
                                         .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
                                         .anyRequest()
                                         .denyAll())

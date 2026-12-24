@@ -4,11 +4,15 @@ import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.request.MemberStatusUpdateRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -43,12 +47,17 @@ public class MemberController {
     @Operation(
             summary = "Get all members",
             description =
-                    "Retrieves a keyset cursor-paginated slice of registered library members"
-                            + " ordered by ascending ID.")
+                    """
+                    Retrieves a paginated list of registered library members
+                    wrapped in a PageResponse envelope (content, page, size,
+                    totalElements, totalPages, first, last). Supports standard
+                    page, size (default 20, max 100), and sort query parameters.
+                    """)
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
-    public List<MemberResponse> getAllMembers() {
-        return memberService.getAllMembers();
+    public PageResponse<MemberResponse> getAllMembers(
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC)
+                    Pageable pageable) {
+        return memberService.getAllMembers(pageable);
     }
 
     @Operation(

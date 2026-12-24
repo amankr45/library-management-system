@@ -3,9 +3,8 @@ package com.aman.LibraryManagementSystem.service;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
-import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
-import java.util.List;
 import org.springframework.data.domain.Pageable;
 
 public interface BookIssueService {
@@ -15,11 +14,10 @@ public interface BookIssueService {
 
     BookIssueResponse renewBook(Long issueId);
 
-    CursorPageResponse<BookIssueResponse> getAllBookIssues(String cursor, Integer limit);
+    PageResponse<BookIssueResponse> getAllBookIssues(Pageable pageable);
 
-    List<BookIssueResponse> getAllBookIssues();
-
-    List<BookIssueResponse> getBookIssuesByStatus(IssueStatus status);
+    PageResponse<BookIssueResponse> getBookIssues(
+            IssueStatus status, Long memberId, Long bookId, Boolean overdueOnly, Pageable pageable);
 
     BookIssuePageResponse getBookIssues(
             IssueStatus status, Long memberId, Long bookId, Boolean overdueOnly, Pageable pageable);
@@ -28,9 +26,7 @@ public interface BookIssueService {
 
     BookIssueResponse getBookIssueById(Long issueId);
 
-    CursorPageResponse<BookIssueResponse> getBookIssueHistoryByMember(
-            Long memberId, String cursor, Integer limit);
+    PageResponse<BookIssueResponse> getBookIssueHistoryByMember(Long memberId, Pageable pageable);
 
-    CursorPageResponse<BookIssueResponse> getBookIssueHistoryByBook(
-            Long bookId, String cursor, Integer limit);
+    PageResponse<BookIssueResponse> getBookIssueHistoryByBook(Long bookId, Pageable pageable);
 }

@@ -16,10 +16,11 @@ public class BookIssueResponse {
     private LocalDate dueDate;
     private LocalDate returnDate;
     private IssueStatus issueStatus;
-    private int overdueDays;
+    private long overdueDays;
     private BigDecimal fineAmount;
     private boolean finePaid;
     private FineStatus fineStatus;
+    private boolean finePaid;
     private int renewalCount;
 
     public BookIssueResponse(
@@ -40,10 +41,11 @@ public class BookIssueResponse {
                 dueDate,
                 returnDate,
                 issueStatus,
-                0,
+                0L,
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
                 false,
                 null,
+                false,
                 0);
     }
 
@@ -70,6 +72,7 @@ public class BookIssueResponse {
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
                 false,
                 null,
+                false,
                 renewalCount);
     }
 
@@ -96,8 +99,36 @@ public class BookIssueResponse {
                 issueStatus,
                 overdueDays,
                 fineAmount,
+                finePaid ? FineStatus.PAID : null,
                 finePaid,
+                0);
+    }
+
+    public BookIssueResponse(
+            Long id,
+            Long bookId,
+            Long memberId,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            LocalDate returnDate,
+            IssueStatus issueStatus,
+            long overdueDays,
+            BigDecimal fineAmount,
+            FineStatus fineStatus) {
+        this(
+                id,
+                bookId,
                 null,
+                null,
+                memberId,
+                issueDate,
+                dueDate,
+                returnDate,
+                issueStatus,
+                overdueDays,
+                fineAmount,
+                fineStatus,
+                fineStatus == FineStatus.PAID,
                 0);
     }
 
@@ -122,10 +153,11 @@ public class BookIssueResponse {
                 dueDate,
                 returnDate,
                 issueStatus,
-                overdueDays != null ? Math.toIntExact(overdueDays) : 0,
+                overdueDays != null ? overdueDays : 0L,
                 fineAmount,
                 fineStatus == FineStatus.PAID,
                 fineStatus,
+                fineStatus == FineStatus.PAID,
                 0);
     }
 
@@ -139,10 +171,42 @@ public class BookIssueResponse {
             LocalDate dueDate,
             LocalDate returnDate,
             IssueStatus issueStatus,
-            int overdueDays,
+            long overdueDays,
             BigDecimal fineAmount,
             boolean finePaid,
             FineStatus fineStatus,
+            int renewalCount) {
+        this(
+                id,
+                bookId,
+                copyId,
+                copyBarcode,
+                memberId,
+                issueDate,
+                dueDate,
+                returnDate,
+                issueStatus,
+                overdueDays,
+                fineAmount,
+                fineStatus,
+                fineStatus == FineStatus.PAID,
+                renewalCount);
+    }
+
+    public BookIssueResponse(
+            Long id,
+            Long bookId,
+            Long copyId,
+            String copyBarcode,
+            Long memberId,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            LocalDate returnDate,
+            IssueStatus issueStatus,
+            long overdueDays,
+            BigDecimal fineAmount,
+            FineStatus fineStatus,
+            boolean finePaid,
             int renewalCount) {
         this.id = id;
         this.bookId = bookId;
@@ -157,6 +221,7 @@ public class BookIssueResponse {
         this.fineAmount = fineAmount;
         this.finePaid = finePaid;
         this.fineStatus = fineStatus;
+        this.finePaid = finePaid;
         this.renewalCount = renewalCount;
     }
 
@@ -196,12 +261,16 @@ public class BookIssueResponse {
         return issueStatus;
     }
 
-    public int getOverdueDays() {
+    public long getOverdueDays() {
         return overdueDays;
     }
 
     public BigDecimal getFineAmount() {
         return fineAmount;
+    }
+
+    public FineStatus getFineStatus() {
+        return fineStatus;
     }
 
     public boolean isFinePaid() {

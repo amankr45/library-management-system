@@ -18,7 +18,9 @@ import org.springframework.stereotype.Repository;
 public interface BookIssueRepository
         extends JpaRepository<BookIssue, Long>, JpaSpecificationExecutor<BookIssue> {
 
-    List<BookIssue> findByBookIdOrderByIssueDateDesc(Long bookId);
+    Page<BookIssue> findByBookIdOrderByIssueDateDesc(Long bookId, Pageable pageable);
+
+    Page<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId, Pageable pageable);
 
     List<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId);
 
