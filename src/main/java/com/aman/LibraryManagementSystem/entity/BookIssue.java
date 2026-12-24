@@ -7,7 +7,17 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "book_issues")
+@Table(
+        name = "book_issues",
+        indexes = {
+            @Index(
+                    name = "idx_book_issues_member_date_id",
+                    columnList = "member_id, issue_date DESC, id DESC"),
+            @Index(
+                    name = "idx_book_issues_book_date_id",
+                    columnList = "book_id, issue_date DESC, id DESC"),
+            @Index(name = "idx_book_issues_date_id", columnList = "issue_date DESC, id DESC")
+        })
 public class BookIssue {
 
     @Id
@@ -48,7 +58,10 @@ public class BookIssue {
     @Column(name = "fine_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
-    @Column(nullable = false)
+    @Column(name = "fine_paid", nullable = false)
+    private boolean finePaid = false;
+
+    @Column(name = "renewal_count", nullable = false)
     private int renewalCount = 0;
 
     protected BookIssue() {}
@@ -81,6 +94,7 @@ public class BookIssue {
         this.overdueDays = 0;
         this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         this.finePaid = false;
+        this.renewalCount = 0;
     }
 
     public Long getId() {
@@ -129,6 +143,10 @@ public class BookIssue {
 
     public BigDecimal getFineAmount() {
         return fineAmount;
+    }
+
+    public boolean isFinePaid() {
+        return finePaid;
     }
 
     public int getRenewalCount() {

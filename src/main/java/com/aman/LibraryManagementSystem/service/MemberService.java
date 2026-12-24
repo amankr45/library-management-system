@@ -1,16 +1,16 @@
 package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
-import java.util.List;
 
 public interface MemberService {
     MemberResponse createMember(MemberRequest request);
 
     MemberResponse getMemberById(Long id);
 
-    List<MemberResponse> getAllMembers();
+    CursorPageResponse<MemberResponse> getAllMembers(String cursor, Integer limit);
 
     MemberResponse updateMember(Long id, MemberRequest request);
 

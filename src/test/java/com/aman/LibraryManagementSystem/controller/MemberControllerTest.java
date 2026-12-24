@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
@@ -25,6 +26,8 @@ import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import java.util.List;
@@ -108,15 +111,73 @@ class MemberControllerTest {
     @Test
     void shouldGetAllMembersSuccessfully() throws Exception {
 
-        when(memberService.getAllMembers()).thenReturn(List.of(createMemberResponse()));
+        CursorPageResponse<MemberResponse> page =
+                new CursorPageResponse<>(List.of(createMemberResponse()), 1, true, "bTox");
+
+        when(memberService.getAllMembers(null, null)).thenReturn(page);
 
         mockMvc.perform(get("/members").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].name").value("Aman Kumar"))
-                .andExpect(jsonPath("$[0].membershipType").value("STUDENT"));
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.nextCursor").value("bTox"))
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Aman Kumar"))
+                .andExpect(jsonPath("$.content[0].membershipType").value("STUDENT"));
 
-        verify(memberService).getAllMembers();
+        verify(memberService).getAllMembers(null, null);
+    }
+
+    @Test
+    void shouldPassCursorAndLimitParametersWhenGettingMembers() throws Exception {
+
+        CursorPageResponse<MemberResponse> page =
+                new CursorPageResponse<>(List.of(createMemberResponse()), 1, false, null);
+
+        when(memberService.getAllMembers("bTox", 10)).thenReturn(page);
+
+        mockMvc.perform(
+                        get("/members")
+                                .param("cursor", "bTox")
+                                .param("limit", "10")
+                                .with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+
+        verify(memberService).getAllMembers("bTox", 10);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenMemberCursorIsInvalid() throws Exception {
+
+        when(memberService.getAllMembers("bad-cursor", null))
+                .thenThrow(new InvalidCursorException("Invalid cursor token."));
+
+        mockMvc.perform(
+                        get("/members")
+                                .param("cursor", "bad-cursor")
+                                .with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Invalid cursor token."))
+                .andExpect(jsonPath("$.path").value("/members"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenMemberLimitIsNonPositive() throws Exception {
+
+        when(memberService.getAllMembers(null, 0))
+                .thenThrow(
+                        new InvalidPaginationParameterException(
+                                "Limit must be a positive integer."));
+
+        mockMvc.perform(get("/members").param("limit", "0").with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Limit must be a positive integer."));
     }
 
     @Test
@@ -245,7 +306,7 @@ class MemberControllerTest {
 
         mockMvc.perform(
                         post("/members")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -268,7 +329,7 @@ class MemberControllerTest {
 
         mockMvc.perform(
                         post("/members")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
@@ -294,7 +355,7 @@ class MemberControllerTest {
 
         mockMvc.perform(
                         post("/members")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{ \"name\": "))
                 .andExpect(status().isBadRequest())
@@ -315,7 +376,7 @@ class MemberControllerTest {
                 .when(memberService)
                 .deleteMember(1L);
 
-        mockMvc.perform(delete("/members/{id}", 1L).with(jwt()))
+        mockMvc.perform(delete("/members/{id}", 1L).with(jwtWithRole(Role.ADMIN)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
@@ -336,7 +397,7 @@ class MemberControllerTest {
                 .when(memberService)
                 .deleteMember(1L);
 
-        mockMvc.perform(delete("/members/{id}", 1L).with(jwt()))
+        mockMvc.perform(delete("/members/{id}", 1L).with(jwtWithRole(Role.ADMIN)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
@@ -354,7 +415,7 @@ class MemberControllerTest {
         when(memberService.getMemberById(1L))
                 .thenThrow(new RuntimeException("Database connection pool exhausted"));
 
-        mockMvc.perform(get("/members/{id}", 1L).with(jwt()))
+        mockMvc.perform(get("/members/{id}", 1L).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.error").value("Internal Server Error"))

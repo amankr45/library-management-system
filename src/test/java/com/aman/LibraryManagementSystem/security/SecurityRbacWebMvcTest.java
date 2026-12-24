@@ -17,6 +17,7 @@ import com.aman.LibraryManagementSystem.controller.BookIssueController;
 import com.aman.LibraryManagementSystem.controller.MemberController;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.repository.UserRepository;
@@ -188,10 +189,10 @@ class SecurityRbacWebMvcTest {
                 new BookIssuePageResponse(List.of(), 0, 20, 0, 0, true, true);
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(emptyPage);
-        when(memberService.getAllMembers()).thenReturn(List.of());
+        when(memberService.getAllMembers(null, null))
+                .thenReturn(new CursorPageResponse<>(List.of(), 0, false, null));
         when(bookIssueService.getAllBookIssues()).thenReturn(List.of());
-        when(bookIssueService.getOverdueBookIssues(any(Pageable.class)))
-                .thenReturn(new BookIssuePageResponse(List.of(), 0, 20, 0, 0, true, true));
+        when(bookIssueService.getOverdueBookIssues(any(Pageable.class))).thenReturn(emptyIssuePage);
 
         for (String token : List.of(librarianToken, adminToken)) {
             mockMvc.perform(get("/books").header("Authorization", "Bearer " + token))
