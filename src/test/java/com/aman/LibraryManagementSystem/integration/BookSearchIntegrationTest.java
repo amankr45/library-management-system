@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.integration;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
+import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,10 +13,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -39,6 +43,12 @@ class BookSearchIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
+        return jwt()
+                .jwt(builder -> builder.claim("role", role.name()))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    }
+
     @BeforeEach
     void setUp() {
         jdbcTemplate.execute("TRUNCATE TABLE book_issues, books RESTART IDENTITY CASCADE");
@@ -50,39 +60,53 @@ class BookSearchIntegrationTest {
     }
 
     @Test
-    void shouldHavePgTrgmExtensionAndFunctionalGinIndexesInstalled() {
-        Integer extensionCount = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM pg_extension WHERE extname = 'pg_trgm'",
-                Integer.class
+    void shouldHaveStoredTsvectorColumnGinIndexAndIsbnBtreeIndexInstalled() {
+        Map<String, Object> searchVectorCol = jdbcTemplate.queryForMap(
+                """
+                SELECT data_type, is_generated
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'books'
+                  AND column_name = 'search_vector'
+                """
         );
-        assertThat(extensionCount).isEqualTo(1);
+        assertThat(searchVectorCol.get("data_type")).isEqualTo("tsvector");
+        assertThat(searchVectorCol.get("is_generated")).isEqualTo("ALWAYS");
 
-        List<String> indexDefinitions = jdbcTemplate.queryForList(
+        List<String> newIndexes = jdbcTemplate.queryForList(
                 """
                 SELECT indexdef
                 FROM pg_indexes
                 WHERE schemaname = 'public'
                   AND tablename = 'books'
-                  AND indexname IN ('idx_books_title_trgm', 'idx_books_author_trgm', 'idx_books_isbn_trgm')
+                  AND indexname IN ('idx_books_search_vector_gin', 'idx_books_isbn_prefix')
                 ORDER BY indexname
                 """,
                 String.class
         );
+        assertThat(newIndexes).hasSize(2);
+        assertThat(newIndexes.get(0))
+                .containsIgnoringCase("USING btree")
+                .containsIgnoringCase("lower((isbn)::text) text_pattern_ops");
+        assertThat(newIndexes.get(1))
+                .containsIgnoringCase("USING gin")
+                .containsIgnoringCase("search_vector");
 
-        assertThat(indexDefinitions).hasSize(3);
-        assertThat(indexDefinitions.get(0))
-                .containsIgnoringCase("USING gin")
-                .containsIgnoringCase("lower((author)::text) gin_trgm_ops");
-        assertThat(indexDefinitions.get(1))
-                .containsIgnoringCase("USING gin")
-                .containsIgnoringCase("lower((isbn)::text) gin_trgm_ops");
-        assertThat(indexDefinitions.get(2))
-                .containsIgnoringCase("USING gin")
-                .containsIgnoringCase("lower((title)::text) gin_trgm_ops");
+        Integer oldTrgmIndexCount = jdbcTemplate.queryForObject(
+                """
+                SELECT count(*)
+                FROM pg_indexes
+                WHERE schemaname = 'public'
+                  AND tablename = 'books'
+                  AND indexname IN ('idx_books_title_trgm', 'idx_books_author_trgm', 'idx_books_isbn_trgm')
+                """,
+                Integer.class
+        );
+        assertThat(oldTrgmIndexCount).isZero();
     }
 
     @Test
-    void shouldSearchByPartialTitleAuthorAndIsbnWithFiltersAndSorting() throws Exception {
+    void shouldSupportMultiWordFullTextPrefixAndIsbnQueriesWithFiltersSortingAndPagination() throws Exception {
         Book cleanCode = bookRepository.save(new Book(
                 "Clean Code",
                 "Robert C. Martin",
@@ -100,7 +124,7 @@ class BookSearchIntegrationTest {
         bookRepository.save(cleanArch);
 
         bookRepository.save(new Book(
-                "Effective Java",
+                "Effective Java Programming",
                 "Joshua Bloch",
                 "9780134685991",
                 BookCategory.PROGRAMMING
@@ -113,25 +137,43 @@ class BookSearchIntegrationTest {
                 BookCategory.SCIENCE
         ));
 
-        // Partial title match (case-insensitive leading wildcard)
+        // Multi-word query across author and title in any order
         mockMvc.perform(get("/books")
-                        .with(jwt())
-                        .param("search", "ARCH")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "martin clean")
+                        .param("sort", "title,asc")
                         .param("page", "0")
                         .param("size", "12"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].title").value("Clean Architecture"))
+                .andExpect(jsonPath("$.content[1].title").value("Clean Code"))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(12))
-                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.totalPages").value(1))
                 .andExpect(jsonPath("$.first").value(true))
                 .andExpect(jsonPath("$.last").value(true));
 
-        // Partial author match with sorting
+        // Multi-word stemmed query in reversed order
         mockMvc.perform(get("/books")
-                        .with(jwt())
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "programming java"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Effective Java Programming"));
+
+        // Word-prefix match (case-insensitive)
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "ARCH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Clean Architecture"));
+
+        // Prefix match across title and author with descending sort
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
                         .param("search", "mart")
                         .param("sort", "title,desc"))
                 .andExpect(status().isOk())
@@ -140,17 +182,56 @@ class BookSearchIntegrationTest {
                 .andExpect(jsonPath("$.content[1].title").value("Clean Code"))
                 .andExpect(jsonPath("$.content[2].title").value("Clean Architecture"));
 
-        // Partial ISBN match
+        // Short 2-character prefix term
         mockMvc.perform(get("/books")
-                        .with(jwt())
-                        .param("search", "46859"))
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "ja"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].title").value("Effective Java"));
+                .andExpect(jsonPath("$.content[0].title").value("Effective Java Programming"));
+
+        // Mid-word substring must NOT match under tsvector full-text semantics
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "ean"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // Exact ISBN lookup (with and without hyphens)
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "9780134685991"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Effective Java Programming"));
+
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "978-013-4685991"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Effective Java Programming"));
+
+        // Prefix ISBN lookup
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "9780134")
+                        .param("sort", "isbn,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].isbn").value("9780134494166"))
+                .andExpect(jsonPath("$.content[1].isbn").value("9780134685991"));
+
+        // Mid-ISBN substring must NOT match under prefix ISBN semantics
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "46859"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
 
         // Combined search + category + status filters
         mockMvc.perform(get("/books")
-                        .with(jwt())
+                        .with(jwtWithRole(Role.LIBRARIAN))
                         .param("search", "clean")
                         .param("category", "PROGRAMMING")
                         .param("status", "AVAILABLE"))
@@ -159,20 +240,47 @@ class BookSearchIntegrationTest {
                 .andExpect(jsonPath("$.content[0].id").value(cleanCode.getId()))
                 .andExpect(jsonPath("$.content[0].title").value("Clean Code"));
 
-        // Short 2-character search term still works accurately
+        // Pagination metadata across multiple pages
         mockMvc.perform(get("/books")
-                        .with(jwt())
-                        .param("search", "ja"))
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "mart")
+                        .param("sort", "title,asc")
+                        .param("page", "0")
+                        .param("size", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].title").value("Effective Java"));
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(false));
+
+        // Blank search returns all books
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "   "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(4));
+
+        // Punctuation-only search returns empty page cleanly
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "!!! ---"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // Invalid sort property is rejected safely (SQL injection guardrail)
+        mockMvc.perform(get("/books")
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "clean")
+                        .param("sort", "title;DROP TABLE books,asc"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void shouldKeepSearchIndexesSynchronizedAcrossCreateUpdateAndDelete() throws Exception {
+    void shouldKeepSearchVectorSynchronizedAcrossCreateUpdateAndDelete() throws Exception {
         // Create
         MvcResult createResult = mockMvc.perform(post("/books")
-                        .with(jwt())
+                        .with(jwtWithRole(Role.LIBRARIAN))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -191,15 +299,15 @@ class BookSearchIntegrationTest {
                 .asLong();
 
         mockMvc.perform(get("/books")
-                        .with(jwt())
-                        .param("search", "kleppmann"))
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "kleppmann designing"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(createdId));
 
         // Update
         mockMvc.perform(put("/books/{id}", createdId)
-                        .with(jwt())
+                        .with(jwtWithRole(Role.LIBRARIAN))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -212,33 +320,33 @@ class BookSearchIntegrationTest {
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/books")
-                        .with(jwt())
+                        .with(jwtWithRole(Role.LIBRARIAN))
                         .param("search", "kleppmann"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
 
         mockMvc.perform(get("/books")
-                        .with(jwt())
-                        .param("search", "petrov"))
+                        .with(jwtWithRole(Role.LIBRARIAN))
+                        .param("search", "petrov database"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].title").value("Database Internals"));
 
         // Delete
         mockMvc.perform(delete("/books/{id}", createdId)
-                        .with(jwt()))
+                        .with(jwtWithRole(Role.ADMIN)))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/books")
-                        .with(jwt())
+                        .with(jwtWithRole(Role.LIBRARIAN))
                         .param("search", "petrov"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     @Test
-    void shouldUseBitmapIndexScansForDataAndCountQueriesOnPopulatedBooksTable() {
-        // Seed 10,000 books so the PostgreSQL 16 planner prefers GIN index scans over Seq Scan
+    void shouldUseGinAndBtreeIndexScansForDataAndCountQueriesOnPopulatedBooksTable() {
+        // Seed 10,000 books so the PostgreSQL 16 planner prefers GIN and B-tree index scans over Seq Scan
         jdbcTemplate.execute(
                 """
                 INSERT INTO books (id, title, author, isbn, category, status)
@@ -253,7 +361,6 @@ class BookSearchIntegrationTest {
                 """
         );
 
-        // Insert a couple of distinctive needle rows
         bookRepository.save(new Book(
                 "Quantum Cryptography Handbook",
                 "Ada Lovelace",
@@ -263,52 +370,89 @@ class BookSearchIntegrationTest {
 
         jdbcTemplate.execute("VACUUM ANALYZE books");
 
-        String pattern = "%cryptography%";
-
-        List<String> dataPlanLines = jdbcTemplate.queryForList(
+        // 1. Full-text search data query -> GIN index scan on idx_books_search_vector_gin
+        String textDataPlan = String.join("\n", jdbcTemplate.queryForList(
                 """
                 EXPLAIN (ANALYZE, BUFFERS)
-                SELECT b1_0.id, b1_0.author, b1_0.category, b1_0.isbn, b1_0.status, b1_0.title
-                FROM books b1_0
-                WHERE lower(b1_0.title) LIKE ? ESCAPE ''
-                   OR lower(b1_0.author) LIKE ? ESCAPE ''
-                   OR lower(b1_0.isbn) LIKE ? ESCAPE ''
-                ORDER BY b1_0.id
-                OFFSET 0 ROWS FETCH FIRST 12 ROWS ONLY
+                SELECT b.id, b.title, b.author, b.isbn, b.category, b.status
+                FROM books b
+                WHERE b.search_vector @@ to_tsquery('english', ?)
+                ORDER BY b.id ASC
+                LIMIT 12 OFFSET 0
                 """,
                 String.class,
-                pattern, pattern, pattern
-        );
-
-        String dataPlan = String.join("\n", dataPlanLines);
-        assertThat(dataPlan)
-                .as("Data query plan should use Bitmap Index Scan on trigram GIN indexes:\n%s", dataPlan)
-                .contains("Bitmap Index Scan")
-                .contains("idx_books_title_trgm")
-                .contains("idx_books_author_trgm")
-                .contains("idx_books_isbn_trgm")
+                "cryptography:* & lovelace:*"
+        ));
+        assertThat(textDataPlan)
+                .as("Full-text data query should use GIN index scan:\n%s", textDataPlan)
+                .contains("idx_books_search_vector_gin")
                 .doesNotContain("Seq Scan");
 
-        List<String> countPlanLines = jdbcTemplate.queryForList(
+        // 2. Full-text search count query -> GIN index scan on idx_books_search_vector_gin
+        String textCountPlan = String.join("\n", jdbcTemplate.queryForList(
                 """
                 EXPLAIN (ANALYZE, BUFFERS)
-                SELECT count(b1_0.id)
-                FROM books b1_0
-                WHERE lower(b1_0.title) LIKE ? ESCAPE ''
-                   OR lower(b1_0.author) LIKE ? ESCAPE ''
-                   OR lower(b1_0.isbn) LIKE ? ESCAPE ''
+                SELECT count(b.id)
+                FROM books b
+                WHERE b.search_vector @@ to_tsquery('english', ?)
                 """,
                 String.class,
-                pattern, pattern, pattern
-        );
+                "cryptography:* & lovelace:*"
+        ));
+        assertThat(textCountPlan)
+                .as("Full-text count query should use GIN index scan:\n%s", textCountPlan)
+                .contains("idx_books_search_vector_gin")
+                .doesNotContain("Seq Scan");
 
-        String countPlan = String.join("\n", countPlanLines);
-        assertThat(countPlan)
-                .as("Count query plan should use Bitmap Index Scan on trigram GIN indexes:\n%s", countPlan)
-                .contains("Bitmap Index Scan")
-                .contains("idx_books_title_trgm")
-                .contains("idx_books_author_trgm")
-                .contains("idx_books_isbn_trgm")
+        // 3. Exact ISBN data query -> B-tree index scan on idx_books_isbn_prefix
+        String exactIsbnDataPlan = String.join("\n", jdbcTemplate.queryForList(
+                """
+                EXPLAIN (ANALYZE, BUFFERS)
+                SELECT b.id, b.title, b.author, b.isbn, b.category, b.status
+                FROM books b
+                WHERE lower(b.isbn) = ?
+                ORDER BY b.id ASC
+                LIMIT 12 OFFSET 0
+                """,
+                String.class,
+                "9789998887771"
+        ));
+        assertThat(exactIsbnDataPlan)
+                .as("Exact ISBN data query should use B-tree index scan:\n%s", exactIsbnDataPlan)
+                .contains("idx_books_isbn_prefix")
+                .doesNotContain("Seq Scan");
+
+        // 4. Prefix ISBN data & count queries -> B-tree index scan on idx_books_isbn_prefix
+        String prefixIsbnDataPlan = String.join("\n", jdbcTemplate.queryForList(
+                """
+                EXPLAIN (ANALYZE, BUFFERS)
+                SELECT b.id, b.title, b.author, b.isbn, b.category, b.status
+                FROM books b
+                WHERE lower(b.isbn) LIKE ? ESCAPE '\\'
+                ORDER BY b.id ASC
+                LIMIT 12 OFFSET 0
+                """,
+                String.class,
+                "97899988%"
+        ));
+        assertThat(prefixIsbnDataPlan)
+                .as("Prefix ISBN data query should use B-tree index scan:\n%s", prefixIsbnDataPlan)
+                .contains("idx_books_isbn_prefix")
+                .doesNotContain("Seq Scan");
+
+        String prefixIsbnCountPlan = String.join("\n", jdbcTemplate.queryForList(
+                """
+                EXPLAIN (ANALYZE, BUFFERS)
+                SELECT count(b.id)
+                FROM books b
+                WHERE lower(b.isbn) LIKE ? ESCAPE '\\'
+                """,
+                String.class,
+                "97899988%"
+        ));
+        assertThat(prefixIsbnCountPlan)
+                .as("Prefix ISBN count query should use B-tree index scan:\n%s", prefixIsbnCountPlan)
+                .contains("idx_books_isbn_prefix")
                 .doesNotContain("Seq Scan");
     }
 }
