@@ -94,6 +94,7 @@ public class BookIssue {
         this.overdueDays = 0;
         this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         this.finePaid = false;
+        this.renewalCount = 0;
     }
 
     public Long getId() {

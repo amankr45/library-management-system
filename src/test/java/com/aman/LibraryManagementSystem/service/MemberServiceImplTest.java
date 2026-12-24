@@ -8,6 +8,8 @@ import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;

@@ -3,8 +3,6 @@ package com.aman.LibraryManagementSystem.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +30,8 @@ import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededEx
 import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import java.math.BigDecimal;
@@ -210,7 +210,7 @@ class BookIssueControllerTest {
     }
 
     @Test
-    void shouldFilterBookIssuesByStatusAndPagination() throws Exception {
+    void shouldPassCursorAndLimitWhenGettingAllBookIssues() throws Exception {
 
         BookIssueResponse overdueResponse =
                 new BookIssueResponse(
@@ -228,27 +228,50 @@ class BookIssueControllerTest {
         PageResponse<BookIssueResponse> pageResponse =
                 new PageResponse<>(List.of(overdueResponse), 0, 20, 1L, 1, true, true);
 
-        when(bookIssueService.getBookIssues(
-                        eq(IssueStatus.OVERDUE), isNull(), isNull(), isNull(), any(Pageable.class)))
-                .thenReturn(pageResponse);
+        when(bookIssueService.getAllBookIssues("Ymk6MjAyNi0wOC0xMzox", 25)).thenReturn(page);
 
         mockMvc.perform(
                         get("/book-issues")
-                                .param("status", "OVERDUE")
-                                .param("page", "0")
-                                .param("size", "20")
+                                .param("cursor", "Ymk6MjAyNi0wOC0xMzox")
+                                .param("limit", "25")
                                 .with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(2))
-                .andExpect(jsonPath("$.content[0].issueStatus").value("OVERDUE"))
-                .andExpect(jsonPath("$.content[0].overdueDays").value(4))
-                .andExpect(jsonPath("$.content[0].fineAmount").value(4.00))
-                .andExpect(jsonPath("$.content[0].fineStatus").value("UNPAID"))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
 
-        verify(bookIssueService)
-                .getBookIssues(
-                        eq(IssueStatus.OVERDUE), isNull(), isNull(), isNull(), any(Pageable.class));
+        verify(bookIssueService).getAllBookIssues("Ymk6MjAyNi0wOC0xMzox", 25);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenBookIssueCursorIsInvalid() throws Exception {
+
+        when(bookIssueService.getAllBookIssues("corrupted!", null))
+                .thenThrow(new InvalidCursorException("Invalid cursor token."));
+
+        mockMvc.perform(
+                        get("/book-issues")
+                                .param("cursor", "corrupted!")
+                                .with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Invalid cursor token."))
+                .andExpect(jsonPath("$.path").value("/book-issues"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenBookIssueLimitIsInvalid() throws Exception {
+
+        when(bookIssueService.getAllBookIssues(null, -1))
+                .thenThrow(
+                        new InvalidPaginationParameterException(
+                                "Limit must be a positive integer."));
+
+        mockMvc.perform(get("/book-issues").param("limit", "-1").with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Limit must be a positive integer."));
     }
 
     @Test

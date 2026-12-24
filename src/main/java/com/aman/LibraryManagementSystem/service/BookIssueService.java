@@ -19,6 +19,9 @@ public interface BookIssueService {
     PageResponse<BookIssueResponse> getBookIssues(
             IssueStatus status, Long memberId, Long bookId, Boolean overdueOnly, Pageable pageable);
 
+    BookIssuePageResponse getBookIssues(
+            IssueStatus status, Long memberId, Long bookId, Boolean overdueOnly, Pageable pageable);
+
     BookIssuePageResponse getOverdueBookIssues(Pageable pageable);
 
     BookIssueResponse getBookIssueById(Long issueId);

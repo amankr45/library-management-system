@@ -1,6 +1,7 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -15,6 +16,7 @@ import com.aman.LibraryManagementSystem.service.MemberService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MemberServiceImpl implements MemberService {

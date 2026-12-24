@@ -1,6 +1,7 @@
 package com.aman.LibraryManagementSystem.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
@@ -35,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -45,6 +48,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -62,6 +66,10 @@ class SecurityRbacWebMvcTest {
     @Autowired private JwtDecoder jwtDecoder;
 
     @Autowired private JwtAuthenticationConverter jwtAuthenticationConverter;
+
+    @Autowired private BookController bookController;
+
+    @Autowired private MemberController memberController;
 
     @MockitoBean private BookService bookService;
 
@@ -156,13 +164,40 @@ class SecurityRbacWebMvcTest {
         String librarianToken = jwtService.generateToken(createUser(Role.LIBRARIAN));
 
         mockMvc.perform(delete("/books/1").header("Authorization", "Bearer " + librarianToken))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
 
         mockMvc.perform(delete("/members/1").header("Authorization", "Bearer " + librarianToken))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
 
         verify(bookService, never()).deleteBook(1L);
         verify(memberService, never()).deleteMember(1L);
+    }
+
+    @Test
+    @WithMockUser(roles = "LIBRARIAN")
+    void shouldRejectDirectControllerDeleteCallsForLibrarianViaMethodSecurity() {
+        assertThatThrownBy(() -> bookController.deleteBook(1L))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> memberController.deleteMember(1L))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verify(bookService, never()).deleteBook(1L);
+        verify(memberService, never()).deleteMember(1L);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldAllowDirectControllerDeleteCallsForAdminViaMethodSecurity() {
+        doNothing().when(bookService).deleteBook(1L);
+        doNothing().when(memberService).deleteMember(1L);
+
+        bookController.deleteBook(1L);
+        memberController.deleteMember(1L);
+
+        verify(bookService).deleteBook(1L);
+        verify(memberService).deleteMember(1L);
     }
 
     @Test

@@ -26,6 +26,8 @@ import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededEx
 import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
@@ -33,6 +35,7 @@ import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookIssueServiceImpl;
+import com.aman.LibraryManagementSystem.util.CursorCodec;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -405,6 +408,97 @@ class BookIssueServiceImplTest {
     }
 
     @Test
+    void shouldGetAllBookIssuesWithCursorPagination() {
+        BookIssue issue1 = mock(BookIssue.class);
+        BookIssue issue2 = mock(BookIssue.class);
+        BookIssueResponse response1 = mock(BookIssueResponse.class);
+        BookIssueResponse response2 = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository.findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1)))
+                .thenReturn(List.of(issue1, issue2));
+        when(bookIssueMapper.toResponse(eq(issue1), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response1);
+        when(bookIssueMapper.toResponse(eq(issue2), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response2);
+
+        CursorPageResponse<BookIssueResponse> result =
+                bookIssueService.getAllBookIssues(null, null);
+
+        assertEquals(2, result.getSize());
+        assertFalse(result.isHasNext());
+        assertNull(result.getNextCursor());
+        assertSame(response1, result.getContent().get(0));
+        assertSame(response2, result.getContent().get(1));
+
+        verify(bookIssueRepository).findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
+    }
+
+    @Test
+    void shouldReturnHasNextAndEncodeTieBreakerCursorForAllBookIssues() {
+        LocalDate sameDate = LocalDate.of(2026, 8, 13);
+
+        BookIssue issue1 = mock(BookIssue.class);
+        BookIssue issue2 = mock(BookIssue.class);
+        BookIssue issue3 = mock(BookIssue.class);
+        when(issue2.getIssueDate()).thenReturn(sameDate);
+        when(issue2.getId()).thenReturn(15L);
+
+        BookIssueResponse response1 = mock(BookIssueResponse.class);
+        BookIssueResponse response2 = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository.findFirstPage(PageRequest.of(0, 3)))
+                .thenReturn(List.of(issue1, issue2, issue3));
+        when(bookIssueMapper.toResponse(eq(issue1), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response1);
+        when(bookIssueMapper.toResponse(eq(issue2), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response2);
+
+        CursorPageResponse<BookIssueResponse> page = bookIssueService.getAllBookIssues(null, 2);
+
+        assertEquals(2, page.getSize());
+        assertTrue(page.isHasNext());
+        assertEquals(CursorCodec.encodeBookIssueCursor(sameDate, 15L), page.getNextCursor());
+        verify(bookIssueMapper, never()).toResponse(eq(issue3), any(), any(), any());
+    }
+
+    @Test
+    void shouldUseDecodedCursorAndCapLimitWhenGettingNextBookIssuesPage() {
+        LocalDate cursorDate = LocalDate.of(2026, 8, 13);
+        String cursor = CursorCodec.encodeBookIssueCursor(cursorDate, 15L);
+
+        when(bookIssueRepository.findNextPage(
+                        cursorDate, 15L, PageRequest.of(0, CursorCodec.MAX_LIMIT + 1)))
+                .thenReturn(List.of());
+
+        CursorPageResponse<BookIssueResponse> page = bookIssueService.getAllBookIssues(cursor, 999);
+
+        assertTrue(page.getContent().isEmpty());
+        assertFalse(page.isHasNext());
+        assertNull(page.getNextCursor());
+
+        verify(bookIssueRepository)
+                .findNextPage(cursorDate, 15L, PageRequest.of(0, CursorCodec.MAX_LIMIT + 1));
+    }
+
+    @Test
+    void shouldRejectInvalidCursorAndInvalidLimitWithoutQueryingRepositories() {
+        assertThrows(
+                InvalidCursorException.class,
+                () -> bookIssueService.getAllBookIssues("invalid!", 10));
+        assertThrows(
+                InvalidCursorException.class,
+                () ->
+                        bookIssueService.getBookIssueHistoryByMember(
+                                1L, CursorCodec.encodeMemberCursor(1L), 10));
+        assertThrows(
+                InvalidPaginationParameterException.class,
+                () -> bookIssueService.getBookIssueHistoryByBook(101L, null, 0));
+
+        verifyNoInteractions(
+                bookIssueRepository, memberRepository, bookRepository, bookIssueMapper);
+    }
+
+    @Test
     void shouldGetBookIssueByIdSuccessfully() {
 
         // Arrange
@@ -583,6 +677,24 @@ class BookIssueServiceImplTest {
 
         verify(bookIssueRepository).findAll(pageable);
 
+        verifyNoInteractions(bookIssueMapper);
+    }
+
+    @Test
+    void shouldReturnEmptyCursorPageWhenNoBookIssuesExist() {
+        when(bookIssueRepository.findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1)))
+                .thenReturn(List.of());
+
+        CursorPageResponse<BookIssueResponse> result =
+                bookIssueService.getAllBookIssues(null, null);
+
+        assertNotNull(result);
+        assertTrue(result.getContent().isEmpty());
+        assertEquals(0, result.getSize());
+        assertFalse(result.isHasNext());
+        assertNull(result.getNextCursor());
+
+        verify(bookIssueRepository).findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
         verifyNoInteractions(bookIssueMapper);
     }
 

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(
@@ -28,6 +29,7 @@ public class CirculationPolicyController {
             summary = "Get all circulation policies",
             description = "Retrieves circulation policies for all membership tiers.")
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<CirculationPolicyResponse>> getAllPolicies() {
         return ResponseEntity.ok(circulationPolicyService.getAllPolicies());
     }
@@ -36,6 +38,7 @@ public class CirculationPolicyController {
             summary = "Get circulation policy by membership type",
             description = "Retrieves the circulation policy for a specific membership tier.")
     @GetMapping("/{membershipType}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<CirculationPolicyResponse> getPolicyByMembershipType(
             @PathVariable MembershipType membershipType) {
         return ResponseEntity.ok(
@@ -47,6 +50,7 @@ public class CirculationPolicyController {
             description =
                     "Updates loan duration, active loan cap, and renewal rules for a membership tier.")
     @PutMapping("/{membershipType}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<CirculationPolicyResponse> updatePolicy(
             @PathVariable MembershipType membershipType,
             @Valid @RequestBody CirculationPolicyRequest request) {

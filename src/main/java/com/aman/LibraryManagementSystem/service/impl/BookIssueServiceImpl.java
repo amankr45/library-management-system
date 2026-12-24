@@ -37,6 +37,10 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -327,8 +331,7 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         Page<BookIssue> overduePage = bookIssueRepository.findAll(specification, effectivePageable);
 
-        List<BookIssueResponse> content =
-                overduePage.getContent().stream().map(this::toResponseWithOverdueStatus).toList();
+        List<BookIssueResponse> content = mapIssuesWithFineDetails(overduePage.getContent(), today);
 
         return new BookIssuePageResponse(
                 content,
@@ -349,7 +352,13 @@ public class BookIssueServiceImpl implements BookIssueService {
                         .findById(issueId)
                         .orElseThrow(() -> new BookIssueNotFoundException(issueId));
 
-        return toResponseWithOverdueStatus(bookIssue);
+        LocalDate today = LocalDate.now(clock);
+        Fine fine =
+                (bookIssue.getIssueStatus() == IssueStatus.RETURNED && bookIssue.getId() != null)
+                        ? fineRepository.findByBookIssueId(bookIssue.getId()).orElse(null)
+                        : null;
+
+        return mapSingleIssue(bookIssue, fine, today);
     }
 
     @Override
