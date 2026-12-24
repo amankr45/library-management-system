@@ -10,6 +10,7 @@ import com.aman.LibraryManagementSystem.dto.response.BookCopyResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
+import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
@@ -21,6 +22,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -53,6 +56,12 @@ class BookControllerBatchAndCopyTest {
     @MockitoBean
     private CustomUserDetailsService userDetailsService;
 
+    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
+        return jwt()
+                .jwt(builder -> builder.claim("role", role.name()))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    }
+
     @Test
     void shouldCreateBookWithIsbn10XAndUnicodeAuthor() throws Exception {
         BookResponse response = new BookResponse();
@@ -69,7 +78,7 @@ class BookControllerBatchAndCopyTest {
 
         mockMvc.perform(
                         post("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -103,7 +112,7 @@ class BookControllerBatchAndCopyTest {
 
         mockMvc.perform(
                         post("/books")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -148,7 +157,7 @@ class BookControllerBatchAndCopyTest {
         mockMvc.perform(
                         multipart("/books/import")
                                 .file(csvFile)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(2))
@@ -176,7 +185,7 @@ class BookControllerBatchAndCopyTest {
 
         mockMvc.perform(
                         post("/books/batch")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         [
@@ -214,14 +223,14 @@ class BookControllerBatchAndCopyTest {
         when(bookService.updateBookCopyStatus(eq(1L), eq(101L), any(UpdateBookCopyStatusRequest.class)))
                 .thenReturn(copy2);
 
-        mockMvc.perform(get("/books/{id}/copies", 1L).with(jwt()))
+        mockMvc.perform(get("/books/{id}/copies", 1L).with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].barcode").value("9780132350884-001"))
                 .andExpect(jsonPath("$[1].status").value("DAMAGED"));
 
         mockMvc.perform(
                         post("/books/{id}/copies", 1L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         { "count": 1 }
@@ -232,7 +241,7 @@ class BookControllerBatchAndCopyTest {
 
         mockMvc.perform(
                         patch("/books/{id}/copies/{copyId}", 1L, 101L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         { "status": "DAMAGED" }
@@ -251,7 +260,7 @@ class BookControllerBatchAndCopyTest {
 
         mockMvc.perform(
                         patch("/books/{id}/copies/{copyId}", 1L, 999L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         { "status": "LOST" }
@@ -264,7 +273,7 @@ class BookControllerBatchAndCopyTest {
 
         mockMvc.perform(
                         patch("/books/{id}/copies/{copyId}", 1L, 100L)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         { "status": "ISSUED" }
@@ -277,7 +286,7 @@ class BookControllerBatchAndCopyTest {
 
         mockMvc.perform(
                         post("/books/batch")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]")
                 )
