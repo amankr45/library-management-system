@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -259,5 +260,82 @@ class MemberControllerTest {
                                         "Member with 'aman@test.com' already exists."
                                 )
                 );
+    }
+
+    @Test
+    void shouldUpdateMemberStatusToSuspendedSuccessfully() throws Exception {
+        MemberResponse suspendedResponse = new MemberResponse(
+                1L,
+                "Aman Kumar",
+                "aman@test.com",
+                "9876543210",
+                MembershipType.STUDENT,
+                MemberStatus.SUSPENDED
+        );
+
+        when(memberService.updateMemberStatus(1L, MemberStatus.SUSPENDED))
+                .thenReturn(suspendedResponse);
+
+        mockMvc.perform(
+                        patch("/members/{id}/status", 1L)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "status": "SUSPENDED"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.memberStatus").value("SUSPENDED"));
+
+        verify(memberService).updateMemberStatus(1L, MemberStatus.SUSPENDED);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenMemberStatusIsMissing() throws Exception {
+        mockMvc.perform(
+                        patch("/members/{id}/status", 1L)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}")
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.fieldErrors.status").value("Member status is required."));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenUpdatingStatusOfNonExistentMember() throws Exception {
+        when(memberService.updateMemberStatus(999L, MemberStatus.INACTIVE))
+                .thenThrow(new MemberNotFoundException(999L));
+
+        mockMvc.perform(
+                        patch("/members/{id}/status", 999L)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "status": "INACTIVE"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenUpdatingMemberStatusWithoutJwt() throws Exception {
+        mockMvc.perform(
+                        patch("/members/{id}/status", 1L)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "status": "SUSPENDED"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isUnauthorized());
     }
 }

@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.security;
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.controller.BookController;
 import com.aman.LibraryManagementSystem.controller.BookIssueController;
+import com.aman.LibraryManagementSystem.controller.CirculationPolicyController;
 import com.aman.LibraryManagementSystem.controller.MemberController;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -21,7 +22,8 @@ class MethodSecurityAnnotationTest {
     private static final List<Class<?>> PROTECTED_CONTROLLERS = List.of(
             BookController.class,
             MemberController.class,
-            BookIssueController.class
+            BookIssueController.class,
+            CirculationPolicyController.class
     );
 
     @Test

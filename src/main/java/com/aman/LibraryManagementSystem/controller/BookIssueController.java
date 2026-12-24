@@ -61,6 +61,20 @@ public class BookIssueController {
     }
 
     @Operation(
+            summary = "Renew a book loan",
+            description = "Extends the due date of an active book issue according to the member's circulation policy."
+    )
+    @PutMapping("/{issueId}/renew")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<BookIssueResponse> renewBook(
+            @PathVariable Long issueId
+    ){
+        BookIssueResponse response = bookIssueService.renewBook(issueId);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
             summary = "Get all book issues",
             description = "Retrieves every book issue record."
     )
