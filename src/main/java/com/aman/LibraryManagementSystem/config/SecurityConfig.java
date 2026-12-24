@@ -52,6 +52,9 @@ public class SecurityConfig {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
+    @Value("${app.swagger.public:false}")
+    private boolean swaggerPublic;
+
     @Value("${jwt.issuer:library-management-system}")
     private String jwtIssuer;
 
@@ -188,42 +191,45 @@ public class SecurityConfig {
                 .sessionManagement(
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(
-                        auth ->
-                                auth.requestMatchers("/api/auth/**")
-                                        .permitAll()
-                                        .requestMatchers(
+                        auth -> {
+                            auth.requestMatchers("/api/auth/**").permitAll();
+
+                            if (swaggerPublic) {
+                                auth.requestMatchers(
                                                 "/swagger-ui/**",
                                                 "/swagger-ui.html",
                                                 "/v3/api-docs/**")
-                                        .permitAll()
-                                        .requestMatchers("/actuator/health")
-                                        .permitAll()
-                                        .requestMatchers(
-                                                HttpMethod.DELETE, "/books/**", "/members/**")
-                                        .hasRole(Role.ADMIN.name())
-                                        .requestMatchers(
-                                                HttpMethod.GET,
-                                                "/books/**",
-                                                "/members/**",
-                                                "/book-issues/**",
-                                                "/fines/**")
-                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
-                                        .requestMatchers(
-                                                HttpMethod.POST,
-                                                "/books/**",
-                                                "/members/**",
-                                                "/book-issues/**",
-                                                "/issues/**")
-                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
-                                        .requestMatchers(
-                                                HttpMethod.PUT,
-                                                "/books/**",
-                                                "/members/**",
-                                                "/book-issues/**",
-                                                "/fines/**")
-                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
-                                        .anyRequest()
-                                        .denyAll())
+                                        .permitAll();
+                            }
+
+                            auth.requestMatchers("/actuator/health")
+                                    .permitAll()
+                                    .requestMatchers(HttpMethod.DELETE, "/books/**", "/members/**")
+                                    .hasRole(Role.ADMIN.name())
+                                    .requestMatchers(
+                                            HttpMethod.GET,
+                                            "/books/**",
+                                            "/members/**",
+                                            "/book-issues/**",
+                                            "/fines/**")
+                                    .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                    .requestMatchers(
+                                            HttpMethod.POST,
+                                            "/books/**",
+                                            "/members/**",
+                                            "/book-issues/**",
+                                            "/issues/**")
+                                    .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                    .requestMatchers(
+                                            HttpMethod.PUT,
+                                            "/books/**",
+                                            "/members/**",
+                                            "/book-issues/**",
+                                            "/fines/**")
+                                    .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                    .anyRequest()
+                                    .denyAll();
+                        })
                 .oauth2ResourceServer(
                         oauth2 ->
                                 oauth2.jwt(
