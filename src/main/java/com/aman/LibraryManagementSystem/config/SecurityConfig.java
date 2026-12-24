@@ -16,9 +16,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -45,6 +45,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
@@ -199,37 +200,19 @@ public class SecurityConfig {
                                                 "/swagger-ui/**",
                                                 "/swagger-ui.html",
                                                 "/v3/api-docs/**")
-                                        .permitAll();
-                            }
-
-                            auth.requestMatchers("/actuator/health")
-                                    .permitAll()
-                                    .requestMatchers(HttpMethod.DELETE, "/books/**", "/members/**")
-                                    .hasRole(Role.ADMIN.name())
-                                    .requestMatchers(
-                                            HttpMethod.GET,
-                                            "/books/**",
-                                            "/members/**",
-                                            "/book-issues/**",
-                                            "/fines/**")
-                                    .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
-                                    .requestMatchers(
-                                            HttpMethod.POST,
-                                            "/books/**",
-                                            "/members/**",
-                                            "/book-issues/**",
-                                            "/issues/**")
-                                    .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
-                                    .requestMatchers(
-                                            HttpMethod.PUT,
-                                            "/books/**",
-                                            "/members/**",
-                                            "/book-issues/**",
-                                            "/fines/**")
-                                    .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
-                                    .anyRequest()
-                                    .denyAll();
-                        })
+                                        .permitAll()
+                                        .requestMatchers("/actuator/health")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                "/books/**",
+                                                "/members/**",
+                                                "/book-issues/**",
+                                                "/issues/**",
+                                                "/fines/**",
+                                                "/circulation-policies/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .anyRequest()
+                                        .denyAll())
                 .oauth2ResourceServer(
                         oauth2 ->
                                 oauth2.jwt(

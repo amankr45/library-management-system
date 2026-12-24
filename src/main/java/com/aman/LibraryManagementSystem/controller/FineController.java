@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Fines", description = "Endpoints for listing and settling overdue circulation fines")
@@ -30,6 +31,7 @@ public class FineController {
             description =
                     "Retrieves a paginated list of fines with optional memberId and status filtering.")
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<FinePageResponse> getFines(
             @RequestParam(required = false) Long memberId,
             @RequestParam(required = false) FineStatus status,
@@ -43,6 +45,7 @@ public class FineController {
             summary = "Get fine by ID",
             description = "Retrieves a single fine ledger entry by its ID.")
     @GetMapping("/{fineId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<FineResponse> getFineById(@PathVariable Long fineId) {
         FineResponse response = fineService.getFineById(fineId);
         return ResponseEntity.ok(response);
@@ -52,6 +55,7 @@ public class FineController {
             summary = "Pay a fine",
             description = "Marks an unpaid fine as PAID and records the settlement date.")
     @PutMapping("/{fineId}/pay")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<FineResponse> payFine(@PathVariable Long fineId) {
         FineResponse response = fineService.payFine(fineId);
         return ResponseEntity.ok(response);
@@ -62,6 +66,7 @@ public class FineController {
             description =
                     "Marks an unpaid fine as WAIVED with an optional reason and records the settlement date.")
     @PutMapping("/{fineId}/waive")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<FineResponse> waiveFine(
             @PathVariable Long fineId,
             @Valid @RequestBody(required = false) WaiveFineRequest request) {

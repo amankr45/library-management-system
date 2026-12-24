@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Members", description = "Endpoints for managing library members")
@@ -24,6 +25,7 @@ public class MemberController {
 
     @Operation(summary = "Create a member", description = "Registers a new library member.")
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     @ResponseStatus(HttpStatus.CREATED)
     public MemberResponse createMember(@Valid @RequestBody MemberRequest request) {
         return memberService.createMember(request);
@@ -33,6 +35,7 @@ public class MemberController {
             summary = "Get a member by ID",
             description = "Retrieves one member using their unique identifier.")
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public MemberResponse getMemberById(@PathVariable Long id) {
         return memberService.getMemberById(id);
     }
@@ -43,25 +46,16 @@ public class MemberController {
                     "Retrieves a keyset cursor-paginated slice of registered library members"
                             + " ordered by ascending ID.")
     @GetMapping
-    public CursorPageResponse<MemberResponse> getAllMembers(
-            @Parameter(
-                            description =
-                                    "Opaque cursor token returned as nextCursor from a previous"
-                                            + " response")
-                    @RequestParam(required = false)
-                    String cursor,
-            @Parameter(
-                            description =
-                                    "Maximum number of items to return (default 20, capped at 100)")
-                    @RequestParam(required = false)
-                    Integer limit) {
-        return memberService.getAllMembers(cursor, limit);
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public List<MemberResponse> getAllMembers() {
+        return memberService.getAllMembers();
     }
 
     @Operation(
             summary = "Update a member",
             description = "Updates the details of an existing member.")
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public MemberResponse updateMember(
             @PathVariable Long id, @Valid @RequestBody MemberRequest request) {
 
@@ -73,6 +67,7 @@ public class MemberController {
             description =
                     "Transitions a member account status between ACTIVE, INACTIVE, and SUSPENDED.")
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public MemberResponse updateMemberStatus(
             @PathVariable Long id, @Valid @RequestBody MemberStatusUpdateRequest request) {
 
@@ -81,6 +76,7 @@ public class MemberController {
 
     @Operation(summary = "Delete a member", description = "Deletes a member using their ID.")
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMember(@PathVariable Long id) {
         memberService.deleteMember(id);
