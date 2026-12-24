@@ -119,8 +119,29 @@ Expected response:
 
 ## Running Tests
 
-Run the Maven test suite (requires PostgreSQL reachable at `localhost:5435/library_test_db` as configured in `src/test/resources/application.properties`):
+### Prerequisites
+
+- **Unit and WebMvc tests**: Java 21 (no Docker or database required).
+- **Integration tests and full verification**: Java 21 and a running Docker daemon. Testcontainers automatically starts and stops an ephemeral `postgres:16` container via Spring Boot `@ServiceConnection`—no manually started PostgreSQL instance on `localhost:5435` is required.
+
+### Fast Unit and WebMvc Tests
+
+Run all service, validation, config, security, and `@WebMvcTest` controller suites without Docker (matches the `unit-and-mvc-tests` CI job):
 
 ```bash
-mvn test
+./mvnw --batch-mode --no-transfer-progress test -Dtest='!*RepositoryTest,!*IntegrationTest,!LibraryApplicationTests,!ActuatorSecurityTest'
+```
+
+### Full Verification (Unit, Repository, Integration Tests & Packaging)
+
+Run the full test suite (including `@DataJpaTest` repository tests, `@SpringBootTest` integration tests with Testcontainers PostgreSQL 16, and Maven packaging; matches the `integration-tests` CI job):
+
+```bash
+./mvnw --batch-mode --no-transfer-progress verify
+```
+
+Or concisely for local development:
+
+```bash
+./mvnw verify
 ```
