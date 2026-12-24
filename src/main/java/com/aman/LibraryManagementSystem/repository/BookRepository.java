@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificationExecutor<Book> {
@@ -17,4 +18,5 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
     List<Book> findByCategory(BookCategory category);
     List<Book> findByStatus(BookStatus status);
     boolean existsByIsbn(String isbn);
+    Optional<Book> findByIsbn(String isbn);
 }

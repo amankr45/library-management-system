@@ -213,6 +213,9 @@ class SecurityRbacWebMvcTest {
         BookPageResponse emptyPage = new BookPageResponse(
                 List.of(), 0, 12, 0, 0, true, true
         );
+        BookIssuePageResponse emptyIssuePage = new BookIssuePageResponse(
+                List.of(), 0, 20, 0, 0, true, true
+        );
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(emptyPage);
         when(memberService.getAllMembers()).thenReturn(List.of());

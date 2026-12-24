@@ -5,19 +5,30 @@ import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
+import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
+import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
+import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
+import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
+import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
+import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
+import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
+import com.aman.LibraryManagementSystem.repository.specification.BookIssueSpecifications;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -32,15 +43,23 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class BookIssueServiceImpl implements BookIssueService {
 
     private static final long ISSUE_DURATION_DAYS = 14;
+    private static final BigDecimal ZERO_AMOUNT =
+            BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
     private final BookIssueRepository bookIssueRepository;
     private final BookRepository bookRepository;
+    private final BookCopyRepository bookCopyRepository;
     private final MemberRepository memberRepository;
+    private final FineRepository fineRepository;
     private final BookIssueMapper bookIssueMapper;
     private final Clock clock;
     private final FineProperties fineProperties;
@@ -48,6 +67,7 @@ public class BookIssueServiceImpl implements BookIssueService {
     public BookIssueServiceImpl(
             BookIssueRepository bookIssueRepository,
             BookRepository bookRepository,
+            BookCopyRepository bookCopyRepository,
             MemberRepository memberRepository,
             BookIssueMapper bookIssueMapper,
             Clock clock,
@@ -55,7 +75,9 @@ public class BookIssueServiceImpl implements BookIssueService {
     ){
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
+        this.bookCopyRepository = bookCopyRepository;
         this.memberRepository = memberRepository;
+        this.fineRepository = fineRepository;
         this.bookIssueMapper = bookIssueMapper;
         this.clock = clock;
         this.fineProperties = fineProperties;
@@ -78,10 +100,49 @@ public class BookIssueServiceImpl implements BookIssueService {
                         )
                 );
 
-        if(book.getStatus() != BookStatus.AVAILABLE){
-            throw new BookAlreadyIssuedException(
-                    "Book cannot be issued because its current status is : "
-                    + book.getStatus()
+        BookCopy selectedCopy;
+        if (request.getCopyId() != null) {
+            selectedCopy = bookCopyRepository
+                    .findByIdAndBookIdForUpdate(request.getCopyId(), request.getBookId())
+                    .orElseThrow(() -> new BookCopyNotFoundException(request.getBookId(), request.getCopyId()));
+
+            if (selectedCopy.getStatus() != BookStatus.AVAILABLE) {
+                throw new BookAlreadyIssuedException(
+                        "Book copy cannot be issued because its current status is : "
+                                + selectedCopy.getStatus()
+                );
+            }
+        } else {
+            List<BookCopy> availableCopies = bookCopyRepository.findByBookIdAndStatusForUpdate(
+                    request.getBookId(),
+                    BookStatus.AVAILABLE,
+                    PageRequest.of(0, 1)
+            );
+            if (availableCopies.isEmpty()) {
+                throw new BookAlreadyIssuedException(
+                        "No available copies to issue for book : " + request.getBookId()
+                );
+            }
+            selectedCopy = availableCopies.getFirst();
+        }
+
+        if (member.getStatus() != MemberStatus.ACTIVE) {
+            throw new MemberNotActiveException(request.getMemberId(), member.getStatus());
+        }
+
+        CirculationPolicy policy = circulationPolicyRepository.findById(member.getMembershipType())
+                .orElseThrow(() -> new CirculationPolicyNotFoundException(member.getMembershipType()));
+
+        long activeLoanCount = bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                request.getMemberId(),
+                ACTIVE_ISSUE_STATUSES
+        );
+
+        if (activeLoanCount >= policy.getMaxActiveLoans()) {
+            throw new BorrowingLimitExceededException(
+                    "Member with id : " + request.getMemberId()
+                            + " has reached the maximum active loan limit of "
+                            + policy.getMaxActiveLoans()
             );
         }
 
@@ -91,17 +152,26 @@ public class BookIssueServiceImpl implements BookIssueService {
         BookIssue bookIssue = bookIssueMapper.toEntity(
                 request,
                 book,
+                selectedCopy,
                 member,
                 issueDate,
                 dueDate,
                 IssueStatus.ISSUED
         );
 
-        book.setStatus(BookStatus.ISSUED);
+        selectedCopy.setStatus(BookStatus.ISSUED);
+        bookCopyRepository.save(selectedCopy);
+
+        syncBookDerivedStatus(book);
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
 
-        return bookIssueMapper.toResponse(savedBookIssue);
+        return bookIssueMapper.toResponse(
+                savedBookIssue,
+                0L,
+                ZERO_AMOUNT,
+                null
+        );
     }
 
     @Override
@@ -131,11 +201,101 @@ public class BookIssueServiceImpl implements BookIssueService {
         }
 
         Book book = bookIssue.getBook();
-        book.setStatus(BookStatus.AVAILABLE);
+        BookCopy bookCopy = bookIssue.getBookCopy();
+        if (bookCopy != null) {
+            bookCopy.setStatus(BookStatus.AVAILABLE);
+            bookCopyRepository.save(bookCopy);
+            syncBookDerivedStatus(book);
+        } else {
+            book.setStatus(BookStatus.AVAILABLE);
+        }
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
 
         return bookIssueMapper.toResponse(savedBookIssue);
+    }
+
+    private void syncBookDerivedStatus(Book book) {
+        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
+        book.setStatus(Book.deriveStatus(copies, book.getStatus()));
+    }
+
+    @Override
+    @Transactional
+    public BookIssueResponse renewBook(Long issueId) {
+        BookIssue bookIssue = bookIssueRepository.findById(issueId)
+                .orElseThrow(() -> new BookIssueNotFoundException(issueId));
+
+        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId + " because it has already been returned."
+            );
+        }
+
+        if (bookIssue.getIssueStatus() == IssueStatus.OVERDUE
+                || bookIssue.getIssueStatus() != IssueStatus.ISSUED) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId + " because its current status is : "
+                            + bookIssue.getIssueStatus()
+            );
+        }
+
+        LocalDate today = LocalDate.now();
+        if (bookIssue.getDueDate() != null && bookIssue.getDueDate().isBefore(today)) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId + " because it is past its due date."
+            );
+        }
+
+        Member member = bookIssue.getMember();
+        if (member.getStatus() != MemberStatus.ACTIVE) {
+            throw new MemberNotActiveException(member.getId(), member.getStatus());
+        }
+
+        CirculationPolicy policy = circulationPolicyRepository.findById(member.getMembershipType())
+                .orElseThrow(() -> new CirculationPolicyNotFoundException(member.getMembershipType()));
+
+        if (bookIssue.getRenewalCount() >= policy.getMaxRenewals()) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId
+                            + " because the maximum renewal limit of "
+                            + policy.getMaxRenewals() + " has been reached."
+            );
+        }
+
+        bookIssue.setDueDate(bookIssue.getDueDate().plusDays(policy.getRenewalDurationDays()));
+        bookIssue.setRenewalCount(bookIssue.getRenewalCount() + 1);
+
+        BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
+
+        FineStatus fineStatus = null;
+        if (calculation.fineAmount().compareTo(BigDecimal.ZERO) > 0) {
+            Fine existingFine = savedBookIssue.getId() != null
+                    ? fineRepository.findByBookIssueId(savedBookIssue.getId()).orElse(null)
+                    : null;
+
+            if (existingFine != null) {
+                fineStatus = existingFine.getStatus();
+            } else {
+                Fine fine = new Fine(
+                        savedBookIssue,
+                        savedBookIssue.getMember(),
+                        calculation.overdueDays(),
+                        calculation.fineAmount(),
+                        FineStatus.UNPAID,
+                        returnDate
+                );
+                Fine savedFine = fineRepository.save(fine);
+                fineStatus = savedFine != null ? savedFine.getStatus() : FineStatus.UNPAID;
+            }
+        }
+
+        return bookIssueMapper.toResponse(
+                savedBookIssue,
+                calculation.overdueDays(),
+                calculation.fineAmount(),
+                fineStatus
+        );
     }
 
     @Override
