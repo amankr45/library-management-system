@@ -1,8 +1,12 @@
 FROM eclipse-temurin:21-jre
 
+RUN groupadd --system appuser && useradd --system --gid appuser --no-create-home appuser
+
 WORKDIR /app
 
-COPY target/library-0.0.1-SNAPSHOT.jar app.jar
+COPY --chown=appuser:appuser target/library-0.0.1-SNAPSHOT.jar app.jar
+
+USER appuser
 
 EXPOSE 8080
 

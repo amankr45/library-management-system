@@ -32,6 +32,9 @@ public class SecurityConfig {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
+    @Value("${app.swagger.public:false}")
+    private boolean swaggerPublic;
+
     public SecurityConfig(
             CustomUserDetailsService userDetailsService
     ) {
@@ -111,20 +114,22 @@ public class SecurityConfig {
                         )
                 )
 
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> {
 
-                        .requestMatchers(
+                        auth.requestMatchers(
                                 "/api/auth/**"
-                        ).permitAll()
+                        ).permitAll();
 
-                        .requestMatchers(
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/v3/api-docs/**"
-                        ).permitAll()
+                        if (swaggerPublic) {
+                                auth.requestMatchers(
+                                        "/swagger-ui/**",
+                                        "/swagger-ui.html",
+                                        "/v3/api-docs/**"
+                                ).permitAll();
+                        }
 
-                        .anyRequest().authenticated()
-                )
+                        auth.anyRequest().authenticated();
+                })
 
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(jwt -> {})
