@@ -393,7 +393,7 @@ class BookIssueServiceImplTest {
 
         // Assert
         assertEquals(2, result.getContent().size());
-        assertSame(response1, result.getContent().get(0));
+        assertSame(response1, result.getContent().getFirst());
         assertSame(response2, result.getContent().get(1));
         assertEquals(2L, result.getTotalElements());
 
@@ -456,7 +456,7 @@ class BookIssueServiceImplTest {
 
         // Assert
         assertEquals(2, result.size());
-        assertSame(response1, result.get(0));
+        assertSame(response1, result.getFirst());
         assertSame(response2, result.get(1));
 
         verify(memberRepository).findById(memberId);
@@ -493,7 +493,7 @@ class BookIssueServiceImplTest {
 
         // Assert
         assertEquals(2, result.size());
-        assertSame(response1, result.get(0));
+        assertSame(response1, result.getFirst());
         assertSame(response2, result.get(1));
 
         verify(bookRepository).findById(bookId);
