@@ -20,6 +20,7 @@ public class BookIssueResponse {
     private Long overdueDays;
     private BigDecimal fineAmount;
     private FineStatus fineStatus;
+    private int renewalCount;
 
     public BookIssueResponse(
         Long id,
@@ -33,6 +34,8 @@ public class BookIssueResponse {
         this(
                 id,
                 bookId,
+                null,
+                null,
                 memberId,
                 issueDate,
                 dueDate,
@@ -47,6 +50,8 @@ public class BookIssueResponse {
     public BookIssueResponse(
         Long id,
         Long bookId,
+        Long copyId,
+        String copyBarcode,
         Long memberId,
         LocalDate issueDate,
         LocalDate dueDate,
@@ -68,6 +73,61 @@ public class BookIssueResponse {
         this.overdueDays = overdueDays;
         this.fineAmount = fineAmount;
         this.fineStatus = fineStatus;
+    }
+
+    public BookIssueResponse(
+        Long id,
+        Long bookId,
+        Long memberId,
+        LocalDate issueDate,
+        LocalDate dueDate,
+        LocalDate returnDate,
+        IssueStatus issueStatus,
+        Long overdueDays,
+        BigDecimal fineAmount,
+        FineStatus fineStatus
+    ){
+        this(
+                id,
+                bookId,
+                null,
+                null,
+                memberId,
+                issueDate,
+                dueDate,
+                returnDate,
+                issueStatus,
+                overdueDays,
+                fineAmount,
+                fineStatus
+        );
+    }
+
+    public BookIssueResponse(
+        Long id,
+        Long bookId,
+        Long memberId,
+        LocalDate issueDate,
+        LocalDate dueDate,
+        LocalDate returnDate,
+        IssueStatus issueStatus,
+        int renewalCount
+    ){
+        this(
+                id,
+                bookId,
+                null,
+                null,
+                memberId,
+                issueDate,
+                dueDate,
+                returnDate,
+                issueStatus,
+                0L,
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                null
+        );
+        this.renewalCount = renewalCount;
     }
 
     public Long getId() {
@@ -116,5 +176,13 @@ public class BookIssueResponse {
 
     public FineStatus getFineStatus() {
         return fineStatus;
+    }
+
+    public int getRenewalCount() {
+        return renewalCount;
+    }
+
+    public void setRenewalCount(int renewalCount) {
+        this.renewalCount = renewalCount;
     }
 }

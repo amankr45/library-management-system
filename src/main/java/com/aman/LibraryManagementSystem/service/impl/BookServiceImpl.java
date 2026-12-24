@@ -19,16 +19,21 @@ import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookMapper;
+import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookSpecifications;
 import com.aman.LibraryManagementSystem.service.BookService;
+import com.aman.LibraryManagementSystem.util.CsvParser;
 import com.aman.LibraryManagementSystem.util.InputSanitizer;
+import com.aman.LibraryManagementSystem.validation.IsbnValidator;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +44,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class BookServiceImpl implements BookService {
@@ -52,16 +62,20 @@ public class BookServiceImpl implements BookService {
 
     private final BookRepository repository;
     private final BookIssueRepository bookIssueRepository;
+    private final BookCopyRepository bookCopyRepository;
     private final BookMapper mapper;
     private final TransactionTemplate requiresNewTx;
 
     public BookServiceImpl(
             BookRepository repository,
             BookIssueRepository bookIssueRepository,
+            BookCopyRepository bookCopyRepository,
+            PlatformTransactionManager transactionManager,
             BookMapper mapper
     ) {
         this.repository = repository;
         this.bookIssueRepository = bookIssueRepository;
+        this.bookCopyRepository = bookCopyRepository;
         this.mapper = mapper;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
         this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -163,7 +177,6 @@ public class BookServiceImpl implements BookService {
                     throw new DuplicateBookException(normalizedIsbn);
                 });
 
-        String normalizedIsbn = InputSanitizer.normalizeIsbn(request.getIsbn());
         if (!Objects.equals(book.getIsbn(), normalizedIsbn)
                 && repository.existsByIsbn(normalizedIsbn)) {
             throw new DuplicateBookException(normalizedIsbn);

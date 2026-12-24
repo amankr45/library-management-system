@@ -52,6 +52,9 @@ public class BookIssue {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
+    @Column(nullable = false)
+    private int renewalCount = 0;
+
     protected BookIssue(){
     }
 
@@ -114,6 +117,10 @@ public class BookIssue {
         return dueDate;
     }
 
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
     public LocalDate getReturnDate() {
         return returnDate;
     }
@@ -144,5 +151,13 @@ public class BookIssue {
 
     public void setFineAmount(BigDecimal fineAmount) {
         this.fineAmount = fineAmount;
+    }
+
+    public int getRenewalCount() {
+        return renewalCount;
+    }
+
+    public void setRenewalCount(int renewalCount) {
+        this.renewalCount = renewalCount;
     }
 }

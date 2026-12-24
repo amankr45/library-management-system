@@ -7,6 +7,7 @@ import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.mapper.BookMapper;
+import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookServiceImpl;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.Optional;
 
@@ -29,6 +31,12 @@ class BookServiceImplTest {
 
     @Mock
     private BookIssueRepository bookIssueRepository;
+
+    @Mock
+    private BookCopyRepository bookCopyRepository;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @Mock
     private BookMapper bookMapper;
@@ -87,7 +95,8 @@ class BookServiceImplTest {
 
         when(bookRepository.findById(bookId)).thenReturn(Optional.of(existingBook));
         when(bookRepository.save(existingBook)).thenReturn(existingBook);
-        when(bookMapper.toResponse(existingBook)).thenReturn(expectedResponse);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(java.util.List.of());
+        when(bookMapper.toResponse(existingBook, java.util.List.of())).thenReturn(expectedResponse);
 
         BookResponse result = bookService.updateBook(bookId, request);
 
