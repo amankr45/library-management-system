@@ -144,15 +144,6 @@ public class Book {
         this.status = status;
     }
 
-    public List<BookIssue> getBookIssues(){
-        return bookIssues;
-    }
-
-    // Relationship helper method
-    public void addBookIssue(BookIssue bookIssue){
-        bookIssues.add(bookIssue);
-    }
-
     public List<BookCopy> getCopies() {
         return copies;
     }

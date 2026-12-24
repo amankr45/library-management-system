@@ -158,7 +158,6 @@ class BookIssueServiceImplTest {
 
         when(
                 bookIssueMapper.toEntity(
-                        eq(request),
                         eq(book),
                         eq(copy),
                         eq(member),
@@ -198,7 +197,6 @@ class BookIssueServiceImplTest {
 
         verify(bookIssueMapper)
                 .toEntity(
-                        eq(request),
                         eq(book),
                         eq(copy),
                         eq(member),
@@ -857,7 +855,6 @@ class BookIssueServiceImplTest {
 
         when(
                 bookIssueMapper.toEntity(
-                        eq(request),
                         eq(book),
                         eq(copy),
                         eq(member),
@@ -879,7 +876,6 @@ class BookIssueServiceImplTest {
         // Assert
         LocalDate expectedToday = LocalDate.now(fixedClock);
         verify(bookIssueMapper).toEntity(
-                eq(request),
                 eq(book),
                 eq(copy),
                 eq(member),
@@ -1087,7 +1083,7 @@ class BookIssueServiceImplTest {
         )).thenReturn(0L);
         when(book.getId()).thenReturn(bookId);
         when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
-        when(bookIssueMapper.toEntity(eq(request), eq(book), eq(copy), eq(member), any(), any(), eq(IssueStatus.ISSUED)))
+        when(bookIssueMapper.toEntity(eq(book), eq(copy), eq(member), any(), any(), eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
         when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
