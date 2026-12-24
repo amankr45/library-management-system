@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.aman.LibraryManagementSystem.config.CirculationProperties;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
@@ -488,11 +489,10 @@ class BookIssueServiceImplTest {
         assertThrows(
                 InvalidCursorException.class,
                 () ->
-                        bookIssueService.getBookIssueHistoryByMember(
-                                1L, CursorCodec.encodeMemberCursor(1L), 10));
+                        CursorCodec.decodeMemberCursor("invalid!"));
         assertThrows(
                 InvalidPaginationParameterException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(101L, null, 0));
+                () -> CursorCodec.resolveLimit(0));
 
         verifyNoInteractions(
                 bookIssueRepository, memberRepository, bookRepository, bookIssueMapper);

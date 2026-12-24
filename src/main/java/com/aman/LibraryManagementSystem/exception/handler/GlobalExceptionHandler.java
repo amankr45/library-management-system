@@ -1,6 +1,7 @@
 package com.aman.LibraryManagementSystem.exception.handler;
 
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
+import com.aman.LibraryManagementSystem.exception.DomainException;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
@@ -60,20 +61,6 @@ public class GlobalExceptionHandler {
             BookCopyNotFoundException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(DuplicateBarcodeException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBarcodeException(
-            DuplicateBarcodeException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler({InvalidBookCopyStatusException.class, InvalidBatchImportException.class})
-    public ResponseEntity<ErrorResponse> handleInvalidBookOperationException(
-            RuntimeException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
     }
 
     @ExceptionHandler(DuplicateBookException.class)
