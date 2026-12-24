@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.dto.response;
 
 public class GoogleUserResponse {
 
+    private String googleId;
     private String email;
     private String name;
 
@@ -9,11 +10,21 @@ public class GoogleUserResponse {
     }
 
     public GoogleUserResponse(
+            String googleId,
             String email,
             String name
     ) {
+        this.googleId = googleId;
         this.email = email;
         this.name = name;
+    }
+
+    public String getGoogleId() {
+        return googleId;
+    }
+
+    public void setGoogleId(String googleId) {
+        this.googleId = googleId;
     }
 
     public String getEmail() {
