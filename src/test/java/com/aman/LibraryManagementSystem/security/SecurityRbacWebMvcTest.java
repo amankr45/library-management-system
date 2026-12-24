@@ -219,8 +219,9 @@ class SecurityRbacWebMvcTest {
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(emptyPage);
         when(memberService.getAllMembers()).thenReturn(List.of());
-        when(bookIssueService.getBookIssues(eq(null), eq(null), eq(null), eq(null), any(Pageable.class)))
-                .thenReturn(emptyIssuePage);
+        when(bookIssueService.getAllBookIssues()).thenReturn(List.of());
+        when(bookIssueService.getOverdueBookIssues(any(Pageable.class)))
+                .thenReturn(new BookIssuePageResponse(List.of(), 0, 20, 0, 0, true, true));
 
         for (String token : List.of(librarianToken, adminToken)) {
             mockMvc.perform(
@@ -237,6 +238,12 @@ class SecurityRbacWebMvcTest {
 
             mockMvc.perform(
                             get("/book-issues")
+                                    .header("Authorization", "Bearer " + token)
+                    )
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(
+                            get("/book-issues/overdue")
                                     .header("Authorization", "Bearer " + token)
                     )
                     .andExpect(status().isOk());

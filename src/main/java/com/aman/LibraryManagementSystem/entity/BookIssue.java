@@ -46,11 +46,14 @@ public class BookIssue {
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
-    @Column(nullable = false)
-    private Long overdueDays = 0L;
+    @Column(name = "overdue_days", nullable = false)
+    private int overdueDays = 0;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(name = "fine_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+    @Column(name = "fine_paid", nullable = false)
+    private boolean finePaid = false;
 
     protected BookIssue(){
     }
@@ -82,8 +85,9 @@ public class BookIssue {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
-        this.overdueDays = 0L;
+        this.overdueDays = 0;
         this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        this.finePaid = false;
     }
 
     public Long getId() {
@@ -122,12 +126,16 @@ public class BookIssue {
         return issueStatus;
     }
 
-    public Long getOverdueDays() {
+    public int getOverdueDays() {
         return overdueDays;
     }
 
     public BigDecimal getFineAmount() {
         return fineAmount;
+    }
+
+    public boolean isFinePaid() {
+        return finePaid;
     }
 
     public void setReturnDate(LocalDate returnDate) {
@@ -138,11 +146,15 @@ public class BookIssue {
         this.issueStatus = issueStatus;
     }
 
-    public void setOverdueDays(Long overdueDays) {
+    public void setOverdueDays(int overdueDays) {
         this.overdueDays = overdueDays;
     }
 
     public void setFineAmount(BigDecimal fineAmount) {
         this.fineAmount = fineAmount;
+    }
+
+    public void setFinePaid(boolean finePaid) {
+        this.finePaid = finePaid;
     }
 }

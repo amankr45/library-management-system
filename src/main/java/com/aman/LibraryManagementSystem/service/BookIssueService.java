@@ -23,6 +23,10 @@ public interface BookIssueService {
 
     BookIssuePageResponse getOverdueBookIssues(Pageable pageable);
 
+    List<BookIssueResponse> getBookIssuesByStatus(IssueStatus status);
+
+    BookIssuePageResponse getOverdueBookIssues(Pageable pageable);
+
     BookIssueResponse getBookIssueById(Long issueId);
 
     List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId);

@@ -5,6 +5,8 @@ import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -12,8 +14,6 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
@@ -51,7 +51,7 @@ public class BookIssueController {
 
     @Operation(
             summary = "Return a book",
-            description = "Marks a previously issued book as returned and assesses any late fine."
+            description = "Marks a previously issued book as returned and records any overdue fine."
     )
     @RequestMapping(value = "/{issueId}/return", method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<BookIssueResponse> returnBook(
@@ -63,47 +63,23 @@ public class BookIssueController {
     }
 
     @Operation(
-            summary = "Get book issues",
-            description = """
-                    Retrieves a paginated list of book issues with optional
-                    status, memberId, bookId, and overdueOnly filtering.
-                    """
+            summary = "Get all book issues",
+            description = "Retrieves book issue records, optionally filtered by status."
     )
     @GetMapping
-    public ResponseEntity<BookIssuePageResponse> getAllBookIssues(
-            @RequestParam(required = false)
-            IssueStatus status,
-
-            @RequestParam(required = false)
-            Long memberId,
-
-            @RequestParam(required = false)
-            Long bookId,
-
-            @RequestParam(required = false)
-            Boolean overdueOnly,
-
-            @PageableDefault(
-                    size = 20,
-                    sort = "issueDate",
-                    direction = Sort.Direction.DESC
-            )
-            Pageable pageable
+    public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(
+            @RequestParam(required = false) IssueStatus status
     ){
-        BookIssuePageResponse response = bookIssueService.getBookIssues(
-                status,
-                memberId,
-                bookId,
-                overdueOnly,
-                pageable
-        );
+        List<BookIssueResponse> response = (status == null)
+                ? bookIssueService.getAllBookIssues()
+                : bookIssueService.getBookIssuesByStatus(status);
 
         return ResponseEntity.ok(response);
     }
 
     @Operation(
             summary = "Get overdue book issues",
-            description = "Retrieves a paginated list of overdue book issues sorted by due date ascending."
+            description = "Retrieves a paginated list of active overdue book issues ordered by due date ascending."
     )
     @GetMapping("/overdue")
     public ResponseEntity<BookIssuePageResponse> getOverdueBookIssues(

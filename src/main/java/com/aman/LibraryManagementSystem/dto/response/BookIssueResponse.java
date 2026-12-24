@@ -17,9 +17,9 @@ public class BookIssueResponse {
     private LocalDate dueDate;
     private LocalDate returnDate;
     private IssueStatus issueStatus;
-    private Long overdueDays;
+    private int overdueDays;
     private BigDecimal fineAmount;
-    private FineStatus fineStatus;
+    private boolean finePaid;
 
     public BookIssueResponse(
         Long id,
@@ -38,9 +38,9 @@ public class BookIssueResponse {
                 dueDate,
                 returnDate,
                 issueStatus,
-                0L,
+                0,
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
-                null
+                false
         );
     }
 
@@ -52,9 +52,9 @@ public class BookIssueResponse {
         LocalDate dueDate,
         LocalDate returnDate,
         IssueStatus issueStatus,
-        Long overdueDays,
+        int overdueDays,
         BigDecimal fineAmount,
-        FineStatus fineStatus
+        boolean finePaid
     ){
         this.id = id;
         this.bookId = bookId;
@@ -67,7 +67,7 @@ public class BookIssueResponse {
         this.issueStatus = issueStatus;
         this.overdueDays = overdueDays;
         this.fineAmount = fineAmount;
-        this.fineStatus = fineStatus;
+        this.finePaid = finePaid;
     }
 
     public Long getId() {
@@ -106,7 +106,7 @@ public class BookIssueResponse {
         return issueStatus;
     }
 
-    public Long getOverdueDays() {
+    public int getOverdueDays() {
         return overdueDays;
     }
 
@@ -114,7 +114,7 @@ public class BookIssueResponse {
         return fineAmount;
     }
 
-    public FineStatus getFineStatus() {
-        return fineStatus;
+    public boolean isFinePaid() {
+        return finePaid;
     }
 }
