@@ -1,20 +1,7 @@
 package com.aman.LibraryManagementSystem.exception.handler;
 
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
-import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
-import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
-import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
-import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
-import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
-import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
-import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
-import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
-import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
-import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
-import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
-import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
-import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
-import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
+import com.aman.LibraryManagementSystem.exception.DomainException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -39,32 +26,12 @@ public class GlobalExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler({
-        BookNotFoundException.class,
-        MemberNotFoundException.class,
-        BookIssueNotFoundException.class,
-        CirculationPolicyNotFoundException.class,
-        FineNotFoundException.class
-    })
-    public ResponseEntity<ErrorResponse> handleNotFoundException(
-            RuntimeException exception, HttpServletRequest request) {
-        return buildErrorResponseEntity(HttpStatus.NOT_FOUND, exception, request);
-    }
-
-    @ExceptionHandler({
-        DuplicateBookException.class,
-        DuplicateMemberException.class,
-        BookAlreadyIssuedException.class,
-        BookAlreadyReturnedException.class,
-        MemberNotActiveException.class,
-        BorrowingLimitExceededException.class,
-        RenewalNotAllowedException.class,
-        FineAlreadySettledException.class,
-        ResourceInUseException.class
-    })
-    public ResponseEntity<ErrorResponse> handleConflictException(
-            RuntimeException exception, HttpServletRequest request) {
-        return buildErrorResponseEntity(HttpStatus.CONFLICT, exception, request);
+    @ExceptionHandler(DomainException.class)
+    public ResponseEntity<ErrorResponse> handleDomainException(
+            DomainException exception, HttpServletRequest request) {
+        HttpStatus status = exception.getStatus();
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

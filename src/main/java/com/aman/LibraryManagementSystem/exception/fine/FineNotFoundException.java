@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.fine;
 
-public class FineNotFoundException extends RuntimeException {
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class FineNotFoundException extends DomainException {
 
     public FineNotFoundException(Long id) {
-        super("Fine not found with id : " + id);
+        super(HttpStatus.NOT_FOUND, "Fine not found with id : " + id);
     }
 }

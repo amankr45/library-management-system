@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.issue;
 
-public class BookIssueNotFoundException extends RuntimeException {
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class BookIssueNotFoundException extends DomainException {
 
     public BookIssueNotFoundException(Long id) {
-        super("Book issue not found with id : " + id);
+        super(HttpStatus.NOT_FOUND, "Book issue not found with id : " + id);
     }
 }
