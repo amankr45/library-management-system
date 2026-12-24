@@ -135,15 +135,6 @@ public class Book {
         this.status = status;
     }
 
-    public List<BookIssue> getBookIssues(){
-        return bookIssues;
-    }
-
-    // Relationship helper method
-    public void addBookIssue(BookIssue bookIssue){
-        bookIssues.add(bookIssue);
-    }
-
     @Override
     public String toString() {
         return "Book{" +

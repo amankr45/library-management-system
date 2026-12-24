@@ -58,17 +58,11 @@ public class GoogleAuthServiceImpl
             GoogleIdToken.Payload payload =
                     idToken.getPayload();
 
-            String googleId =
-                    payload.getSubject();
-
             String email =
                     payload.getEmail();
 
             String name =
                     (String) payload.get("name");
-
-            String picture =
-                    (String) payload.get("picture");
 
             if (email == null || email.isBlank()) {
                 throw new IllegalArgumentException(
@@ -77,10 +71,8 @@ public class GoogleAuthServiceImpl
             }
 
             return new GoogleUserResponse(
-                    googleId,
                     email,
-                    name,
-                    picture
+                    name
             );
 
         } catch (GeneralSecurityException | IOException exception) {

@@ -80,7 +80,6 @@ class BookIssueServiceImplTest {
 
         when(
                 bookIssueMapper.toEntity(
-                        eq(request),
                         eq(book),
                         eq(member),
                         any(LocalDate.class),
@@ -113,7 +112,6 @@ class BookIssueServiceImplTest {
 
         verify(bookIssueMapper)
                 .toEntity(
-                        eq(request),
                         eq(book),
                         eq(member),
                         any(LocalDate.class),
@@ -766,7 +764,6 @@ class BookIssueServiceImplTest {
 
         when(
                 bookIssueMapper.toEntity(
-                        eq(request),
                         eq(book),
                         eq(member),
                         any(LocalDate.class),
@@ -786,7 +783,6 @@ class BookIssueServiceImplTest {
 
         // Assert
         verify(bookIssueMapper).toEntity(
-                eq(request),
                 eq(book),
                 eq(member),
                 eq(LocalDate.now()),

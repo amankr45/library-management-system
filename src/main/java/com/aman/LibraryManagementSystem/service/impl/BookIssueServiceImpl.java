@@ -73,7 +73,6 @@ public class BookIssueServiceImpl implements BookIssueService {
         LocalDate dueDate = issueDate.plusDays(ISSUE_DURATION_DAYS);
 
         BookIssue bookIssue = bookIssueMapper.toEntity(
-                request,
                 book,
                 member,
                 issueDate,

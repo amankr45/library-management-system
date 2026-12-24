@@ -1,6 +1,5 @@
 package com.aman.LibraryManagementSystem.mapper;
 
-import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
@@ -14,7 +13,6 @@ import java.time.LocalDate;
 public class BookIssueMapper {
 
     public BookIssue toEntity(
-            BookIssueRequest request,
             Book book,
             Member member,
             LocalDate issueDate,
