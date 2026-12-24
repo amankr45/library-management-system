@@ -18,6 +18,7 @@ public class BookIssueResponse {
     private IssueStatus issueStatus;
     private int overdueDays;
     private BigDecimal fineAmount;
+    private boolean finePaid;
     private FineStatus fineStatus;
     private int renewalCount;
 
@@ -41,6 +42,7 @@ public class BookIssueResponse {
                 issueStatus,
                 0,
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                false,
                 null,
                 0);
     }
@@ -64,8 +66,9 @@ public class BookIssueResponse {
                 dueDate,
                 returnDate,
                 issueStatus,
-                0L,
+                0,
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                false,
                 null,
                 renewalCount);
     }
@@ -93,15 +96,14 @@ public class BookIssueResponse {
                 issueStatus,
                 overdueDays,
                 fineAmount,
-                fineStatus,
+                finePaid,
+                null,
                 0);
     }
 
     public BookIssueResponse(
             Long id,
             Long bookId,
-            Long copyId,
-            String copyBarcode,
             Long memberId,
             LocalDate issueDate,
             LocalDate dueDate,
@@ -113,15 +115,16 @@ public class BookIssueResponse {
         this(
                 id,
                 bookId,
-                copyId,
-                copyBarcode,
+                null,
+                null,
                 memberId,
                 issueDate,
                 dueDate,
                 returnDate,
                 issueStatus,
-                overdueDays,
+                overdueDays != null ? Math.toIntExact(overdueDays) : 0,
                 fineAmount,
+                fineStatus == FineStatus.PAID,
                 fineStatus,
                 0);
     }
@@ -136,8 +139,9 @@ public class BookIssueResponse {
             LocalDate dueDate,
             LocalDate returnDate,
             IssueStatus issueStatus,
-            Long overdueDays,
+            int overdueDays,
             BigDecimal fineAmount,
+            boolean finePaid,
             FineStatus fineStatus,
             int renewalCount) {
         this.id = id;
@@ -151,6 +155,7 @@ public class BookIssueResponse {
         this.issueStatus = issueStatus;
         this.overdueDays = overdueDays;
         this.fineAmount = fineAmount;
+        this.finePaid = finePaid;
         this.fineStatus = fineStatus;
         this.renewalCount = renewalCount;
     }
@@ -201,6 +206,10 @@ public class BookIssueResponse {
 
     public boolean isFinePaid() {
         return finePaid;
+    }
+
+    public FineStatus getFineStatus() {
+        return fineStatus;
     }
 
     public int getRenewalCount() {

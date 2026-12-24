@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.issue;
 
-public class BorrowingLimitExceededException extends RuntimeException {
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class BorrowingLimitExceededException extends DomainException {
 
     public BorrowingLimitExceededException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, message);
     }
 }

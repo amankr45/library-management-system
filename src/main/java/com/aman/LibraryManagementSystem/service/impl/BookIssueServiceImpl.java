@@ -1,9 +1,9 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
-import com.aman.LibraryManagementSystem.config.FineProperties;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
@@ -29,17 +29,25 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
+import com.aman.LibraryManagementSystem.repository.specification.BookIssueSpecifications;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
+import com.aman.LibraryManagementSystem.service.FineCalculator;
+import com.aman.LibraryManagementSystem.service.FineCalculator.FineCalculationResult;
+import com.aman.LibraryManagementSystem.util.CursorCodec;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,25 +64,26 @@ public class BookIssueServiceImpl implements BookIssueService {
     private final MemberRepository memberRepository;
     private final FineRepository fineRepository;
     private final BookIssueMapper bookIssueMapper;
+    private final FineCalculator fineCalculator;
     private final Clock clock;
-    private final FineProperties fineProperties;
 
     public BookIssueServiceImpl(
             BookIssueRepository bookIssueRepository,
             BookRepository bookRepository,
             BookCopyRepository bookCopyRepository,
             MemberRepository memberRepository,
+            FineRepository fineRepository,
             BookIssueMapper bookIssueMapper,
-            Clock clock,
-            FineProperties fineProperties) {
+            FineCalculator fineCalculator,
+            Clock clock) {
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
         this.bookCopyRepository = bookCopyRepository;
         this.memberRepository = memberRepository;
         this.fineRepository = fineRepository;
         this.bookIssueMapper = bookIssueMapper;
+        this.fineCalculator = fineCalculator;
         this.clock = clock;
-        this.fineProperties = fineProperties;
     }
 
     @Override
@@ -165,14 +174,14 @@ public class BookIssueServiceImpl implements BookIssueService {
         }
 
         LocalDate returnDate = LocalDate.now(clock);
-        int overdueDays = calculateOverdueDays(bookIssue.getDueDate(), returnDate);
-        BigDecimal fineAmount = calculateFineAmount(overdueDays);
+        FineCalculationResult calculation =
+                fineCalculator.calculate(bookIssue.getDueDate(), returnDate);
 
         bookIssue.setReturnDate(returnDate);
         bookIssue.setIssueStatus(IssueStatus.RETURNED);
-        bookIssue.setOverdueDays(overdueDays);
-        bookIssue.setFineAmount(fineAmount);
-        if (fineAmount.compareTo(BigDecimal.ZERO) > 0) {
+        bookIssue.setOverdueDays(Math.toIntExact(calculation.overdueDays()));
+        bookIssue.setFineAmount(calculation.fineAmount());
+        if (calculation.fineAmount().compareTo(BigDecimal.ZERO) > 0) {
             bookIssue.setFinePaid(false);
         }
 
@@ -279,10 +288,25 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional(readOnly = true)
+    public CursorPageResponse<BookIssueResponse> getAllBookIssues(String cursor, Integer limit) {
+        int effectiveLimit = CursorCodec.resolveLimit(limit);
+        CursorCodec.BookIssueCursor decodedCursor =
+                cursor == null ? null : CursorCodec.decodeBookIssueCursor(cursor);
+
+        Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
+        List<BookIssue> fetched =
+                decodedCursor == null
+                        ? bookIssueRepository.findFirstPage(fetchLimit)
+                        : bookIssueRepository.findNextPage(
+                                decodedCursor.issueDate(), decodedCursor.id(), fetchLimit);
+
+        return buildCursorPageResponse(fetched, effectiveLimit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<BookIssueResponse> getAllBookIssues() {
-        return bookIssueRepository.findAll().stream()
-                .map(this::toResponseWithOverdueStatus)
-                .toList();
+        return mapIssuesWithFineDetails(bookIssueRepository.findAll(), LocalDate.now(clock));
     }
 
     @Override
@@ -306,7 +330,36 @@ public class BookIssueServiceImpl implements BookIssueService {
                     case RETURNED -> bookIssueRepository.findByIssueStatus(IssueStatus.RETURNED);
                 };
 
-        return issues.stream().map(this::toResponseWithOverdueStatus).toList();
+        return mapIssuesWithFineDetails(issues, today);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookIssuePageResponse getBookIssues(
+            IssueStatus status,
+            Long memberId,
+            Long bookId,
+            Boolean overdueOnly,
+            Pageable pageable) {
+        LocalDate today = LocalDate.now(clock);
+        Specification<BookIssue> specification =
+                Specification.allOf(
+                        BookIssueSpecifications.hasStatus(status),
+                        BookIssueSpecifications.hasMemberId(memberId),
+                        BookIssueSpecifications.hasBookId(bookId),
+                        BookIssueSpecifications.isOverdueOnly(overdueOnly, today));
+
+        Page<BookIssue> issuePage = bookIssueRepository.findAll(specification, pageable);
+        List<BookIssueResponse> content = mapIssuesWithFineDetails(issuePage.getContent(), today);
+
+        return new BookIssuePageResponse(
+                content,
+                issuePage.getNumber(),
+                issuePage.getSize(),
+                issuePage.getTotalElements(),
+                issuePage.getTotalPages(),
+                issuePage.isFirst(),
+                issuePage.isLast());
     }
 
     @Override
@@ -322,11 +375,10 @@ public class BookIssueServiceImpl implements BookIssueService {
                                 Sort.by(Sort.Direction.ASC, "dueDate"));
 
         Page<BookIssue> overduePage =
-                bookIssueRepository.findByReturnDateIsNullAndDueDateBefore(
-                        today, effectivePageable);
+                bookIssueRepository.findAll(
+                        BookIssueSpecifications.isOverdueOnly(true, today), effectivePageable);
 
-        List<BookIssueResponse> content =
-                overduePage.getContent().stream().map(this::toResponseWithOverdueStatus).toList();
+        List<BookIssueResponse> content = mapIssuesWithFineDetails(overduePage.getContent(), today);
 
         return new BookIssuePageResponse(
                 content,
@@ -347,74 +399,130 @@ public class BookIssueServiceImpl implements BookIssueService {
                         .findById(issueId)
                         .orElseThrow(() -> new BookIssueNotFoundException(issueId));
 
-        return toResponseWithOverdueStatus(bookIssue);
+        LocalDate today = LocalDate.now(clock);
+        Fine fine =
+                (bookIssue.getIssueStatus() == IssueStatus.RETURNED && bookIssue.getId() != null)
+                        ? fineRepository.findByBookIssueId(bookIssue.getId()).orElse(null)
+                        : null;
+
+        return mapSingleIssue(bookIssue, fine, today);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId) {
+    public CursorPageResponse<BookIssueResponse> getBookIssueHistoryByMember(
+            Long memberId, String cursor, Integer limit) {
+        int effectiveLimit = CursorCodec.resolveLimit(limit);
+        CursorCodec.BookIssueCursor decodedCursor =
+                cursor == null ? null : CursorCodec.decodeBookIssueCursor(cursor);
+
         memberRepository
                 .findById(memberId)
                 .orElseThrow(() -> new MemberNotFoundException(memberId));
 
-        return bookIssueRepository.findByMemberIdOrderByIssueDateDesc(memberId).stream()
-                .map(this::toResponseWithOverdueStatus)
-                .toList();
+        Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
+        List<BookIssue> fetched =
+                decodedCursor == null
+                        ? bookIssueRepository.findMemberHistoryFirstPage(memberId, fetchLimit)
+                        : bookIssueRepository.findMemberHistoryNextPage(
+                                memberId,
+                                decodedCursor.issueDate(),
+                                decodedCursor.id(),
+                                fetchLimit);
+
+        return buildCursorPageResponse(fetched, effectiveLimit);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId) {
+    public CursorPageResponse<BookIssueResponse> getBookIssueHistoryByBook(
+            Long bookId, String cursor, Integer limit) {
+        int effectiveLimit = CursorCodec.resolveLimit(limit);
+        CursorCodec.BookIssueCursor decodedCursor =
+                cursor == null ? null : CursorCodec.decodeBookIssueCursor(cursor);
+
         bookRepository.findById(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
 
-        return bookIssueRepository.findByBookIdOrderByIssueDateDesc(bookId).stream()
-                .map(this::toResponseWithOverdueStatus)
+        Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
+        List<BookIssue> fetched =
+                decodedCursor == null
+                        ? bookIssueRepository.findBookHistoryFirstPage(bookId, fetchLimit)
+                        : bookIssueRepository.findBookHistoryNextPage(
+                                bookId, decodedCursor.issueDate(), decodedCursor.id(), fetchLimit);
+
+        return buildCursorPageResponse(fetched, effectiveLimit);
+    }
+
+    private CursorPageResponse<BookIssueResponse> buildCursorPageResponse(
+            List<BookIssue> fetched, int limit) {
+        boolean hasNext = fetched.size() > limit;
+        List<BookIssue> pageItems = hasNext ? fetched.subList(0, limit) : fetched;
+        List<BookIssueResponse> content = mapIssuesWithFineDetails(pageItems, LocalDate.now(clock));
+
+        String nextCursor = null;
+        if (hasNext && !pageItems.isEmpty()) {
+            BookIssue lastItem = pageItems.get(pageItems.size() - 1);
+            nextCursor =
+                    CursorCodec.encodeBookIssueCursor(lastItem.getIssueDate(), lastItem.getId());
+        }
+
+        return new CursorPageResponse<>(content, content.size(), hasNext, nextCursor);
+    }
+
+    private List<BookIssueResponse> mapIssuesWithFineDetails(
+            List<BookIssue> issues, LocalDate today) {
+        if (issues.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> returnedIssueIds =
+                issues.stream()
+                        .filter(issue -> issue.getIssueStatus() == IssueStatus.RETURNED)
+                        .map(BookIssue::getId)
+                        .filter(Objects::nonNull)
+                        .toList();
+
+        Map<Long, Fine> finesByIssueId =
+                returnedIssueIds.isEmpty()
+                        ? Map.of()
+                        : fineRepository.findByBookIssueIdIn(returnedIssueIds).stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                fine -> fine.getBookIssue().getId(),
+                                                Function.identity(),
+                                                (first, second) -> first));
+
+        return issues.stream()
+                .map(
+                        issue ->
+                                mapSingleIssue(
+                                        issue,
+                                        issue.getId() != null
+                                                ? finesByIssueId.get(issue.getId())
+                                                : null,
+                                        today))
                 .toList();
     }
 
-    private BookIssueResponse toResponseWithOverdueStatus(BookIssue bookIssue) {
-        LocalDate today = LocalDate.now(clock);
-        if (isActiveOverdue(bookIssue, today)) {
-            int overdueDays = calculateOverdueDays(bookIssue.getDueDate(), today);
-            BigDecimal estimatedFine = calculateFineAmount(overdueDays);
-            return bookIssueMapper.toResponse(
-                    bookIssue, IssueStatus.OVERDUE, overdueDays, estimatedFine);
-        }
-        return bookIssueMapper.toResponse(bookIssue);
-    }
+    private BookIssueResponse mapSingleIssue(BookIssue bookIssue, Fine fine, LocalDate today) {
+        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
+            long overdueDays = bookIssue.getOverdueDays();
+            BigDecimal fineAmount =
+                    fine != null
+                            ? fine.getAmount()
+                            : (bookIssue.getFineAmount() != null
+                                    ? bookIssue.getFineAmount()
+                                    : ZERO_AMOUNT);
+            FineStatus fineStatus = fine != null ? fine.getStatus() : null;
 
-    private boolean isActiveOverdue(BookIssue bookIssue, LocalDate today) {
-        return bookIssue.getIssueStatus() == IssueStatus.ISSUED
-                && bookIssue.getReturnDate() == null
-                && bookIssue.getDueDate() != null
-                && bookIssue.getDueDate().isBefore(today);
-    }
+            return bookIssueMapper.toResponse(bookIssue, overdueDays, fineAmount, fineStatus);
+        }
 
-    private int calculateOverdueDays(LocalDate dueDate, LocalDate referenceDate) {
-        if (dueDate == null || !referenceDate.isAfter(dueDate)) {
-            return 0;
-        }
-        long daysPastDue = ChronoUnit.DAYS.between(dueDate, referenceDate);
-        int gracePeriodDays = Math.max(0, fineProperties.getGracePeriodDays());
-        if (daysPastDue <= gracePeriodDays) {
-            return 0;
-        }
-        return Math.toIntExact(daysPastDue - gracePeriodDays);
-    }
+        FineCalculationResult calculation = fineCalculator.calculate(bookIssue.getDueDate(), today);
+        FineStatus fineStatus =
+                calculation.fineAmount().compareTo(BigDecimal.ZERO) > 0 ? FineStatus.UNPAID : null;
 
-    private BigDecimal calculateFineAmount(int overdueDays) {
-        if (overdueDays <= 0) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        BigDecimal dailyRate = fineProperties.getDailyRate();
-        if (dailyRate == null || dailyRate.compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        BigDecimal fine = dailyRate.multiply(BigDecimal.valueOf(overdueDays));
-        BigDecimal maxAmount = fineProperties.getMaxAmount();
-        if (maxAmount != null && maxAmount.compareTo(BigDecimal.ZERO) > 0) {
-            fine = fine.min(maxAmount);
-        }
-        return fine.setScale(2, RoundingMode.HALF_UP);
+        return bookIssueMapper.toResponse(
+                bookIssue, calculation.overdueDays(), calculation.fineAmount(), fineStatus);
     }
 }

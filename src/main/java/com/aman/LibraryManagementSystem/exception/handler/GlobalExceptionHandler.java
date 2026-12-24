@@ -2,8 +2,12 @@ package com.aman.LibraryManagementSystem.exception.handler;
 
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
+import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
 import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
@@ -14,6 +18,8 @@ import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedExcepti
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
@@ -33,101 +39,72 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(BookNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookNotFoundException(
-            BookNotFoundException exception, HttpServletRequest request) {
+    @ExceptionHandler(DomainException.class)
+    public ResponseEntity<ErrorResponse> handleDomainException(
+            DomainException exception, HttpServletRequest request) {
+        HttpStatus status = exception.getStatus();
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(BookCopyNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleBookCopyNotFoundException(
+            BookCopyNotFoundException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
     }
 
-    @ExceptionHandler(DuplicateBookException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBookException(
-            DuplicateBookException exception, HttpServletRequest request) {
+    @ExceptionHandler(DuplicateBarcodeException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateBarcodeException(
+            DuplicateBarcodeException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
     }
 
-    @ExceptionHandler(DuplicateMemberException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateMemberException(
-            DuplicateMemberException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
+    @ExceptionHandler(InvalidBookCopyStatusException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidBookCopyStatusException(
+            InvalidBookCopyStatusException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
     }
 
-    @ExceptionHandler(MemberNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleMemberNotFoundException(
-            MemberNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
+    @ExceptionHandler(InvalidBatchImportException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidBatchImportException(
+            InvalidBatchImportException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
     }
 
-    @ExceptionHandler(BookIssueNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookIssueNotFound(
-            BookIssueNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONTENT_TOO_LARGE,
+                                "Uploaded file exceeds maximum allowed size of 5 MB",
+                                request));
     }
 
-    @ExceptionHandler(BookAlreadyIssuedException.class)
-    public ResponseEntity<ErrorResponse> handleBookAlreadyIssued(
-            BookAlreadyIssuedException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
+    @ExceptionHandler(InvalidCursorException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCursorException(
+            InvalidCursorException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
     }
 
-    @ExceptionHandler(BookAlreadyReturnedException.class)
-    public ResponseEntity<ErrorResponse> handleBookAlreadyReturned(
-            BookAlreadyReturnedException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(MemberNotActiveException.class)
-    public ResponseEntity<ErrorResponse> handleMemberNotActive(
-            MemberNotActiveException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(BorrowingLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handleBorrowingLimitExceeded(
-            BorrowingLimitExceededException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(RenewalNotAllowedException.class)
-    public ResponseEntity<ErrorResponse> handleRenewalNotAllowed(
-            RenewalNotAllowedException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(CirculationPolicyNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleCirculationPolicyNotFound(
-            CirculationPolicyNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(FineNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleFineNotFound(
-            FineNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(FineAlreadySettledException.class)
-    public ResponseEntity<ErrorResponse> handleFineAlreadySettled(
-            FineAlreadySettledException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
+    @ExceptionHandler(InvalidPaginationParameterException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPaginationParameterException(
+            InvalidPaginationParameterException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -185,13 +162,6 @@ public class GlobalExceptionHandler {
             AuthenticationException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(buildErrorResponse(HttpStatus.UNAUTHORIZED, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(ResourceInUseException.class)
-    public ResponseEntity<ErrorResponse> handleResourceInUseException(
-            ResourceInUseException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -266,6 +236,12 @@ public class GlobalExceptionHandler {
                                 HttpStatus.INTERNAL_SERVER_ERROR,
                                 "An unexpected error occurred. Please try again later.",
                                 request));
+    }
+
+    private ResponseEntity<ErrorResponse> buildErrorResponseEntity(
+            HttpStatus status, Exception exception, HttpServletRequest request) {
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
     private ErrorResponse buildErrorResponse(

@@ -5,6 +5,7 @@ import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -38,10 +39,13 @@ public class BookIssueMapper {
                 bookIssue.getFineAmount() != null
                         ? bookIssue.getFineAmount()
                         : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BookCopy copy = bookIssue.getBookCopy();
 
         return new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
+                copy != null ? copy.getId() : null,
+                copy != null ? copy.getBarcode() : null,
                 bookIssue.getMember().getId(),
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
@@ -49,7 +53,9 @@ public class BookIssueMapper {
                 bookIssue.getIssueStatus(),
                 bookIssue.getOverdueDays(),
                 fineAmount,
-                bookIssue.isFinePaid());
+                bookIssue.isFinePaid(),
+                null,
+                bookIssue.getRenewalCount());
     }
 
     public BookIssueResponse toResponse(
@@ -67,9 +73,32 @@ public class BookIssueMapper {
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
+                effectiveStatus,
+                effectiveOverdueDays,
+                effectiveFineAmount,
+                bookIssue.isFinePaid(),
+                null,
+                bookIssue.getRenewalCount());
+    }
+
+    public BookIssueResponse toResponse(
+            BookIssue bookIssue, Long overdueDays, BigDecimal fineAmount, FineStatus fineStatus) {
+        BookCopy copy = bookIssue.getBookCopy();
+        int days = overdueDays != null ? Math.toIntExact(overdueDays) : 0;
+        boolean finePaid = fineStatus == FineStatus.PAID || bookIssue.isFinePaid();
+        return new BookIssueResponse(
+                bookIssue.getId(),
+                bookIssue.getBook().getId(),
+                copy != null ? copy.getId() : null,
+                copy != null ? copy.getBarcode() : null,
+                bookIssue.getMember().getId(),
+                bookIssue.getIssueDate(),
+                bookIssue.getDueDate(),
+                bookIssue.getReturnDate(),
                 bookIssue.getIssueStatus(),
-                overdueDays,
+                days,
                 fineAmount,
+                finePaid,
                 fineStatus,
                 bookIssue.getRenewalCount());
     }

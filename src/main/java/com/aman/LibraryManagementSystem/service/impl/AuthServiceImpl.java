@@ -16,7 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -25,16 +25,26 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final GoogleAuthService googleAuthService;
     private final JwtService jwtService;
+    private final TransactionTemplate transactionTemplate;
 
     public AuthServiceImpl(
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
             GoogleAuthService googleAuthService,
-            JwtService jwtService) {
+            JwtService jwtService,
+            TransactionTemplate transactionTemplate) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.googleAuthService = googleAuthService;
         this.jwtService = jwtService;
+        if (transactionTemplate != null && transactionTemplate.getTransactionManager() != null) {
+            TransactionTemplate readOnlyTemplate =
+                    new TransactionTemplate(transactionTemplate.getTransactionManager());
+            readOnlyTemplate.setReadOnly(true);
+            this.transactionTemplate = readOnlyTemplate;
+        } else {
+            this.transactionTemplate = transactionTemplate;
+        }
     }
 
     @Override
@@ -61,18 +71,13 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public AuthResponse googleLogin(GoogleLoginRequest request) {
 
         GoogleUserResponse googleUser = googleAuthService.verifyGoogleToken(request.getToken());
 
         User user =
-                userRepository
-                        .findByGoogleId(googleUser.getGoogleId())
-                        .orElseThrow(
-                                () ->
-                                        new AccessDeniedException(
-                                                "Google account is not linked to an authorized user."));
+                transactionTemplate.execute(
+                        status -> findLinkedGoogleUser(googleUser.getGoogleId()));
 
         if (!user.isEnabled()) {
             throw new DisabledException("User account is disabled.");
@@ -81,6 +86,15 @@ public class AuthServiceImpl implements AuthService {
         String token = jwtService.generateToken(user);
 
         return buildAuthResponse(user, token);
+    }
+
+    private User findLinkedGoogleUser(String googleId) {
+        return userRepository
+                .findByGoogleId(googleId)
+                .orElseThrow(
+                        () ->
+                                new AccessDeniedException(
+                                        "Google account is not linked to an authorized user."));
     }
 
     private AuthResponse buildAuthResponse(User user, String token) {

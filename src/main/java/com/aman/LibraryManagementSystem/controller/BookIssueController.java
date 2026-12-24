@@ -3,9 +3,11 @@ package com.aman.LibraryManagementSystem.controller;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -57,7 +59,8 @@ public class BookIssueController {
     @Operation(
             summary = "Renew a book loan",
             description =
-                    "Extends the due date of an active book issue according to the member's circulation policy.")
+                    "Extends the due date of an active book issue according to the member's"
+                            + " circulation policy.")
     @PutMapping("/{issueId}/renew")
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<BookIssueResponse> renewBook(@PathVariable Long issueId) {
@@ -69,10 +72,8 @@ public class BookIssueController {
     @Operation(
             summary = "Get book issues",
             description =
-                    """
-                    Retrieves a paginated list of book issues with optional
-                    status, memberId, bookId, and overdueOnly filtering.
-                    """)
+                    "Retrieves book issues with optional status filtering. Pass cursor or limit"
+                            + " for keyset cursor pagination.")
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(
@@ -86,9 +87,52 @@ public class BookIssueController {
     }
 
     @Operation(
+            summary = "Get all book issues (cursor-paginated)",
+            description =
+                    "Retrieves a keyset cursor-paginated slice of book issue records, ordered"
+                            + " newest first by issueDate and id.")
+    @GetMapping(params = "cursor")
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getAllBookIssuesByCursor(
+            @Parameter(
+                            description =
+                                    "Opaque cursor token returned as nextCursor from a previous"
+                                            + " response")
+                    @RequestParam
+                    String cursor,
+            @Parameter(
+                            description =
+                                    "Maximum number of items to return (default 20, capped at 100)")
+                    @RequestParam(required = false)
+                    Integer limit) {
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getAllBookIssues(cursor, limit);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Get first page of book issues (cursor-paginated)",
+            description =
+                    "Retrieves the first keyset cursor-paginated slice of book issue records,"
+                            + " ordered newest first by issueDate and id.")
+    @GetMapping(params = {"limit", "!cursor"})
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getAllBookIssuesByLimit(
+            @Parameter(
+                            description =
+                                    "Maximum number of items to return (default 20, capped at 100)")
+                    @RequestParam
+                    Integer limit) {
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getAllBookIssues(null, limit);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
             summary = "Get overdue book issues",
             description =
-                    "Retrieves a paginated list of active overdue book issues ordered by due date ascending.")
+                    "Retrieves a paginated list of active overdue book issues ordered by due date"
+                            + " ascending.")
     @GetMapping("/overdue")
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<BookIssuePageResponse> getOverdueBookIssues(
@@ -112,7 +156,9 @@ public class BookIssueController {
 
     @Operation(
             summary = "Get member issue history",
-            description = "Retrieves all book issues belonging to one member, newest first.")
+            description =
+                    "Retrieves a keyset cursor-paginated slice of book issues belonging to one"
+                            + " member, ordered newest first by issueDate and id.")
     @GetMapping("/member/{memberId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<BookIssueResponse>> getBookIssueHistoryByMember(
@@ -124,7 +170,9 @@ public class BookIssueController {
 
     @Operation(
             summary = "Get book issue history",
-            description = "Retrieves all issue records for one book, newest first.")
+            description =
+                    "Retrieves a keyset cursor-paginated slice of issue records for one book,"
+                            + " ordered newest first by issueDate and id.")
     @GetMapping("/book/{bookId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<BookIssueResponse>> getBookIssueHistoryByBook(

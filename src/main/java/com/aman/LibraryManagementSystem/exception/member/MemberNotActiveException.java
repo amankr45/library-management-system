@@ -1,14 +1,18 @@
 package com.aman.LibraryManagementSystem.exception.member;
 
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
 
-public class MemberNotActiveException extends RuntimeException {
+public class MemberNotActiveException extends DomainException {
 
     public MemberNotActiveException(Long memberId, MemberStatus status) {
-        super("Member with id : " + memberId + " is not active (current status: " + status + ")");
+        super(
+                HttpStatus.CONFLICT,
+                "Member with id : " + memberId + " is not active (current status: " + status + ")");
     }
 
     public MemberNotActiveException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, message);
     }
 }
