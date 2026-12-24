@@ -1,6 +1,6 @@
 package com.aman.LibraryManagementSystem.service;
 
-import com.aman.LibraryManagementSystem.config.CirculationProperties;
+import com.aman.LibraryManagementSystem.config.FineProperties;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
@@ -9,6 +9,7 @@ import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
@@ -34,20 +35,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -75,9 +77,13 @@ class BookIssueServiceImplTest {
     @Mock
     private BookIssueMapper bookIssueMapper;
 
-    private CirculationProperties circulationProperties;
-    private FineCalculator fineCalculator;
-    private Clock fixedClock;
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
+
+    @Spy
+    private FineProperties fineProperties = new FineProperties();
+
+    @InjectMocks
     private BookIssueServiceImpl bookIssueService;
 
     @BeforeEach

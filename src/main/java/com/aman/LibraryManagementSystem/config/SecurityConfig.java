@@ -241,6 +241,10 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers(
+                                "/actuator/health"
+                        ).permitAll()
+
+                        .requestMatchers(
                                 HttpMethod.DELETE,
                                 "/books/**",
                                 "/members/**"

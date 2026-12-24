@@ -2,6 +2,8 @@ package com.aman.LibraryManagementSystem.repository;
 
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -42,4 +44,15 @@ public interface BookIssueRepository extends JpaRepository<BookIssue, Long>, Jpa
             @Param("overdueStatus") IssueStatus overdueStatus,
             @Param("currentDate") LocalDate currentDate
     );
+
+    List<BookIssue> findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(
+            LocalDate today
+    );
+
+    List<BookIssue> findByIssueStatusAndReturnDateIsNullAndDueDateGreaterThanEqual(
+            IssueStatus issueStatus,
+            LocalDate today
+    );
+
+    List<BookIssue> findByIssueStatus(IssueStatus issueStatus);
 }
