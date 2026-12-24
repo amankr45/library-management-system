@@ -2,6 +2,8 @@ package com.aman.LibraryManagementSystem.dto.response;
 
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 public class BookIssueResponse {
@@ -12,6 +14,9 @@ public class BookIssueResponse {
     private LocalDate dueDate;
     private LocalDate returnDate;
     private IssueStatus issueStatus;
+    private int overdueDays;
+    private BigDecimal fineAmount;
+    private boolean finePaid;
 
     public BookIssueResponse(
         Long id,
@@ -22,6 +27,32 @@ public class BookIssueResponse {
         LocalDate returnDate,
         IssueStatus issueStatus
     ){
+        this(
+                id,
+                bookId,
+                memberId,
+                issueDate,
+                dueDate,
+                returnDate,
+                issueStatus,
+                0,
+                BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                false
+        );
+    }
+
+    public BookIssueResponse(
+        Long id,
+        Long bookId,
+        Long memberId,
+        LocalDate issueDate,
+        LocalDate dueDate,
+        LocalDate returnDate,
+        IssueStatus issueStatus,
+        int overdueDays,
+        BigDecimal fineAmount,
+        boolean finePaid
+    ){
         this.id = id;
         this.bookId = bookId;
         this.memberId = memberId;
@@ -29,6 +60,9 @@ public class BookIssueResponse {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
+        this.overdueDays = overdueDays;
+        this.fineAmount = fineAmount;
+        this.finePaid = finePaid;
     }
 
     public Long getId() {
@@ -57,5 +91,17 @@ public class BookIssueResponse {
 
     public IssueStatus getIssueStatus() {
         return issueStatus;
+    }
+
+    public int getOverdueDays() {
+        return overdueDays;
+    }
+
+    public BigDecimal getFineAmount() {
+        return fineAmount;
+    }
+
+    public boolean isFinePaid() {
+        return finePaid;
     }
 }

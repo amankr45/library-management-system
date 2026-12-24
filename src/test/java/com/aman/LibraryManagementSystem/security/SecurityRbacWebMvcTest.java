@@ -4,6 +4,7 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.controller.BookController;
 import com.aman.LibraryManagementSystem.controller.BookIssueController;
 import com.aman.LibraryManagementSystem.controller.MemberController;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.enums.Role;
@@ -216,6 +217,8 @@ class SecurityRbacWebMvcTest {
                 .thenReturn(emptyPage);
         when(memberService.getAllMembers()).thenReturn(List.of());
         when(bookIssueService.getAllBookIssues()).thenReturn(List.of());
+        when(bookIssueService.getOverdueBookIssues(any(Pageable.class)))
+                .thenReturn(new BookIssuePageResponse(List.of(), 0, 20, 0, 0, true, true));
 
         for (String token : List.of(librarianToken, adminToken)) {
             mockMvc.perform(
@@ -232,6 +235,12 @@ class SecurityRbacWebMvcTest {
 
             mockMvc.perform(
                             get("/book-issues")
+                                    .header("Authorization", "Bearer " + token)
+                    )
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(
+                            get("/book-issues/overdue")
                                     .header("Authorization", "Bearer " + token)
                     )
                     .andExpect(status().isOk());

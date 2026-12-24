@@ -1,9 +1,13 @@
 package com.aman.LibraryManagementSystem.repository;
 
 import com.aman.LibraryManagementSystem.entity.BookIssue;
+import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Repository
@@ -12,4 +16,20 @@ public interface BookIssueRepository extends JpaRepository<BookIssue,Long> {
     List<BookIssue> findByBookIdOrderByIssueDateDesc(Long bookId);
 
     List<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId);
+
+    Page<BookIssue> findByReturnDateIsNullAndDueDateBefore(
+            LocalDate today,
+            Pageable pageable
+    );
+
+    List<BookIssue> findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(
+            LocalDate today
+    );
+
+    List<BookIssue> findByIssueStatusAndReturnDateIsNullAndDueDateGreaterThanEqual(
+            IssueStatus issueStatus,
+            LocalDate today
+    );
+
+    List<BookIssue> findByIssueStatus(IssueStatus issueStatus);
 }

@@ -1,12 +1,16 @@
 package com.aman.LibraryManagementSystem.service;
 
+import com.aman.LibraryManagementSystem.config.FineProperties;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
@@ -19,11 +23,22 @@ import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookIssueServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +59,12 @@ class BookIssueServiceImplTest {
 
     @Mock
     private BookIssueMapper bookIssueMapper;
+
+    @Spy
+    private Clock clock = Clock.systemDefaultZone();
+
+    @Spy
+    private FineProperties fineProperties = new FineProperties();
 
     @InjectMocks
     private BookIssueServiceImpl bookIssueService;
@@ -834,5 +855,367 @@ class BookIssueServiceImplTest {
 
         verify(bookIssueRepository)
                 .save(bookIssue);
+    }
+
+    // ============================================================
+    // OVERDUE DERIVATION & RETURN FINE TESTS (DETERMINISTIC CLOCK)
+    // ============================================================
+
+    private BookIssueServiceImpl createDeterministicService(
+            LocalDate fixedDate,
+            BigDecimal dailyRate,
+            int gracePeriodDays,
+            BigDecimal maxAmount
+    ) {
+        Clock fixedClock = Clock.fixed(
+                fixedDate.atStartOfDay(ZoneOffset.UTC).toInstant(),
+                ZoneOffset.UTC
+        );
+        FineProperties properties = new FineProperties(dailyRate, gracePeriodDays, maxAmount);
+        return new BookIssueServiceImpl(
+                bookIssueRepository,
+                bookRepository,
+                memberRepository,
+                new BookIssueMapper(),
+                fixedClock,
+                properties
+        );
+    }
+
+    private BookIssue createRealBookIssue(
+            Long issueId,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            LocalDate returnDate,
+            IssueStatus status
+    ) {
+        Book book = new Book("Clean Code", "Robert C. Martin", "ISBN-123", BookCategory.PROGRAMMING);
+        ReflectionTestUtils.setField(book, "id", 101L);
+        book.setStatus(status == IssueStatus.RETURNED ? BookStatus.AVAILABLE : BookStatus.ISSUED);
+
+        Member member = new Member("Aman", "aman@test.com", "9876543210", MembershipType.STUDENT);
+        ReflectionTestUtils.setField(member, "id", 1L);
+
+        BookIssue issue = new BookIssue(book, member, issueDate, dueDate, returnDate, status);
+        ReflectionTestUtils.setField(issue, "id", issueId);
+        return issue;
+    }
+
+    @Test
+    void shouldDeriveOverdueStatusAndEstimatedFineOnReadWhenPastDueDate() {
+        LocalDate today = LocalDate.of(2026, 9, 10);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                0,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue overdueIssue = createRealBookIssue(
+                10L,
+                LocalDate.of(2026, 8, 20),
+                LocalDate.of(2026, 9, 3),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        when(bookIssueRepository.findById(10L)).thenReturn(Optional.of(overdueIssue));
+
+        BookIssueResponse response = service.getBookIssueById(10L);
+
+        assertEquals(IssueStatus.OVERDUE, response.getIssueStatus());
+        assertEquals(7, response.getOverdueDays());
+        assertEquals(new BigDecimal("35.00"), response.getFineAmount());
+        assertFalse(response.isFinePaid());
+    }
+
+    @Test
+    void shouldKeepIssuedStatusOnReadWhenDueDateIsTodayOrFuture() {
+        LocalDate today = LocalDate.of(2026, 9, 10);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                0,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue dueTodayIssue = createRealBookIssue(
+                11L,
+                LocalDate.of(2026, 8, 27),
+                LocalDate.of(2026, 9, 10),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        when(bookIssueRepository.findById(11L)).thenReturn(Optional.of(dueTodayIssue));
+
+        BookIssueResponse response = service.getBookIssueById(11L);
+
+        assertEquals(IssueStatus.ISSUED, response.getIssueStatus());
+        assertEquals(0, response.getOverdueDays());
+        assertEquals(new BigDecimal("0.00"), response.getFineAmount());
+        assertFalse(response.isFinePaid());
+    }
+
+    @Test
+    void shouldDeriveOverdueStatusInMemberHistoryRead() {
+        LocalDate today = LocalDate.of(2026, 9, 10);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                0,
+                new BigDecimal("100.00")
+        );
+
+        Member member = mock(Member.class);
+        BookIssue overdueIssue = createRealBookIssue(
+                12L,
+                LocalDate.of(2026, 8, 20),
+                LocalDate.of(2026, 9, 5),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookIssueRepository.findByMemberIdOrderByIssueDateDesc(1L))
+                .thenReturn(List.of(overdueIssue));
+
+        List<BookIssueResponse> history = service.getBookIssueHistoryByMember(1L);
+
+        assertEquals(1, history.size());
+        assertEquals(IssueStatus.OVERDUE, history.get(0).getIssueStatus());
+        assertEquals(5, history.get(0).getOverdueDays());
+        assertEquals(new BigDecimal("25.00"), history.get(0).getFineAmount());
+    }
+
+    @Test
+    void shouldStoreZeroFineOnTimelyReturn() {
+        LocalDate today = LocalDate.of(2026, 9, 10);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                2,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue issue = createRealBookIssue(
+                13L,
+                LocalDate.of(2026, 8, 27),
+                LocalDate.of(2026, 9, 10),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        when(bookIssueRepository.findById(13L)).thenReturn(Optional.of(issue));
+        when(bookIssueRepository.save(issue)).thenReturn(issue);
+
+        BookIssueResponse response = service.returnBook(13L);
+
+        assertEquals(IssueStatus.RETURNED, response.getIssueStatus());
+        assertEquals(today, response.getReturnDate());
+        assertEquals(0, response.getOverdueDays());
+        assertEquals(new BigDecimal("0.00"), response.getFineAmount());
+        assertFalse(response.isFinePaid());
+    }
+
+    @Test
+    void shouldStoreZeroFineWhenReturnedWithinGracePeriod() {
+        LocalDate today = LocalDate.of(2026, 9, 12);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                2,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue issue = createRealBookIssue(
+                14L,
+                LocalDate.of(2026, 8, 27),
+                LocalDate.of(2026, 9, 10),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        when(bookIssueRepository.findById(14L)).thenReturn(Optional.of(issue));
+        when(bookIssueRepository.save(issue)).thenReturn(issue);
+
+        BookIssueResponse response = service.returnBook(14L);
+
+        assertEquals(IssueStatus.RETURNED, response.getIssueStatus());
+        assertEquals(0, response.getOverdueDays());
+        assertEquals(new BigDecimal("0.00"), response.getFineAmount());
+        assertFalse(response.isFinePaid());
+    }
+
+    @Test
+    void shouldCalculateAndPersistFineAfterGracePeriodOnReturn() {
+        LocalDate today = LocalDate.of(2026, 9, 15);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                2,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue issue = createRealBookIssue(
+                15L,
+                LocalDate.of(2026, 8, 27),
+                LocalDate.of(2026, 9, 10),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        when(bookIssueRepository.findById(15L)).thenReturn(Optional.of(issue));
+        when(bookIssueRepository.save(issue)).thenReturn(issue);
+
+        BookIssueResponse response = service.returnBook(15L);
+
+        assertEquals(IssueStatus.RETURNED, response.getIssueStatus());
+        assertEquals(today, response.getReturnDate());
+        assertEquals(3, response.getOverdueDays());
+        assertEquals(new BigDecimal("15.00"), response.getFineAmount());
+        assertFalse(response.isFinePaid());
+        assertEquals(3, issue.getOverdueDays());
+        assertEquals(new BigDecimal("15.00"), issue.getFineAmount());
+        assertFalse(issue.isFinePaid());
+    }
+
+    @Test
+    void shouldCapFineAtConfiguredMaximumOnLateReturn() {
+        LocalDate today = LocalDate.of(2026, 10, 30);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                0,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue issue = createRealBookIssue(
+                16L,
+                LocalDate.of(2026, 8, 27),
+                LocalDate.of(2026, 9, 10),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        when(bookIssueRepository.findById(16L)).thenReturn(Optional.of(issue));
+        when(bookIssueRepository.save(issue)).thenReturn(issue);
+
+        BookIssueResponse response = service.returnBook(16L);
+
+        assertEquals(IssueStatus.RETURNED, response.getIssueStatus());
+        assertEquals(50, response.getOverdueDays());
+        assertEquals(new BigDecimal("100.00"), response.getFineAmount());
+        assertFalse(response.isFinePaid());
+    }
+
+    @Test
+    void shouldReturnPaginatedOverdueBookIssuesOrderedByDueDateAscending() {
+        LocalDate today = LocalDate.of(2026, 9, 10);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                0,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue olderOverdue = createRealBookIssue(
+                20L,
+                LocalDate.of(2026, 8, 10),
+                LocalDate.of(2026, 8, 24),
+                null,
+                IssueStatus.ISSUED
+        );
+        BookIssue newerOverdue = createRealBookIssue(
+                21L,
+                LocalDate.of(2026, 8, 20),
+                LocalDate.of(2026, 9, 3),
+                null,
+                IssueStatus.ISSUED
+        );
+
+        Pageable requested = PageRequest.of(0, 20);
+        Pageable expectedSort = PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "dueDate"));
+        Page<BookIssue> page = new PageImpl<>(List.of(olderOverdue, newerOverdue), expectedSort, 2);
+
+        when(bookIssueRepository.findByReturnDateIsNullAndDueDateBefore(eq(today), any(Pageable.class)))
+                .thenReturn(page);
+
+        BookIssuePageResponse result = service.getOverdueBookIssues(requested);
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueRepository).findByReturnDateIsNullAndDueDateBefore(eq(today), pageableCaptor.capture());
+        assertEquals(Sort.by(Sort.Direction.ASC, "dueDate"), pageableCaptor.getValue().getSort());
+
+        assertEquals(2, result.getContent().size());
+        assertEquals(0, result.getPage());
+        assertEquals(20, result.getSize());
+        assertEquals(2, result.getTotalElements());
+        assertEquals(1, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
+
+        assertEquals(IssueStatus.OVERDUE, result.getContent().get(0).getIssueStatus());
+        assertEquals(17, result.getContent().get(0).getOverdueDays());
+        assertEquals(new BigDecimal("85.00"), result.getContent().get(0).getFineAmount());
+
+        assertEquals(IssueStatus.OVERDUE, result.getContent().get(1).getIssueStatus());
+        assertEquals(7, result.getContent().get(1).getOverdueDays());
+        assertEquals(new BigDecimal("35.00"), result.getContent().get(1).getFineAmount());
+    }
+
+    @Test
+    void shouldFilterBookIssuesByStatusCorrectly() {
+        LocalDate today = LocalDate.of(2026, 9, 10);
+        BookIssueServiceImpl service = createDeterministicService(
+                today,
+                new BigDecimal("5.00"),
+                0,
+                new BigDecimal("100.00")
+        );
+
+        BookIssue overdueIssue = createRealBookIssue(
+                30L,
+                LocalDate.of(2026, 8, 20),
+                LocalDate.of(2026, 9, 3),
+                null,
+                IssueStatus.ISSUED
+        );
+        BookIssue activeIssue = createRealBookIssue(
+                31L,
+                LocalDate.of(2026, 9, 1),
+                LocalDate.of(2026, 9, 15),
+                null,
+                IssueStatus.ISSUED
+        );
+        BookIssue returnedIssue = createRealBookIssue(
+                32L,
+                LocalDate.of(2026, 8, 1),
+                LocalDate.of(2026, 8, 15),
+                LocalDate.of(2026, 8, 14),
+                IssueStatus.RETURNED
+        );
+
+        when(bookIssueRepository.findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(today))
+                .thenReturn(List.of(overdueIssue));
+        when(bookIssueRepository.findByIssueStatusAndReturnDateIsNullAndDueDateGreaterThanEqual(IssueStatus.ISSUED, today))
+                .thenReturn(List.of(activeIssue));
+        when(bookIssueRepository.findByIssueStatus(IssueStatus.RETURNED))
+                .thenReturn(List.of(returnedIssue));
+
+        List<BookIssueResponse> overdueResult = service.getBookIssuesByStatus(IssueStatus.OVERDUE);
+        List<BookIssueResponse> issuedResult = service.getBookIssuesByStatus(IssueStatus.ISSUED);
+        List<BookIssueResponse> returnedResult = service.getBookIssuesByStatus(IssueStatus.RETURNED);
+
+        assertEquals(1, overdueResult.size());
+        assertEquals(IssueStatus.OVERDUE, overdueResult.get(0).getIssueStatus());
+        assertEquals(7, overdueResult.get(0).getOverdueDays());
+
+        assertEquals(1, issuedResult.size());
+        assertEquals(IssueStatus.ISSUED, issuedResult.get(0).getIssueStatus());
+        assertEquals(0, issuedResult.get(0).getOverdueDays());
+
+        assertEquals(1, returnedResult.size());
+        assertEquals(IssueStatus.RETURNED, returnedResult.get(0).getIssueStatus());
     }
 }

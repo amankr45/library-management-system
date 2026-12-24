@@ -8,6 +8,8 @@ import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 @Component
@@ -25,6 +27,10 @@ public class BookIssueMapper {
     }
 
     public BookIssueResponse toResponse(BookIssue bookIssue){
+        BigDecimal fineAmount = bookIssue.getFineAmount() != null
+                ? bookIssue.getFineAmount()
+                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
         return new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
@@ -32,7 +38,30 @@ public class BookIssueMapper {
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
-                bookIssue.getIssueStatus()
+                bookIssue.getIssueStatus(),
+                bookIssue.getOverdueDays(),
+                fineAmount,
+                bookIssue.isFinePaid()
+        );
+    }
+
+    public BookIssueResponse toResponse(
+            BookIssue bookIssue,
+            IssueStatus effectiveStatus,
+            int effectiveOverdueDays,
+            BigDecimal effectiveFineAmount
+    ){
+        return new BookIssueResponse(
+                bookIssue.getId(),
+                bookIssue.getBook().getId(),
+                bookIssue.getMember().getId(),
+                bookIssue.getIssueDate(),
+                bookIssue.getDueDate(),
+                bookIssue.getReturnDate(),
+                effectiveStatus,
+                effectiveOverdueDays,
+                effectiveFineAmount,
+                bookIssue.isFinePaid()
         );
     }
 }

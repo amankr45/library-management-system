@@ -1,6 +1,7 @@
 package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.Role;
@@ -11,8 +12,11 @@ import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundExcepti
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,8 +26,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
@@ -423,5 +429,139 @@ class BookIssueControllerTest {
 
         verify(bookIssueService, never())
                 .getAllBookIssues();
+    }
+
+    // ============================================================
+    // OVERDUE & STATUS FILTER ENDPOINTS
+    // ============================================================
+
+    @Test
+    void shouldGetOverdueBookIssuesPaginatedOrderedByDueDateAsc() throws Exception {
+        BookIssueResponse overdueResponse = new BookIssueResponse(
+                5L,
+                101L,
+                1L,
+                LocalDate.of(2026, 8, 1),
+                LocalDate.of(2026, 8, 15),
+                null,
+                IssueStatus.OVERDUE,
+                4,
+                new BigDecimal("20.00"),
+                false
+        );
+
+        BookIssuePageResponse pageResponse = new BookIssuePageResponse(
+                List.of(overdueResponse),
+                0,
+                20,
+                1,
+                1,
+                true,
+                true
+        );
+
+        when(bookIssueService.getOverdueBookIssues(any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/book-issues/overdue")
+                                .param("page", "0")
+                                .param("size", "20")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(5))
+                .andExpect(jsonPath("$.content[0].issueStatus").value("OVERDUE"))
+                .andExpect(jsonPath("$.content[0].overdueDays").value(4))
+                .andExpect(jsonPath("$.content[0].fineAmount").value(20.00))
+                .andExpect(jsonPath("$.content[0].finePaid").value(false))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookIssueService).getOverdueBookIssues(pageableCaptor.capture());
+        assertEquals(0, pageableCaptor.getValue().getPageNumber());
+        assertEquals(20, pageableCaptor.getValue().getPageSize());
+        assertEquals(Sort.by(Sort.Direction.ASC, "dueDate"), pageableCaptor.getValue().getSort());
+    }
+
+    @Test
+    void shouldRequireAuthenticationForOverdueBookIssuesEndpoint() throws Exception {
+        mockMvc.perform(get("/book-issues/overdue"))
+                .andExpect(status().isUnauthorized());
+
+        verify(bookIssueService, never())
+                .getOverdueBookIssues(any(Pageable.class));
+    }
+
+    @Test
+    void shouldFilterBookIssuesByOptionalStatusQueryParam() throws Exception {
+        BookIssueResponse overdueResponse = new BookIssueResponse(
+                6L,
+                102L,
+                2L,
+                LocalDate.of(2026, 8, 1),
+                LocalDate.of(2026, 8, 15),
+                null,
+                IssueStatus.OVERDUE,
+                3,
+                new BigDecimal("15.00"),
+                false
+        );
+
+        when(bookIssueService.getBookIssuesByStatus(IssueStatus.OVERDUE))
+                .thenReturn(List.of(overdueResponse));
+
+        mockMvc.perform(
+                        get("/book-issues")
+                                .param("status", "OVERDUE")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(6))
+                .andExpect(jsonPath("$[0].issueStatus").value("OVERDUE"))
+                .andExpect(jsonPath("$[0].overdueDays").value(3))
+                .andExpect(jsonPath("$[0].fineAmount").value(15.00))
+                .andExpect(jsonPath("$[0].finePaid").value(false));
+
+        verify(bookIssueService)
+                .getBookIssuesByStatus(IssueStatus.OVERDUE);
+        verify(bookIssueService, never())
+                .getAllBookIssues();
+    }
+
+    @Test
+    void shouldExposeFinalOverdueDaysAndFineOnReturnBook() throws Exception {
+        Long issueId = 7L;
+
+        BookIssueResponse response = new BookIssueResponse(
+                issueId,
+                101L,
+                1L,
+                LocalDate.of(2026, 8, 1),
+                LocalDate.of(2026, 8, 15),
+                LocalDate.of(2026, 8, 20),
+                IssueStatus.RETURNED,
+                5,
+                new BigDecimal("25.00"),
+                false
+        );
+
+        when(bookIssueService.returnBook(issueId))
+                .thenReturn(response);
+
+        mockMvc.perform(
+                        put("/book-issues/{issueId}/return", issueId)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.issueStatus").value("RETURNED"))
+                .andExpect(jsonPath("$.overdueDays").value(5))
+                .andExpect(jsonPath("$.fineAmount").value(25.00))
+                .andExpect(jsonPath("$.finePaid").value(false));
     }
 }

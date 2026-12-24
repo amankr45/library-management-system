@@ -1,14 +1,19 @@
 package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
@@ -46,7 +51,7 @@ public class BookIssueController {
 
     @Operation(
             summary = "Return a book",
-            description = "Marks a previously issued book as returned."
+            description = "Marks a previously issued book as returned and records any overdue fine."
     )
     @PutMapping("/{issueId}/return")
     public ResponseEntity<BookIssueResponse> returnBook(
@@ -59,11 +64,33 @@ public class BookIssueController {
 
     @Operation(
             summary = "Get all book issues",
-            description = "Retrieves every book issue record."
+            description = "Retrieves book issue records, optionally filtered by status."
     )
     @GetMapping
-    public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(){
-        List<BookIssueResponse> response = bookIssueService.getAllBookIssues();
+    public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(
+            @RequestParam(required = false) IssueStatus status
+    ){
+        List<BookIssueResponse> response = (status == null)
+                ? bookIssueService.getAllBookIssues()
+                : bookIssueService.getBookIssuesByStatus(status);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Get overdue book issues",
+            description = "Retrieves a paginated list of active overdue book issues ordered by due date ascending."
+    )
+    @GetMapping("/overdue")
+    public ResponseEntity<BookIssuePageResponse> getOverdueBookIssues(
+            @PageableDefault(
+                    size = 20,
+                    sort = "dueDate",
+                    direction = Sort.Direction.ASC
+            )
+            Pageable pageable
+    ){
+        BookIssuePageResponse response = bookIssueService.getOverdueBookIssues(pageable);
 
         return ResponseEntity.ok(response);
     }

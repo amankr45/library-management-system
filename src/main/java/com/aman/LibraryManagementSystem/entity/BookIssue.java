@@ -3,6 +3,8 @@ package com.aman.LibraryManagementSystem.entity;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 
@@ -40,6 +42,15 @@ public class BookIssue {
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
+    @Column(name = "overdue_days", nullable = false)
+    private int overdueDays = 0;
+
+    @Column(name = "fine_amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+    @Column(name = "fine_paid", nullable = false)
+    private boolean finePaid = false;
+
     protected BookIssue(){
     }
 
@@ -57,6 +68,9 @@ public class BookIssue {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
+        this.overdueDays = 0;
+        this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        this.finePaid = false;
     }
 
     public Long getId() {
@@ -87,11 +101,35 @@ public class BookIssue {
         return issueStatus;
     }
 
+    public int getOverdueDays() {
+        return overdueDays;
+    }
+
+    public BigDecimal getFineAmount() {
+        return fineAmount;
+    }
+
+    public boolean isFinePaid() {
+        return finePaid;
+    }
+
     public void setReturnDate(LocalDate returnDate) {
         this.returnDate = returnDate;
     }
 
     public void setIssueStatus(IssueStatus issueStatus) {
         this.issueStatus = issueStatus;
+    }
+
+    public void setOverdueDays(int overdueDays) {
+        this.overdueDays = overdueDays;
+    }
+
+    public void setFineAmount(BigDecimal fineAmount) {
+        this.fineAmount = fineAmount;
+    }
+
+    public void setFinePaid(boolean finePaid) {
+        this.finePaid = finePaid;
     }
 }
