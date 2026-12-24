@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.aman.LibraryManagementSystem.TestcontainersConfiguration;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(TestcontainersConfiguration.class)
 class MemberRepositoryTest {
 
     @Autowired private MemberRepository memberRepository;

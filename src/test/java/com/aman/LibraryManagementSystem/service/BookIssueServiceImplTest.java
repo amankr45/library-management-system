@@ -397,7 +397,7 @@ class BookIssueServiceImplTest {
 
         // Assert
         assertEquals(2, result.getContent().size());
-        assertSame(response1, result.getContent().get(0));
+        assertSame(response1, result.getContent().getFirst());
         assertSame(response2, result.getContent().get(1));
         assertEquals(2L, result.getTotalElements());
 

@@ -1,8 +1,10 @@
 package com.aman.LibraryManagementSystem.exception;
 
-public class ResourceInUseException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+public class ResourceInUseException extends DomainException {
 
     public ResourceInUseException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, message);
     }
 }

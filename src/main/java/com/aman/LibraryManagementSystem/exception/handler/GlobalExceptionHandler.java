@@ -46,95 +46,12 @@ public class GlobalExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(BookNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookNotFoundException(
-            BookNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(DuplicateBookException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBookException(
-            DuplicateBookException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(DuplicateMemberException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateMemberException(
-            DuplicateMemberException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(MemberNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleMemberNotFoundException(
-            MemberNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(BookIssueNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookIssueNotFound(
-            BookIssueNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(BookAlreadyIssuedException.class)
-    public ResponseEntity<ErrorResponse> handleBookAlreadyIssued(
-            BookAlreadyIssuedException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(BookAlreadyReturnedException.class)
-    public ResponseEntity<ErrorResponse> handleBookAlreadyReturned(
-            BookAlreadyReturnedException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(MemberNotActiveException.class)
-    public ResponseEntity<ErrorResponse> handleMemberNotActive(
-            MemberNotActiveException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(BorrowingLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handleBorrowingLimitExceeded(
-            BorrowingLimitExceededException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(RenewalNotAllowedException.class)
-    public ResponseEntity<ErrorResponse> handleRenewalNotAllowed(
-            RenewalNotAllowedException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(CirculationPolicyNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleCirculationPolicyNotFound(
-            CirculationPolicyNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(FineNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleFineNotFound(
-            FineNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(FineAlreadySettledException.class)
-    public ResponseEntity<ErrorResponse> handleFineAlreadySettled(
-            FineAlreadySettledException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
+    @ExceptionHandler(DomainException.class)
+    public ResponseEntity<ErrorResponse> handleDomainException(
+            DomainException exception, HttpServletRequest request) {
+        HttpStatus status = exception.getStatus();
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
     @ExceptionHandler(BookCopyNotFoundException.class)
@@ -247,13 +164,6 @@ public class GlobalExceptionHandler {
                 .body(buildErrorResponse(HttpStatus.UNAUTHORIZED, exception.getMessage(), request));
     }
 
-    @ExceptionHandler(ResourceInUseException.class)
-    public ResponseEntity<ErrorResponse> handleResourceInUseException(
-            ResourceInUseException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException(
             HttpMessageNotReadableException exception, HttpServletRequest request) {
@@ -326,6 +236,12 @@ public class GlobalExceptionHandler {
                                 HttpStatus.INTERNAL_SERVER_ERROR,
                                 "An unexpected error occurred. Please try again later.",
                                 request));
+    }
+
+    private ResponseEntity<ErrorResponse> buildErrorResponseEntity(
+            HttpStatus status, Exception exception, HttpServletRequest request) {
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
     private ErrorResponse buildErrorResponse(
