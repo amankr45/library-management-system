@@ -5,6 +5,7 @@ import com.aman.LibraryManagementSystem.enums.BookStatus;
 import jakarta.persistence.*;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 @Entity
@@ -64,6 +65,14 @@ public class Book {
             fetch = FetchType.LAZY
     )
     private List<BookIssue> bookIssues = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "book",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private List<BookCopy> copies = new ArrayList<>();
 
     protected Book() {
     }
@@ -135,13 +144,50 @@ public class Book {
         this.status = status;
     }
 
-    public List<BookIssue> getBookIssues(){
-        return bookIssues;
+    public List<BookCopy> getCopies() {
+        return copies;
     }
 
-    // Relationship helper method
-    public void addBookIssue(BookIssue bookIssue){
-        bookIssues.add(bookIssue);
+    public void addCopy(BookCopy copy) {
+        copies.add(copy);
+        copy.setBook(this);
+    }
+
+    public static BookStatus deriveStatus(Collection<BookCopy> copies, BookStatus fallbackStatus) {
+        if (copies == null || copies.isEmpty()) {
+            return fallbackStatus != null ? fallbackStatus : BookStatus.AVAILABLE;
+        }
+        boolean hasIssued = false;
+        boolean hasReserved = false;
+        boolean hasDamaged = false;
+        boolean hasLost = false;
+        for (BookCopy copy : copies) {
+            if (copy.getStatus() == BookStatus.AVAILABLE) {
+                return BookStatus.AVAILABLE;
+            }
+            if (copy.getStatus() == BookStatus.ISSUED) {
+                hasIssued = true;
+            } else if (copy.getStatus() == BookStatus.RESERVED) {
+                hasReserved = true;
+            } else if (copy.getStatus() == BookStatus.DAMAGED) {
+                hasDamaged = true;
+            } else if (copy.getStatus() == BookStatus.LOST) {
+                hasLost = true;
+            }
+        }
+        if (hasIssued) {
+            return BookStatus.ISSUED;
+        }
+        if (hasReserved) {
+            return BookStatus.RESERVED;
+        }
+        if (hasDamaged) {
+            return BookStatus.DAMAGED;
+        }
+        if (hasLost) {
+            return BookStatus.LOST;
+        }
+        return fallbackStatus != null ? fallbackStatus : BookStatus.AVAILABLE;
     }
 
     @Override
