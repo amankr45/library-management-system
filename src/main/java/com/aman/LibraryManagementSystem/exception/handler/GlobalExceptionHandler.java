@@ -21,118 +21,38 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(BookNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookNotFoundException(
-            BookNotFoundException exception,
+    @ExceptionHandler({
+            BookNotFoundException.class,
+            MemberNotFoundException.class,
+            BookIssueNotFoundException.class
+    })
+    public ResponseEntity<ErrorResponse> handleNotFoundException(
+            RuntimeException exception,
             HttpServletRequest request
     ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.NOT_FOUND,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+        return buildErrorResponseEntity(
+                HttpStatus.NOT_FOUND,
+                exception,
+                request
+        );
     }
 
-    @ExceptionHandler(DuplicateBookException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBookException(
-            DuplicateBookException exception,
+    @ExceptionHandler({
+            DuplicateBookException.class,
+            DuplicateMemberException.class,
+            BookAlreadyIssuedException.class,
+            BookAlreadyReturnedException.class
+    })
+    public ResponseEntity<ErrorResponse> handleConflictException(
+            RuntimeException exception,
             HttpServletRequest request
     ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+        return buildErrorResponseEntity(
+                HttpStatus.CONFLICT,
+                exception,
+                request
+        );
     }
-
-    @ExceptionHandler(DuplicateMemberException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateMemberException(
-            DuplicateMemberException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(MemberNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleMemberNotFoundException(
-            MemberNotFoundException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.NOT_FOUND,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(BookIssueNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookIssueNotFound(
-            BookIssueNotFoundException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.NOT_FOUND,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(BookAlreadyIssuedException.class)
-    public ResponseEntity<ErrorResponse> handleBookAlreadyIssued(
-            BookAlreadyIssuedException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
-    @ExceptionHandler(BookAlreadyReturnedException.class)
-    public ResponseEntity<ErrorResponse> handleBookAlreadyReturned(
-            BookAlreadyReturnedException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
-    }
-
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(
@@ -172,6 +92,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .badRequest()
                 .body(response);
+    }
+
+    private ResponseEntity<ErrorResponse> buildErrorResponseEntity(
+            HttpStatus status,
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(status)
+                .body(
+                        buildErrorResponse(
+                                status,
+                                exception.getMessage(),
+                                request
+                        )
+                );
     }
 
     private ErrorResponse buildErrorResponse(
