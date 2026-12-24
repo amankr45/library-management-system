@@ -1,5 +1,8 @@
 package com.aman.LibraryManagementSystem.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -12,6 +15,7 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.MemberServiceImpl;
 import com.aman.LibraryManagementSystem.util.CursorCodec;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,25 +23,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class MemberServiceImplTest {
 
-    @Mock
-    private MemberRepository memberRepository;
+    @Mock private MemberRepository memberRepository;
 
-    @Mock
-    private BookIssueRepository bookIssueRepository;
+    @Mock private BookIssueRepository bookIssueRepository;
 
-    @Mock
-    private MemberMapper memberMapper;
+    @Mock private MemberMapper memberMapper;
 
-    @InjectMocks
-    private MemberServiceImpl memberService;
+    @InjectMocks private MemberServiceImpl memberService;
 
     @Test
     void shouldReturnFirstPageWithNextCursorWhenMoreRowsExist() {
@@ -71,8 +66,7 @@ class MemberServiceImplTest {
         Member member3 = mock(Member.class);
         MemberResponse response3 = mock(MemberResponse.class);
 
-        when(memberRepository.findNextPage(2L, PageRequest.of(0, 3)))
-                .thenReturn(List.of(member3));
+        when(memberRepository.findNextPage(2L, PageRequest.of(0, 3))).thenReturn(List.of(member3));
         when(memberMapper.toResponse(member3)).thenReturn(response3);
 
         CursorPageResponse<MemberResponse> page = memberService.getAllMembers(cursor, 2);
@@ -108,12 +102,10 @@ class MemberServiceImplTest {
     void shouldRejectInvalidCursorAndInvalidLimitWithoutQueryingRepository() {
         assertThrows(
                 InvalidCursorException.class,
-                () -> memberService.getAllMembers("invalid-cursor!", 10)
-        );
+                () -> memberService.getAllMembers("invalid-cursor!", 10));
         assertThrows(
                 InvalidPaginationParameterException.class,
-                () -> memberService.getAllMembers(null, 0)
-        );
+                () -> memberService.getAllMembers(null, 0));
 
         verifyNoInteractions(memberRepository, memberMapper);
     }
@@ -125,10 +117,7 @@ class MemberServiceImplTest {
         when(memberRepository.existsById(memberId)).thenReturn(true);
         when(bookIssueRepository.existsByMemberId(memberId)).thenReturn(true);
 
-        assertThrows(
-                ResourceInUseException.class,
-                () -> memberService.deleteMember(memberId)
-        );
+        assertThrows(ResourceInUseException.class, () -> memberService.deleteMember(memberId));
 
         verify(bookIssueRepository).existsByMemberId(memberId);
         verify(memberRepository, never()).deleteById(any());
@@ -153,10 +142,7 @@ class MemberServiceImplTest {
 
         when(memberRepository.existsById(memberId)).thenReturn(false);
 
-        assertThrows(
-                MemberNotFoundException.class,
-                () -> memberService.deleteMember(memberId)
-        );
+        assertThrows(MemberNotFoundException.class, () -> memberService.deleteMember(memberId));
 
         verifyNoInteractions(bookIssueRepository);
         verify(memberRepository, never()).deleteById(any());

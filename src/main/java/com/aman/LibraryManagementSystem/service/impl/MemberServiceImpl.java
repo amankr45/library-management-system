@@ -13,12 +13,11 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import com.aman.LibraryManagementSystem.util.CursorCodec;
+import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 public class MemberServiceImpl implements MemberService {
@@ -30,15 +29,14 @@ public class MemberServiceImpl implements MemberService {
     public MemberServiceImpl(
             MemberRepository memberRepository,
             BookIssueRepository bookIssueRepository,
-            MemberMapper memberMapper
-    ) {
+            MemberMapper memberMapper) {
         this.memberRepository = memberRepository;
         this.bookIssueRepository = bookIssueRepository;
         this.memberMapper = memberMapper;
     }
 
     @Override
-    public MemberResponse createMember(MemberRequest request){
+    public MemberResponse createMember(MemberRequest request) {
         if (memberRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateMemberException(request.getEmail());
         }
@@ -52,8 +50,8 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public MemberResponse getMemberById(Long id) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
         return memberMapper.toResponse(member);
     }
 
@@ -64,15 +62,14 @@ public class MemberServiceImpl implements MemberService {
         Long cursorId = cursor == null ? null : CursorCodec.decodeMemberCursor(cursor);
 
         Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
-        List<Member> fetched = cursorId == null
-                ? memberRepository.findFirstPage(fetchLimit)
-                : memberRepository.findNextPage(cursorId, fetchLimit);
+        List<Member> fetched =
+                cursorId == null
+                        ? memberRepository.findFirstPage(fetchLimit)
+                        : memberRepository.findNextPage(cursorId, fetchLimit);
 
         boolean hasNext = fetched.size() > effectiveLimit;
         List<Member> pageItems = hasNext ? fetched.subList(0, effectiveLimit) : fetched;
-        List<MemberResponse> content = pageItems.stream()
-                .map(memberMapper::toResponse)
-                .toList();
+        List<MemberResponse> content = pageItems.stream().map(memberMapper::toResponse).toList();
 
         String nextCursor = null;
         if (hasNext && !pageItems.isEmpty()) {
@@ -80,18 +77,13 @@ public class MemberServiceImpl implements MemberService {
             nextCursor = CursorCodec.encodeMemberCursor(lastItem.getId());
         }
 
-        return new CursorPageResponse<>(
-                content,
-                content.size(),
-                hasNext,
-                nextCursor
-        );
+        return new CursorPageResponse<>(content, content.size(), hasNext, nextCursor);
     }
 
     @Override
     public MemberResponse updateMember(Long id, MemberRequest request) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
 
         if (!member.getEmail().equals(request.getEmail())
                 && memberRepository.existsByEmail(request.getEmail())) {
@@ -106,8 +98,8 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public MemberResponse updateMemberStatus(Long id, MemberStatus status) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
 
         member.setStatus(status);
         Member updatedMember = memberRepository.save(member);
@@ -117,13 +109,14 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public void deleteMember(Long id) {
-        if(!memberRepository.existsById(id)){
+        if (!memberRepository.existsById(id)) {
             throw new MemberNotFoundException(id);
         }
         if (bookIssueRepository.existsByMemberId(id)) {
             throw new ResourceInUseException(
-                    "Cannot delete member with id " + id + " because they have existing issue records."
-            );
+                    "Cannot delete member with id "
+                            + id
+                            + " because they have existing issue records.");
         }
         memberRepository.deleteById(id);
     }

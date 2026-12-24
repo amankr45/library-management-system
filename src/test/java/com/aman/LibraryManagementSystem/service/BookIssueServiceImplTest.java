@@ -1,5 +1,8 @@
 package com.aman.LibraryManagementSystem.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 import com.aman.LibraryManagementSystem.config.CirculationProperties;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
@@ -8,7 +11,6 @@ import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
-import com.aman.LibraryManagementSystem.entity.CirculationPolicy;
 import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
@@ -31,11 +33,17 @@ import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
-import com.aman.LibraryManagementSystem.repository.CirculationPolicyRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookIssueServiceImpl;
 import com.aman.LibraryManagementSystem.util.CursorCodec;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,40 +57,20 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
-import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class BookIssueServiceImplTest {
 
-    @Mock
-    private BookIssueRepository bookIssueRepository;
+    @Mock private BookIssueRepository bookIssueRepository;
 
-    @Mock
-    private BookRepository bookRepository;
+    @Mock private BookRepository bookRepository;
 
-    @Mock
-    private BookCopyRepository bookCopyRepository;
+    @Mock private BookCopyRepository bookCopyRepository;
 
-    @Mock
-    private MemberRepository memberRepository;
+    @Mock private MemberRepository memberRepository;
 
-    @Mock
-    private CirculationPolicyRepository circulationPolicyRepository;
+    @Mock private FineRepository fineRepository;
 
-    @Mock
-    private FineRepository fineRepository;
-
-    @Mock
-    private BookIssueMapper bookIssueMapper;
+    @Mock private BookIssueMapper bookIssueMapper;
 
     private CirculationProperties circulationProperties;
     private FineCalculator fineCalculator;
@@ -96,21 +84,17 @@ class BookIssueServiceImplTest {
         circulationProperties.getFine().setGracePeriodDays(0);
         circulationProperties.getFine().setMaxCap(new BigDecimal("50.00"));
         fineCalculator = new FineCalculator(circulationProperties);
-        fixedClock = Clock.fixed(
-                Instant.parse("2026-08-20T12:00:00Z"),
-                ZoneId.of("UTC")
-        );
-        bookIssueService = new BookIssueServiceImpl(
-                bookIssueRepository,
-                bookRepository,
-                bookCopyRepository,
-                memberRepository,
-                circulationPolicyRepository,
-                fineRepository,
-                bookIssueMapper,
-                fineCalculator,
-                fixedClock
-        );
+        fixedClock = Clock.fixed(Instant.parse("2026-08-20T12:00:00Z"), ZoneId.of("UTC"));
+        bookIssueService =
+                new BookIssueServiceImpl(
+                        bookIssueRepository,
+                        bookRepository,
+                        bookCopyRepository,
+                        memberRepository,
+                        fineRepository,
+                        bookIssueMapper,
+                        fineCalculator,
+                        fixedClock);
     }
 
     // ============================================================
@@ -124,10 +108,7 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
         BookCopy copy = mock(BookCopy.class);
@@ -135,87 +116,67 @@ class BookIssueServiceImplTest {
         BookIssue bookIssue = mock(BookIssue.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(bookCopyRepository.findByBookIdAndStatusForUpdate(eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
                 .thenReturn(List.of(copy));
 
         when(book.getId()).thenReturn(bookId);
         when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId))
-                .thenReturn(List.of(copy));
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
 
-        when(member.getStatus())
-                .thenReturn(MemberStatus.ACTIVE);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
 
-        when(member.getMembershipType())
-                .thenReturn(MembershipType.STUDENT);
-
-        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
-                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
 
         when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
-                eq(memberId),
-                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
-        )).thenReturn(0L);
+                        eq(memberId), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(0L);
 
-        when(
-                bookIssueMapper.toEntity(
-                        eq(request),
+        when(bookIssueMapper.toEntity(
                         eq(book),
                         eq(copy),
                         eq(member),
                         any(LocalDate.class),
                         any(LocalDate.class),
-                        eq(IssueStatus.ISSUED)
-                )
-        ).thenReturn(bookIssue);
-
-        when(bookIssueRepository.save(bookIssue))
+                        eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response);
 
         // Act
-        BookIssueResponse result =
-                bookIssueService.issueBook(request);
+        BookIssueResponse result = bookIssueService.issueBook(request);
 
         // Assert
         assertSame(response, result);
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verify(copy)
-                .setStatus(BookStatus.ISSUED);
+        verify(copy).setStatus(BookStatus.ISSUED);
 
-        verify(bookCopyRepository)
-                .save(copy);
+        verify(bookCopyRepository).save(copy);
 
-        verify(book)
-                .setStatus(BookStatus.ISSUED);
+        verify(book).setStatus(BookStatus.ISSUED);
 
         verify(bookIssueMapper)
                 .toEntity(
-                        eq(request),
                         eq(book),
                         eq(copy),
                         eq(member),
                         any(LocalDate.class),
                         any(LocalDate.class),
-                        eq(IssueStatus.ISSUED)
-                );
+                        eq(IssueStatus.ISSUED));
 
-        verify(bookIssueRepository)
-                .save(bookIssue);
+        verify(bookIssueRepository).save(bookIssue);
 
         verify(bookIssueMapper)
                 .toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull());
@@ -228,28 +189,16 @@ class BookIssueServiceImplTest {
         Long bookId = 999L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.empty());
+        when(bookRepository.findById(bookId)).thenReturn(Optional.empty());
 
         // Act & Assert
-        assertThrows(
-                BookNotFoundException.class,
-                () -> bookIssueService.issueBook(request)
-        );
+        assertThrows(BookNotFoundException.class, () -> bookIssueService.issueBook(request));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verifyNoInteractions(
-                memberRepository,
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(memberRepository, bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -259,35 +208,22 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 999L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.empty());
+        when(memberRepository.findById(memberId)).thenReturn(Optional.empty());
 
         // Act & Assert
-        assertThrows(
-                MemberNotFoundException.class,
-                () -> bookIssueService.issueBook(request)
-        );
+        assertThrows(MemberNotFoundException.class, () -> bookIssueService.issueBook(request));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -296,41 +232,30 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
         Member member = mock(Member.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(bookCopyRepository.findByBookIdAndStatusForUpdate(eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
                 .thenReturn(List.of());
 
-        assertThrows(
-                BookAlreadyIssuedException.class,
-                () -> bookIssueService.issueBook(request)
-        );
+        assertThrows(BookAlreadyIssuedException.class, () -> bookIssueService.issueBook(request));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
         verify(bookCopyRepository)
-                .findByBookIdAndStatusForUpdate(eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class));
+                .findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class));
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     // ============================================================
@@ -347,48 +272,37 @@ class BookIssueServiceImplTest {
         Book book = mock(Book.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssue.getIssueStatus())
-                .thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
 
-        when(bookIssue.getBook())
-                .thenReturn(book);
+        when(bookIssue.getBook()).thenReturn(book);
 
-        when(bookIssueRepository.save(bookIssue))
-                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response);
 
         // Act
-        BookIssueResponse result =
-                bookIssueService.returnBook(issueId);
+        BookIssueResponse result = bookIssueService.returnBook(issueId);
 
         // Assert
         assertSame(response, result);
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verify(bookIssue)
-                .getIssueStatus();
+        verify(bookIssue).getIssueStatus();
 
-        verify(bookIssue)
-                .setReturnDate(any(LocalDate.class));
+        verify(bookIssue).setReturnDate(any(LocalDate.class));
 
-        verify(bookIssue)
-                .setIssueStatus(IssueStatus.RETURNED);
+        verify(bookIssue).setIssueStatus(IssueStatus.RETURNED);
 
-        verify(bookIssue)
-                .getBook();
+        verify(bookIssue).getBook();
 
-        verify(book)
-                .setStatus(BookStatus.AVAILABLE);
+        verify(book).setStatus(BookStatus.AVAILABLE);
 
-        verify(bookIssueRepository)
-                .save(bookIssue);
+        verify(bookIssueRepository).save(bookIssue);
 
         verify(bookIssueMapper)
                 .toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull());
@@ -400,21 +314,14 @@ class BookIssueServiceImplTest {
         // Arrange
         Long issueId = 999L;
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.empty());
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.empty());
 
         // Act & Assert
-        assertThrows(
-                BookIssueNotFoundException.class,
-                () -> bookIssueService.returnBook(issueId)
-        );
+        assertThrows(BookIssueNotFoundException.class, () -> bookIssueService.returnBook(issueId));
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -423,21 +330,15 @@ class BookIssueServiceImplTest {
         // Arrange
         Long issueId = 999L;
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.empty());
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
-                BookIssueNotFoundException.class,
-                () -> bookIssueService.getBookIssueById(issueId)
-        );
+                BookIssueNotFoundException.class, () -> bookIssueService.getBookIssueById(issueId));
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -448,29 +349,21 @@ class BookIssueServiceImplTest {
 
         BookIssue bookIssue = mock(BookIssue.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssue.getIssueStatus())
-                .thenReturn(IssueStatus.RETURNED);
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.RETURNED);
 
         // Act & Assert
         assertThrows(
-                BookAlreadyReturnedException.class,
-                () -> bookIssueService.returnBook(issueId)
-        );
+                BookAlreadyReturnedException.class, () -> bookIssueService.returnBook(issueId));
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verify(bookIssue)
-                .getIssueStatus();
+        verify(bookIssue).getIssueStatus();
 
         verifyNoMoreInteractions(bookIssue);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     // ============================================================
@@ -490,8 +383,7 @@ class BookIssueServiceImplTest {
         Pageable pageable = PageRequest.of(0, 20);
         Page<BookIssue> page = new PageImpl<>(List.of(issue1, issue2), pageable, 2);
 
-        when(bookIssueRepository.findAll(any(Specification.class), eq(pageable)))
-                .thenReturn(page);
+        when(bookIssueRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
 
         when(bookIssueMapper.toResponse(eq(issue1), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response1);
@@ -509,8 +401,7 @@ class BookIssueServiceImplTest {
         assertSame(response2, result.getContent().get(1));
         assertEquals(2L, result.getTotalElements());
 
-        verify(bookIssueRepository)
-                .findAll(any(Specification.class), eq(pageable));
+        verify(bookIssueRepository).findAll(any(Specification.class), eq(pageable));
     }
 
     @Test
@@ -536,8 +427,7 @@ class BookIssueServiceImplTest {
         assertSame(response1, result.getContent().get(0));
         assertSame(response2, result.getContent().get(1));
 
-        verify(bookIssueRepository)
-                .findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
+        verify(bookIssueRepository).findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
     }
 
     @Test
@@ -560,15 +450,11 @@ class BookIssueServiceImplTest {
         when(bookIssueMapper.toResponse(eq(issue2), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response2);
 
-        CursorPageResponse<BookIssueResponse> page =
-                bookIssueService.getAllBookIssues(null, 2);
+        CursorPageResponse<BookIssueResponse> page = bookIssueService.getAllBookIssues(null, 2);
 
         assertEquals(2, page.getSize());
         assertTrue(page.isHasNext());
-        assertEquals(
-                CursorCodec.encodeBookIssueCursor(sameDate, 15L),
-                page.getNextCursor()
-        );
+        assertEquals(CursorCodec.encodeBookIssueCursor(sameDate, 15L), page.getNextCursor());
         verify(bookIssueMapper, never()).toResponse(eq(issue3), any(), any(), any());
     }
 
@@ -578,41 +464,35 @@ class BookIssueServiceImplTest {
         String cursor = CursorCodec.encodeBookIssueCursor(cursorDate, 15L);
 
         when(bookIssueRepository.findNextPage(
-                cursorDate,
-                15L,
-                PageRequest.of(0, CursorCodec.MAX_LIMIT + 1)
-        )).thenReturn(List.of());
+                        cursorDate, 15L, PageRequest.of(0, CursorCodec.MAX_LIMIT + 1)))
+                .thenReturn(List.of());
 
-        CursorPageResponse<BookIssueResponse> page =
-                bookIssueService.getAllBookIssues(cursor, 999);
+        CursorPageResponse<BookIssueResponse> page = bookIssueService.getAllBookIssues(cursor, 999);
 
         assertTrue(page.getContent().isEmpty());
         assertFalse(page.isHasNext());
         assertNull(page.getNextCursor());
 
-        verify(bookIssueRepository).findNextPage(
-                cursorDate,
-                15L,
-                PageRequest.of(0, CursorCodec.MAX_LIMIT + 1)
-        );
+        verify(bookIssueRepository)
+                .findNextPage(cursorDate, 15L, PageRequest.of(0, CursorCodec.MAX_LIMIT + 1));
     }
 
     @Test
     void shouldRejectInvalidCursorAndInvalidLimitWithoutQueryingRepositories() {
         assertThrows(
                 InvalidCursorException.class,
-                () -> bookIssueService.getAllBookIssues("invalid!", 10)
-        );
+                () -> bookIssueService.getAllBookIssues("invalid!", 10));
         assertThrows(
                 InvalidCursorException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(1L, CursorCodec.encodeMemberCursor(1L), 10)
-        );
+                () ->
+                        bookIssueService.getBookIssueHistoryByMember(
+                                1L, CursorCodec.encodeMemberCursor(1L), 10));
         assertThrows(
                 InvalidPaginationParameterException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(101L, null, 0)
-        );
+                () -> bookIssueService.getBookIssueHistoryByBook(101L, null, 0));
 
-        verifyNoInteractions(bookIssueRepository, memberRepository, bookRepository, bookIssueMapper);
+        verifyNoInteractions(
+                bookIssueRepository, memberRepository, bookRepository, bookIssueMapper);
     }
 
     @Test
@@ -624,21 +504,19 @@ class BookIssueServiceImplTest {
         BookIssue bookIssue = mock(BookIssue.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response);
 
         // Act
-        BookIssueResponse result =
-                bookIssueService.getBookIssueById(issueId);
+        BookIssueResponse result = bookIssueService.getBookIssueById(issueId);
 
         // Assert
         assertSame(response, result);
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
         verify(bookIssueMapper)
                 .toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull());
@@ -657,13 +535,11 @@ class BookIssueServiceImplTest {
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(
-                bookIssueRepository
-                        .findMemberHistoryFirstPage(memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1))
-        ).thenReturn(List.of(issue1, issue2));
+        when(bookIssueRepository.findMemberHistoryFirstPage(
+                        memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1)))
+                .thenReturn(List.of(issue1, issue2));
 
         when(bookIssueMapper.toResponse(eq(issue1), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response1);
@@ -682,11 +558,11 @@ class BookIssueServiceImplTest {
         assertSame(response1, result.getContent().get(0));
         assertSame(response2, result.getContent().get(1));
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
         verify(bookIssueRepository)
-                .findMemberHistoryFirstPage(memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
+                .findMemberHistoryFirstPage(
+                        memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
 
         verify(bookIssueMapper)
                 .toResponse(eq(issue1), eq(0L), eq(new BigDecimal("0.00")), isNull());
@@ -708,13 +584,11 @@ class BookIssueServiceImplTest {
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(
-                bookIssueRepository
-                        .findBookHistoryFirstPage(bookId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1))
-        ).thenReturn(List.of(issue1, issue2));
+        when(bookIssueRepository.findBookHistoryFirstPage(
+                        bookId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1)))
+                .thenReturn(List.of(issue1, issue2));
 
         when(bookIssueMapper.toResponse(eq(issue1), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response1);
@@ -733,8 +607,7 @@ class BookIssueServiceImplTest {
         assertSame(response1, result.getContent().get(0));
         assertSame(response2, result.getContent().get(1));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
         verify(bookIssueRepository)
                 .findBookHistoryFirstPage(bookId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
@@ -752,22 +625,16 @@ class BookIssueServiceImplTest {
         // Arrange
         Long memberId = 999L;
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.empty());
+        when(memberRepository.findById(memberId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 MemberNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(memberId, null, null)
-        );
+                () -> bookIssueService.getBookIssueHistoryByMember(memberId, null, null));
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -776,22 +643,16 @@ class BookIssueServiceImplTest {
         // Arrange
         Long bookId = 999L;
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.empty());
+        when(bookRepository.findById(bookId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 BookNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(bookId, null, null)
-        );
+                () -> bookIssueService.getBookIssueHistoryByBook(bookId, null, null));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -811,12 +672,9 @@ class BookIssueServiceImplTest {
         assertTrue(result.getContent().isEmpty());
         assertEquals(0L, result.getTotalElements());
 
-        verify(bookIssueRepository)
-                .findAll(any(Specification.class), eq(pageable));
+        verify(bookIssueRepository).findAll(any(Specification.class), eq(pageable));
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -833,8 +691,7 @@ class BookIssueServiceImplTest {
         assertFalse(result.isHasNext());
         assertNull(result.getNextCursor());
 
-        verify(bookIssueRepository)
-                .findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
+        verify(bookIssueRepository).findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
         verifyNoInteractions(bookIssueMapper);
     }
 
@@ -846,13 +703,11 @@ class BookIssueServiceImplTest {
 
         Member member = mock(Member.class);
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(
-                bookIssueRepository
-                        .findMemberHistoryFirstPage(memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1))
-        ).thenReturn(List.of());
+        when(bookIssueRepository.findMemberHistoryFirstPage(
+                        memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1)))
+                .thenReturn(List.of());
 
         // Act
         CursorPageResponse<BookIssueResponse> result =
@@ -865,15 +720,13 @@ class BookIssueServiceImplTest {
         assertFalse(result.isHasNext());
         assertNull(result.getNextCursor());
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
         verify(bookIssueRepository)
-                .findMemberHistoryFirstPage(memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
+                .findMemberHistoryFirstPage(
+                        memberId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -884,13 +737,11 @@ class BookIssueServiceImplTest {
 
         Book book = mock(Book.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(
-                bookIssueRepository
-                        .findBookHistoryFirstPage(bookId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1))
-        ).thenReturn(List.of());
+        when(bookIssueRepository.findBookHistoryFirstPage(
+                        bookId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1)))
+                .thenReturn(List.of());
 
         // Act
         CursorPageResponse<BookIssueResponse> result =
@@ -903,15 +754,12 @@ class BookIssueServiceImplTest {
         assertFalse(result.isHasNext());
         assertNull(result.getNextCursor());
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
         verify(bookIssueRepository)
                 .findBookHistoryFirstPage(bookId, PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -920,22 +768,16 @@ class BookIssueServiceImplTest {
         // Arrange
         Long memberId = 999L;
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.empty());
+        when(memberRepository.findById(memberId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 MemberNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(memberId, null, null)
-        );
+                () -> bookIssueService.getBookIssueHistoryByMember(memberId, null, null));
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -944,22 +786,16 @@ class BookIssueServiceImplTest {
         // Arrange
         Long bookId = 999L;
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.empty());
+        when(bookRepository.findById(bookId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 BookNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(bookId, null, null)
-        );
+                () -> bookIssueService.getBookIssueHistoryByBook(bookId, null, null));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -969,10 +805,7 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
         BookCopy copy = mock(BookCopy.class);
@@ -980,50 +813,39 @@ class BookIssueServiceImplTest {
         BookIssue bookIssue = mock(BookIssue.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(bookCopyRepository.findByBookIdAndStatusForUpdate(eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
                 .thenReturn(List.of(copy));
 
         when(book.getId()).thenReturn(bookId);
         when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId))
-                .thenReturn(List.of(copy));
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
 
-        when(member.getStatus())
-                .thenReturn(MemberStatus.ACTIVE);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
 
-        when(member.getMembershipType())
-                .thenReturn(MembershipType.STUDENT);
-
-        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
-                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
 
         when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
-                eq(memberId),
-                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
-        )).thenReturn(0L);
+                        eq(memberId), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(0L);
 
-        when(
-                bookIssueMapper.toEntity(
-                        eq(request),
+        when(bookIssueMapper.toEntity(
                         eq(book),
                         eq(copy),
                         eq(member),
                         any(LocalDate.class),
                         any(LocalDate.class),
-                        eq(IssueStatus.ISSUED)
-                )
-        ).thenReturn(bookIssue);
-
-        when(bookIssueRepository.save(bookIssue))
+                        eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response);
 
         // Act
@@ -1031,15 +853,14 @@ class BookIssueServiceImplTest {
 
         // Assert
         LocalDate expectedToday = LocalDate.now(fixedClock);
-        verify(bookIssueMapper).toEntity(
-                eq(request),
-                eq(book),
-                eq(copy),
-                eq(member),
-                eq(expectedToday),
-                eq(expectedToday.plusDays(14)),
-                eq(IssueStatus.ISSUED)
-        );
+        verify(bookIssueMapper)
+                .toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        eq(expectedToday),
+                        eq(expectedToday.plusDays(14)),
+                        eq(IssueStatus.ISSUED));
     }
 
     @Test
@@ -1051,36 +872,29 @@ class BookIssueServiceImplTest {
         BookIssue bookIssue = mock(BookIssue.class);
         Book book = mock(Book.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssue.getIssueStatus())
-                .thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
 
-        when(bookIssue.getBook())
-                .thenReturn(book);
+        when(bookIssue.getBook()).thenReturn(book);
 
-        when(bookIssueRepository.save(bookIssue))
-                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(mock(BookIssueResponse.class));
 
         // Act
         bookIssueService.returnBook(issueId);
 
         // Assert
-        verify(bookIssue)
-                .setReturnDate(LocalDate.now(fixedClock));
+        verify(bookIssue).setReturnDate(LocalDate.now(fixedClock));
 
-        verify(bookIssue)
-                .setIssueStatus(IssueStatus.RETURNED);
+        verify(bookIssue).setIssueStatus(IssueStatus.RETURNED);
 
-        verify(book)
-                .setStatus(BookStatus.AVAILABLE);
+        verify(book).setStatus(BookStatus.AVAILABLE);
 
-        verify(bookIssueRepository)
-                .save(bookIssue);
+        verify(bookIssueRepository).save(bookIssue);
 
         verifyNoInteractions(fineRepository);
     }
@@ -1094,25 +908,25 @@ class BookIssueServiceImplTest {
         Long issueId = 5L;
         Book book = mock(Book.class);
         Member member = mock(Member.class);
-        BookIssue bookIssue = new BookIssue(
-                book,
-                member,
-                LocalDate.of(2026, 7, 25),
-                LocalDate.of(2026, 8, 8), // 12 days past due on 2026-08-20 -> 11 billable days -> $22 capped at $10
-                null,
-                IssueStatus.OVERDUE
-        );
+        BookIssue bookIssue =
+                new BookIssue(
+                        book,
+                        member,
+                        LocalDate.of(2026, 7, 25),
+                        LocalDate.of(
+                                2026, 8,
+                                8), // 12 days past due on 2026-08-20 -> 11 billable days -> $22
+                        // capped at $10
+                        null,
+                        IssueStatus.OVERDUE);
         BookIssueResponse expectedResponse = mock(BookIssueResponse.class);
 
         when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
         when(fineRepository.save(any(Fine.class))).thenAnswer(inv -> inv.getArgument(0));
         when(bookIssueMapper.toResponse(
-                eq(bookIssue),
-                eq(11L),
-                eq(new BigDecimal("10.00")),
-                eq(FineStatus.UNPAID)
-        )).thenReturn(expectedResponse);
+                        eq(bookIssue), eq(11L), eq(new BigDecimal("10.00")), eq(FineStatus.UNPAID)))
+                .thenReturn(expectedResponse);
 
         BookIssueResponse result = bookIssueService.returnBook(issueId);
 
@@ -1142,24 +956,21 @@ class BookIssueServiceImplTest {
         Long issueId = 6L;
         Book book = mock(Book.class);
         Member member = mock(Member.class);
-        BookIssue bookIssue = new BookIssue(
-                book,
-                member,
-                LocalDate.of(2026, 8, 4),
-                LocalDate.of(2026, 8, 18), // 2 days late <= 3 day grace period
-                null,
-                IssueStatus.OVERDUE
-        );
+        BookIssue bookIssue =
+                new BookIssue(
+                        book,
+                        member,
+                        LocalDate.of(2026, 8, 4),
+                        LocalDate.of(2026, 8, 18), // 2 days late <= 3 day grace period
+                        null,
+                        IssueStatus.OVERDUE);
         BookIssueResponse expectedResponse = mock(BookIssueResponse.class);
 
         when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
         when(bookIssueMapper.toResponse(
-                eq(bookIssue),
-                eq(0L),
-                eq(new BigDecimal("0.00")),
-                isNull()
-        )).thenReturn(expectedResponse);
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(expectedResponse);
 
         BookIssueResponse result = bookIssueService.returnBook(issueId);
 
@@ -1175,23 +986,23 @@ class BookIssueServiceImplTest {
         circulationProperties.getFine().setGracePeriodDays(0);
 
         Long issueId = 7L;
-        BookIssue activeOverdue = new BookIssue(
-                mock(Book.class),
-                mock(Member.class),
-                LocalDate.of(2026, 8, 2),
-                LocalDate.of(2026, 8, 16), // 4 days overdue on 2026-08-20 -> $6.00
-                null,
-                IssueStatus.OVERDUE
-        );
+        BookIssue activeOverdue =
+                new BookIssue(
+                        mock(Book.class),
+                        mock(Member.class),
+                        LocalDate.of(2026, 8, 2),
+                        LocalDate.of(2026, 8, 16), // 4 days overdue on 2026-08-20 -> $6.00
+                        null,
+                        IssueStatus.OVERDUE);
         BookIssueResponse expectedResponse = mock(BookIssueResponse.class);
 
         when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(activeOverdue));
         when(bookIssueMapper.toResponse(
-                eq(activeOverdue),
-                eq(4L),
-                eq(new BigDecimal("6.00")),
-                eq(FineStatus.UNPAID)
-        )).thenReturn(expectedResponse);
+                        eq(activeOverdue),
+                        eq(4L),
+                        eq(new BigDecimal("6.00")),
+                        eq(FineStatus.UNPAID)))
+                .thenReturn(expectedResponse);
 
         BookIssueResponse result = bookIssueService.getBookIssueById(issueId);
 
@@ -1230,22 +1041,22 @@ class BookIssueServiceImplTest {
 
         when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
         when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
-        when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId)).thenReturn(Optional.of(copy));
+        when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId))
+                .thenReturn(Optional.of(copy));
         when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
         when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
         when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
-        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
-                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
         when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
-                eq(memberId),
-                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
-        )).thenReturn(0L);
+                        eq(memberId), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(0L);
         when(book.getId()).thenReturn(bookId);
         when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
-        when(bookIssueMapper.toEntity(eq(request), eq(book), eq(copy), eq(member), any(), any(), eq(IssueStatus.ISSUED)))
+        when(bookIssueMapper.toEntity(
+                        eq(book), eq(copy), eq(member), any(), any(), eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
-        when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response);
 
         BookIssueResponse result = bookIssueService.issueBook(request);
@@ -1256,12 +1067,199 @@ class BookIssueServiceImplTest {
     }
 
     @Test
+    void shouldUseTierPolicyLoanDurationWhenIssuingBookToFaculty() {
+        Long bookId = 101L;
+        Long memberId = 2L;
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(book.getId()).thenReturn(bookId);
+        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.FACULTY);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(memberId), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(2L);
+        when(bookIssueMapper.toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        any(LocalDate.class),
+                        any(LocalDate.class),
+                        eq(IssueStatus.ISSUED)))
+                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        bookIssueService.issueBook(request);
+
+        LocalDate expectedToday = LocalDate.now(fixedClock);
+        verify(bookIssueMapper)
+                .toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        eq(expectedToday),
+                        eq(expectedToday.plusDays(30)),
+                        eq(IssueStatus.ISSUED));
+    }
+
+    @Test
+    void shouldUseTierPolicyLoanDurationWhenIssuingBookToStaff() {
+        Long bookId = 102L;
+        Long memberId = 3L;
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(book.getId()).thenReturn(bookId);
+        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STAFF);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(memberId), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(4L);
+        when(bookIssueMapper.toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        any(LocalDate.class),
+                        any(LocalDate.class),
+                        eq(IssueStatus.ISSUED)))
+                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        bookIssueService.issueBook(request);
+
+        LocalDate expectedToday = LocalDate.now(fixedClock);
+        verify(bookIssueMapper)
+                .toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        eq(expectedToday),
+                        eq(expectedToday.plusDays(21)),
+                        eq(IssueStatus.ISSUED));
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveExceptionWhenIssuingToSuspendedMember() {
+        BookIssueRequest request = new BookIssueRequest(101L, 1L);
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(101L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(101L), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.SUSPENDED);
+
+        assertThrows(MemberNotActiveException.class, () -> bookIssueService.issueBook(request));
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveExceptionWhenIssuingToInactiveMember() {
+        BookIssueRequest request = new BookIssueRequest(101L, 1L);
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(101L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(101L), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.INACTIVE);
+
+        assertThrows(MemberNotActiveException.class, () -> bookIssueService.issueBook(request));
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
+    }
+
+    @Test
+    void shouldThrowBorrowingLimitExceededExceptionWhenMemberAtMaxActiveLoans() {
+        BookIssueRequest request = new BookIssueRequest(101L, 1L);
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(101L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(101L), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(1L), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(3L);
+
+        assertThrows(
+                BorrowingLimitExceededException.class, () -> bookIssueService.issueBook(request));
+        verify(copy, never()).setStatus(BookStatus.ISSUED);
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowBorrowingLimitExceededExceptionWhenStaffAtMaxActiveLoans() {
+        BookIssueRequest request = new BookIssueRequest(101L, 3L);
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(101L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(3L)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(101L), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STAFF);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(3L), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(5L);
+
+        assertThrows(
+                BorrowingLimitExceededException.class, () -> bookIssueService.issueBook(request));
+        verify(copy, never()).setStatus(BookStatus.ISSUED);
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
     void shouldThrowBookCopyNotFoundWhenRequestedCopyDoesNotExist() {
         BookIssueRequest request = new BookIssueRequest(101L, 1L, 999L);
 
         when(bookRepository.findById(101L)).thenReturn(Optional.of(mock(Book.class)));
         when(memberRepository.findById(1L)).thenReturn(Optional.of(mock(Member.class)));
-        when(bookCopyRepository.findByIdAndBookIdForUpdate(999L, 101L)).thenReturn(Optional.empty());
+        when(bookCopyRepository.findByIdAndBookIdForUpdate(999L, 101L))
+                .thenReturn(Optional.empty());
 
         assertThrows(BookCopyNotFoundException.class, () -> bookIssueService.issueBook(request));
     }
@@ -1284,9 +1282,11 @@ class BookIssueServiceImplTest {
         when(book.getId()).thenReturn(bookId);
         when(issuedCopy.getStatus()).thenReturn(BookStatus.AVAILABLE);
         when(damagedCopy.getStatus()).thenReturn(BookStatus.DAMAGED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(damagedCopy, issuedCopy));
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId))
+                .thenReturn(List.of(damagedCopy, issuedCopy));
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
-        when(bookIssueMapper.toResponse(eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
                 .thenReturn(response);
 
         BookIssueResponse result = bookIssueService.returnBook(issueId);
@@ -1296,5 +1296,150 @@ class BookIssueServiceImplTest {
         verify(bookCopyRepository).save(issuedCopy);
         verify(damagedCopy, never()).setStatus(any());
         verify(book).setStatus(BookStatus.AVAILABLE);
+    }
+
+    // ============================================================
+    // RENEW BOOK TESTS
+    // ============================================================
+
+    @Test
+    void shouldRenewBookSuccessfully() {
+        Long issueId = 1L;
+        LocalDate originalDueDate = LocalDate.now(fixedClock).plusDays(5);
+
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+        BookIssueResponse expectedResponse = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(originalDueDate);
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(bookIssue.getRenewalCount()).thenReturn(0);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(expectedResponse);
+
+        BookIssueResponse result = bookIssueService.renewBook(issueId);
+
+        assertSame(expectedResponse, result);
+        verify(bookIssue).setDueDate(originalDueDate.plusDays(7));
+        verify(bookIssue).setRenewalCount(1);
+        verify(bookIssueRepository).save(bookIssue);
+    }
+
+    @Test
+    void shouldRenewFacultyBookUsingFacultyRenewalDuration() {
+        Long issueId = 2L;
+        LocalDate originalDueDate = LocalDate.now(fixedClock).plusDays(10);
+
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+        BookIssueResponse expectedResponse = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(originalDueDate);
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.FACULTY);
+        when(bookIssue.getRenewalCount()).thenReturn(2);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(expectedResponse);
+
+        BookIssueResponse result = bookIssueService.renewBook(issueId);
+
+        assertSame(expectedResponse, result);
+        verify(bookIssue).setDueDate(originalDueDate.plusDays(14));
+        verify(bookIssue).setRenewalCount(3);
+        verify(bookIssueRepository).save(bookIssue);
+    }
+
+    @Test
+    void shouldThrowBookIssueNotFoundWhenRenewingNonExistentIssue() {
+        when(bookIssueRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(BookIssueNotFoundException.class, () -> bookIssueService.renewBook(999L));
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenIssueIsReturned() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.RETURNED);
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenIssueStatusIsOverdue() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.OVERDUE);
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenIssueIsPastDueDate() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now(fixedClock).minusDays(1));
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveWhenRenewingForSuspendedMember() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now(fixedClock).plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getId()).thenReturn(10L);
+        when(member.getStatus()).thenReturn(MemberStatus.SUSPENDED);
+
+        assertThrows(MemberNotActiveException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveWhenRenewingForInactiveMember() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now(fixedClock).plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getId()).thenReturn(11L);
+        when(member.getStatus()).thenReturn(MemberStatus.INACTIVE);
+
+        assertThrows(MemberNotActiveException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenMaxRenewalsReached() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now(fixedClock).plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(bookIssue.getRenewalCount()).thenReturn(2);
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
     }
 }

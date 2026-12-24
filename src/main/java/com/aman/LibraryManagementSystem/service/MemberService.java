@@ -7,10 +7,14 @@ import com.aman.LibraryManagementSystem.enums.MemberStatus;
 
 public interface MemberService {
     MemberResponse createMember(MemberRequest request);
-    MemberResponse getMemberById(Long id);
-    CursorPageResponse<MemberResponse> getAllMembers(String cursor, Integer limit);
-    MemberResponse updateMember(Long id, MemberRequest request);
-    MemberResponse updateMemberStatus(Long id, MemberStatus status);
-    void deleteMember(Long id);
 
+    MemberResponse getMemberById(Long id);
+
+    CursorPageResponse<MemberResponse> getAllMembers(String cursor, Integer limit);
+
+    MemberResponse updateMember(Long id, MemberRequest request);
+
+    MemberResponse updateMemberStatus(Long id, MemberStatus status);
+
+    void deleteMember(Long id);
 }

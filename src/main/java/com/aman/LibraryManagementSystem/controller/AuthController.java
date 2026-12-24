@@ -21,22 +21,19 @@ public class AuthController {
 
     @SecurityRequirements
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(
-            @Valid @RequestBody LoginRequest request
-    ) {
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
 
-        AuthResponse response =
-                authService.login(request);
+        AuthResponse response = authService.login(request);
 
         return ResponseEntity.ok(response);
     }
 
     @SecurityRequirements
     @PostMapping("/google")
-    public ResponseEntity<AuthResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
+    public ResponseEntity<AuthResponse> googleLogin(
+            @Valid @RequestBody GoogleLoginRequest request) {
 
-        AuthResponse response =
-                authService.googleLogin(request);
+        AuthResponse response = authService.googleLogin(request);
 
         return ResponseEntity.ok(response);
     }

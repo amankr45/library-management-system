@@ -3,8 +3,7 @@
 .idea
 *.iml
 
-target/*
-!target/library-0.0.1-SNAPSHOT.jar
+target/
 
 src/test
 .env

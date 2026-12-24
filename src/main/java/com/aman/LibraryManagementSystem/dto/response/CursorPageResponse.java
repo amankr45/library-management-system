@@ -1,7 +1,6 @@
 package com.aman.LibraryManagementSystem.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.util.List;
 
 @Schema(description = "Cursor-paginated slice of items")
@@ -17,20 +16,15 @@ public class CursorPageResponse<T> {
     private boolean hasNext;
 
     @Schema(
-            description = "Opaque cursor token to pass as the cursor query parameter for the next slice; null when hasNext is false",
-            nullable = true
-    )
+            description =
+                    "Opaque cursor token to pass as the cursor query parameter for the next slice;"
+                            + " null when hasNext is false",
+            nullable = true)
     private String nextCursor;
 
-    public CursorPageResponse() {
-    }
+    public CursorPageResponse() {}
 
-    public CursorPageResponse(
-            List<T> content,
-            int size,
-            boolean hasNext,
-            String nextCursor
-    ) {
+    public CursorPageResponse(List<T> content, int size, boolean hasNext, String nextCursor) {
         this.content = content;
         this.size = size;
         this.hasNext = hasNext;

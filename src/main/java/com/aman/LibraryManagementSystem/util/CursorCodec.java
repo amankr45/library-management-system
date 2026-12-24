@@ -2,7 +2,6 @@ package com.aman.LibraryManagementSystem.util;
 
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
-
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -22,20 +21,16 @@ public final class CursorCodec {
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
 
-    private CursorCodec() {
-    }
+    private CursorCodec() {}
 
-    public record BookIssueCursor(LocalDate issueDate, Long id) {
-    }
+    public record BookIssueCursor(LocalDate issueDate, Long id) {}
 
     public static int resolveLimit(Integer limit) {
         if (limit == null) {
             return DEFAULT_LIMIT;
         }
         if (limit < 1) {
-            throw new InvalidPaginationParameterException(
-                    "Limit must be a positive integer."
-            );
+            throw new InvalidPaginationParameterException("Limit must be a positive integer.");
         }
         return Math.min(limit, MAX_LIMIT);
     }
@@ -88,11 +83,12 @@ public final class CursorCodec {
         // Reject whitespace or padding characters to enforce canonical URL-safe Base64
         for (int i = 0; i < cursor.length(); i++) {
             char ch = cursor.charAt(i);
-            boolean validChar = (ch >= 'A' && ch <= 'Z')
-                    || (ch >= 'a' && ch <= 'z')
-                    || (ch >= '0' && ch <= '9')
-                    || ch == '-'
-                    || ch == '_';
+            boolean validChar =
+                    (ch >= 'A' && ch <= 'Z')
+                            || (ch >= 'a' && ch <= 'z')
+                            || (ch >= '0' && ch <= '9')
+                            || ch == '-'
+                            || ch == '_';
             if (!validChar) {
                 throw new InvalidCursorException("Invalid cursor token.");
             }

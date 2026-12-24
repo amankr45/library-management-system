@@ -2,30 +2,22 @@ package com.aman.LibraryManagementSystem.entity;
 
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-
 
 @Entity
 @Table(
         name = "book_issues",
         indexes = {
-                @Index(
-                        name = "idx_book_issues_member_date_id",
-                        columnList = "member_id, issue_date DESC, id DESC"
-                ),
-                @Index(
-                        name = "idx_book_issues_book_date_id",
-                        columnList = "book_id, issue_date DESC, id DESC"
-                ),
-                @Index(
-                        name = "idx_book_issues_date_id",
-                        columnList = "issue_date DESC, id DESC"
-                )
-        }
-)
+            @Index(
+                    name = "idx_book_issues_member_date_id",
+                    columnList = "member_id, issue_date DESC, id DESC"),
+            @Index(
+                    name = "idx_book_issues_book_date_id",
+                    columnList = "book_id, issue_date DESC, id DESC"),
+            @Index(name = "idx_book_issues_date_id", columnList = "issue_date DESC, id DESC")
+        })
 public class BookIssue {
 
     @Id
@@ -33,20 +25,19 @@ public class BookIssue {
     @SequenceGenerator(
             name = "bookIssueSeqGen",
             sequenceName = "book_issue_sequence",
-            allocationSize = 1
-    )
+            allocationSize = 1)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "book_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "book_id", nullable = false)
     private Book book;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "book_copy_id")
     private BookCopy bookCopy;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "member_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
     @Column(nullable = false)
@@ -55,24 +46,25 @@ public class BookIssue {
     @Column(nullable = false)
     private LocalDate dueDate;
 
-    @Column
-    private LocalDate returnDate;
+    @Column private LocalDate returnDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
-    @Column(nullable = false)
-    private Long overdueDays = 0L;
+    @Column(name = "overdue_days", nullable = false)
+    private int overdueDays = 0;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(name = "fine_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
-    @Column(name = "renewal_count", nullable = false, columnDefinition = "integer default 0")
+    @Column(name = "fine_paid", nullable = false)
+    private boolean finePaid = false;
+
+    @Column(name = "renewal_count", nullable = false)
     private int renewalCount = 0;
 
-    protected BookIssue(){
-    }
+    protected BookIssue() {}
 
     public BookIssue(
             Book book,
@@ -80,8 +72,7 @@ public class BookIssue {
             LocalDate issueDate,
             LocalDate dueDate,
             LocalDate returnDate,
-            IssueStatus issueStatus
-    ){
+            IssueStatus issueStatus) {
         this(book, null, member, issueDate, dueDate, returnDate, issueStatus);
     }
 
@@ -92,8 +83,7 @@ public class BookIssue {
             LocalDate issueDate,
             LocalDate dueDate,
             LocalDate returnDate,
-            IssueStatus issueStatus
-    ){
+            IssueStatus issueStatus) {
         this.book = book;
         this.bookCopy = bookCopy;
         this.member = member;
@@ -101,8 +91,9 @@ public class BookIssue {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
-        this.overdueDays = 0L;
+        this.overdueDays = 0;
         this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        this.finePaid = false;
         this.renewalCount = 0;
     }
 
@@ -134,6 +125,10 @@ public class BookIssue {
         return dueDate;
     }
 
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
     public LocalDate getReturnDate() {
         return returnDate;
     }
@@ -142,7 +137,7 @@ public class BookIssue {
         return issueStatus;
     }
 
-    public Long getOverdueDays() {
+    public int getOverdueDays() {
         return overdueDays;
     }
 
@@ -150,20 +145,8 @@ public class BookIssue {
         return fineAmount;
     }
 
-    public void setReturnDate(LocalDate returnDate) {
-        this.returnDate = returnDate;
-    }
-
-    public void setIssueStatus(IssueStatus issueStatus) {
-        this.issueStatus = issueStatus;
-    }
-
-    public void setOverdueDays(Long overdueDays) {
-        this.overdueDays = overdueDays;
-    }
-
-    public void setFineAmount(BigDecimal fineAmount) {
-        this.fineAmount = fineAmount;
+    public boolean isFinePaid() {
+        return finePaid;
     }
 
     public int getRenewalCount() {
@@ -174,7 +157,23 @@ public class BookIssue {
         this.renewalCount = renewalCount;
     }
 
-    public void setDueDate(LocalDate dueDate) {
-        this.dueDate = dueDate;
+    public void setReturnDate(LocalDate returnDate) {
+        this.returnDate = returnDate;
+    }
+
+    public void setIssueStatus(IssueStatus issueStatus) {
+        this.issueStatus = issueStatus;
+    }
+
+    public void setOverdueDays(int overdueDays) {
+        this.overdueDays = overdueDays;
+    }
+
+    public void setFineAmount(BigDecimal fineAmount) {
+        this.fineAmount = fineAmount;
+    }
+
+    public void setFinePaid(boolean finePaid) {
+        this.finePaid = finePaid;
     }
 }

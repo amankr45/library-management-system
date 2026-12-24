@@ -10,16 +10,14 @@ public class CirculationPolicyResponse {
     private int maxRenewals;
     private int renewalDurationDays;
 
-    public CirculationPolicyResponse() {
-    }
+    public CirculationPolicyResponse() {}
 
     public CirculationPolicyResponse(
             MembershipType membershipType,
             int loanDurationDays,
             int maxActiveLoans,
             int maxRenewals,
-            int renewalDurationDays
-    ) {
+            int renewalDurationDays) {
         this.membershipType = membershipType;
         this.loanDurationDays = loanDurationDays;
         this.maxActiveLoans = maxActiveLoans;
