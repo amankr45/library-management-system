@@ -3,6 +3,8 @@ package com.aman.LibraryManagementSystem.entity;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 
@@ -23,6 +25,10 @@ public class BookIssue {
     @JoinColumn(name = "book_id",nullable = false)
     private Book book;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "book_copy_id")
+    private BookCopy bookCopy;
+
     @ManyToOne(fetch = FetchType.LAZY,optional = false)
     @JoinColumn(name = "member_id",nullable = false)
     private Member member;
@@ -40,7 +46,13 @@ public class BookIssue {
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
-    @Column(name = "renewal_count", nullable = false, columnDefinition = "integer default 0")
+    @Column(nullable = false)
+    private Long overdueDays = 0L;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+    @Column(nullable = false)
     private int renewalCount = 0;
 
     protected BookIssue(){
@@ -54,13 +66,27 @@ public class BookIssue {
             LocalDate returnDate,
             IssueStatus issueStatus
     ){
+        this(book, null, member, issueDate, dueDate, returnDate, issueStatus);
+    }
+
+    public BookIssue(
+            Book book,
+            BookCopy bookCopy,
+            Member member,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            LocalDate returnDate,
+            IssueStatus issueStatus
+    ){
         this.book = book;
+        this.bookCopy = bookCopy;
         this.member = member;
         this.issueDate = issueDate;
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
-        this.renewalCount = 0;
+        this.overdueDays = 0L;
+        this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     }
 
     public Long getId() {
@@ -69,6 +95,14 @@ public class BookIssue {
 
     public Book getBook() {
         return book;
+    }
+
+    public BookCopy getBookCopy() {
+        return bookCopy;
+    }
+
+    public void setBookCopy(BookCopy bookCopy) {
+        this.bookCopy = bookCopy;
     }
 
     public Member getMember() {
@@ -83,6 +117,10 @@ public class BookIssue {
         return dueDate;
     }
 
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
     public LocalDate getReturnDate() {
         return returnDate;
     }
@@ -91,12 +129,20 @@ public class BookIssue {
         return issueStatus;
     }
 
+    public Long getOverdueDays() {
+        return overdueDays;
+    }
+
+    public BigDecimal getFineAmount() {
+        return fineAmount;
+    }
+
     public int getRenewalCount() {
         return renewalCount;
     }
 
-    public void setDueDate(LocalDate dueDate) {
-        this.dueDate = dueDate;
+    public void setRenewalCount(int renewalCount) {
+        this.renewalCount = renewalCount;
     }
 
     public void setReturnDate(LocalDate returnDate) {
@@ -107,7 +153,11 @@ public class BookIssue {
         this.issueStatus = issueStatus;
     }
 
-    public void setRenewalCount(int renewalCount) {
-        this.renewalCount = renewalCount;
+    public void setOverdueDays(Long overdueDays) {
+        this.overdueDays = overdueDays;
+    }
+
+    public void setFineAmount(BigDecimal fineAmount) {
+        this.fineAmount = fineAmount;
     }
 }

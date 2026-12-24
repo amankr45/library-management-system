@@ -251,7 +251,7 @@ public class SecurityConfig {
                                 "/books/**",
                                 "/members/**",
                                 "/book-issues/**",
-                                "/circulation-policies/**"
+                                "/fines/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()
@@ -261,7 +261,8 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/books/**",
                                 "/members/**",
-                                "/book-issues/**"
+                                "/book-issues/**",
+                                "/issues/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()
@@ -272,15 +273,7 @@ public class SecurityConfig {
                                 "/books/**",
                                 "/members/**",
                                 "/book-issues/**",
-                                "/circulation-policies/**"
-                        ).hasAnyRole(
-                                Role.ADMIN.name(),
-                                Role.LIBRARIAN.name()
-                        )
-
-                        .requestMatchers(
-                                HttpMethod.PATCH,
-                                "/members/**"
+                                "/fines/**"
                         ).hasAnyRole(
                                 Role.ADMIN.name(),
                                 Role.LIBRARIAN.name()

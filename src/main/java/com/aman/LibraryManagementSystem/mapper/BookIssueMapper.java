@@ -3,11 +3,15 @@ package com.aman.LibraryManagementSystem.mapper;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 @Component
@@ -21,18 +25,52 @@ public class BookIssueMapper {
             LocalDate dueDate,
             IssueStatus issueStatus
     ){
-        return new BookIssue(book,member,issueDate,dueDate,null,issueStatus);
+        return new BookIssue(book, null, member, issueDate, dueDate, null, issueStatus);
+    }
+
+    public BookIssue toEntity(
+            BookIssueRequest request,
+            Book book,
+            BookCopy bookCopy,
+            Member member,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            IssueStatus issueStatus
+    ){
+        return new BookIssue(book, bookCopy, member, issueDate, dueDate, null, issueStatus);
     }
 
     public BookIssueResponse toResponse(BookIssue bookIssue){
+        return toResponse(
+                bookIssue,
+                bookIssue.getOverdueDays() != null ? bookIssue.getOverdueDays() : 0L,
+                bookIssue.getFineAmount() != null
+                        ? bookIssue.getFineAmount()
+                        : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                null
+        );
+    }
+
+    public BookIssueResponse toResponse(
+            BookIssue bookIssue,
+            Long overdueDays,
+            BigDecimal fineAmount,
+            FineStatus fineStatus
+    ){
+        BookCopy copy = bookIssue.getBookCopy();
         return new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
+                copy != null ? copy.getId() : null,
+                copy != null ? copy.getBarcode() : null,
                 bookIssue.getMember().getId(),
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
                 bookIssue.getIssueStatus(),
+                overdueDays,
+                fineAmount,
+                fineStatus,
                 bookIssue.getRenewalCount()
         );
     }

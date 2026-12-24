@@ -17,7 +17,8 @@ public final class InputSanitizer {
         if (isbn == null) {
             return null;
         }
-        return sanitize(isbn)
-                .replace("-", "");
+        return isbn.replace("-", "")
+                .replaceAll("\\s+", "")
+                .toUpperCase(java.util.Locale.ROOT);
     }
 }

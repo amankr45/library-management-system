@@ -4,6 +4,7 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.controller.BookController;
 import com.aman.LibraryManagementSystem.controller.BookIssueController;
 import com.aman.LibraryManagementSystem.controller.MemberController;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.enums.Role;
@@ -212,10 +213,14 @@ class SecurityRbacWebMvcTest {
         BookPageResponse emptyPage = new BookPageResponse(
                 List.of(), 0, 12, 0, 0, true, true
         );
+        BookIssuePageResponse emptyIssuePage = new BookIssuePageResponse(
+                List.of(), 0, 20, 0, 0, true, true
+        );
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(emptyPage);
         when(memberService.getAllMembers()).thenReturn(List.of());
-        when(bookIssueService.getAllBookIssues()).thenReturn(List.of());
+        when(bookIssueService.getBookIssues(eq(null), eq(null), eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(emptyIssuePage);
 
         for (String token : List.of(librarianToken, adminToken)) {
             mockMvc.perform(
