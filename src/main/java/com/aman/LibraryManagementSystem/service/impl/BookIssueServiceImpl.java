@@ -3,22 +3,26 @@ package com.aman.LibraryManagementSystem.service.impl;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
+import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -30,17 +34,20 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     private final BookIssueRepository bookIssueRepository;
     private final BookRepository bookRepository;
+    private final BookCopyRepository bookCopyRepository;
     private final MemberRepository memberRepository;
     private final BookIssueMapper bookIssueMapper;
 
     public BookIssueServiceImpl(
             BookIssueRepository bookIssueRepository,
             BookRepository bookRepository,
+            BookCopyRepository bookCopyRepository,
             MemberRepository memberRepository,
             BookIssueMapper bookIssueMapper
     ){
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
+        this.bookCopyRepository = bookCopyRepository;
         this.memberRepository = memberRepository;
         this.bookIssueMapper = bookIssueMapper;
     }
@@ -62,11 +69,30 @@ public class BookIssueServiceImpl implements BookIssueService {
                         )
                 );
 
-        if(book.getStatus() != BookStatus.AVAILABLE){
-            throw new BookAlreadyIssuedException(
-                    "Book cannot be issued because its current status is : "
-                    + book.getStatus()
+        BookCopy selectedCopy;
+        if (request.getCopyId() != null) {
+            selectedCopy = bookCopyRepository
+                    .findByIdAndBookIdForUpdate(request.getCopyId(), request.getBookId())
+                    .orElseThrow(() -> new BookCopyNotFoundException(request.getBookId(), request.getCopyId()));
+
+            if (selectedCopy.getStatus() != BookStatus.AVAILABLE) {
+                throw new BookAlreadyIssuedException(
+                        "Book copy cannot be issued because its current status is : "
+                                + selectedCopy.getStatus()
+                );
+            }
+        } else {
+            List<BookCopy> availableCopies = bookCopyRepository.findByBookIdAndStatusForUpdate(
+                    request.getBookId(),
+                    BookStatus.AVAILABLE,
+                    PageRequest.of(0, 1)
             );
+            if (availableCopies.isEmpty()) {
+                throw new BookAlreadyIssuedException(
+                        "No available copies to issue for book : " + request.getBookId()
+                );
+            }
+            selectedCopy = availableCopies.getFirst();
         }
 
         LocalDate issueDate = LocalDate.now();
@@ -75,13 +101,17 @@ public class BookIssueServiceImpl implements BookIssueService {
         BookIssue bookIssue = bookIssueMapper.toEntity(
                 request,
                 book,
+                selectedCopy,
                 member,
                 issueDate,
                 dueDate,
                 IssueStatus.ISSUED
         );
 
-        book.setStatus(BookStatus.ISSUED);
+        selectedCopy.setStatus(BookStatus.ISSUED);
+        bookCopyRepository.save(selectedCopy);
+
+        syncBookDerivedStatus(book);
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
 
@@ -108,11 +138,23 @@ public class BookIssueServiceImpl implements BookIssueService {
         bookIssue.setIssueStatus(IssueStatus.RETURNED);
 
         Book book = bookIssue.getBook();
-        book.setStatus(BookStatus.AVAILABLE);
+        BookCopy bookCopy = bookIssue.getBookCopy();
+        if (bookCopy != null) {
+            bookCopy.setStatus(BookStatus.AVAILABLE);
+            bookCopyRepository.save(bookCopy);
+            syncBookDerivedStatus(book);
+        } else {
+            book.setStatus(BookStatus.AVAILABLE);
+        }
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
 
         return bookIssueMapper.toResponse(savedBookIssue);
+    }
+
+    private void syncBookDerivedStatus(Book book) {
+        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
+        book.setStatus(Book.deriveStatus(copies, book.getStatus()));
     }
 
     @Override

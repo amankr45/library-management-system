@@ -1,8 +1,12 @@
 package com.aman.LibraryManagementSystem.exception.handler;
 
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
+import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
@@ -14,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -133,6 +138,86 @@ public class GlobalExceptionHandler {
                 );
     }
 
+
+    @ExceptionHandler(BookCopyNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleBookCopyNotFoundException(
+            BookCopyNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.NOT_FOUND,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(DuplicateBarcodeException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateBarcodeException(
+            DuplicateBarcodeException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(InvalidBookCopyStatusException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidBookCopyStatusException(
+            InvalidBookCopyStatusException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.BAD_REQUEST,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(InvalidBatchImportException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidBatchImportException(
+            InvalidBatchImportException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.BAD_REQUEST,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONTENT_TOO_LARGE)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONTENT_TOO_LARGE,
+                                "Uploaded file exceeds maximum allowed size of 5 MB",
+                                request
+                        )
+                );
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(

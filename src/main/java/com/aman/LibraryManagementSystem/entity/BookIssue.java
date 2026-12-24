@@ -23,6 +23,10 @@ public class BookIssue {
     @JoinColumn(name = "book_id",nullable = false)
     private Book book;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "book_copy_id")
+    private BookCopy bookCopy;
+
     @ManyToOne(fetch = FetchType.LAZY,optional = false)
     @JoinColumn(name = "member_id",nullable = false)
     private Member member;
@@ -51,7 +55,20 @@ public class BookIssue {
             LocalDate returnDate,
             IssueStatus issueStatus
     ){
+        this(book, null, member, issueDate, dueDate, returnDate, issueStatus);
+    }
+
+    public BookIssue(
+            Book book,
+            BookCopy bookCopy,
+            Member member,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            LocalDate returnDate,
+            IssueStatus issueStatus
+    ){
         this.book = book;
+        this.bookCopy = bookCopy;
         this.member = member;
         this.issueDate = issueDate;
         this.dueDate = dueDate;
@@ -65,6 +82,14 @@ public class BookIssue {
 
     public Book getBook() {
         return book;
+    }
+
+    public BookCopy getBookCopy() {
+        return bookCopy;
+    }
+
+    public void setBookCopy(BookCopy bookCopy) {
+        this.bookCopy = bookCopy;
     }
 
     public Member getMember() {
