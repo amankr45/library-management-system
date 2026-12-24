@@ -4,6 +4,7 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.CirculationPolicyRequest;
 import com.aman.LibraryManagementSystem.dto.response.CirculationPolicyResponse;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
+import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.CirculationPolicyService;
@@ -12,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -19,6 +22,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -40,6 +44,14 @@ class CirculationPolicyControllerTest {
     @MockitoBean
     private CustomUserDetailsService userDetailsService;
 
+    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(
+            Role role
+    ) {
+        return jwt()
+                .jwt(builder -> builder.claim("role", role.name()))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    }
+
     @Test
     void shouldGetAllPoliciesSuccessfully() throws Exception {
         List<CirculationPolicyResponse> policies = List.of(
@@ -50,7 +62,7 @@ class CirculationPolicyControllerTest {
 
         when(circulationPolicyService.getAllPolicies()).thenReturn(policies);
 
-        mockMvc.perform(get("/circulation-policies").with(jwt()))
+        mockMvc.perform(get("/circulation-policies").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].membershipType").value("STUDENT"))
                 .andExpect(jsonPath("$[0].loanDurationDays").value(14))
@@ -68,7 +80,7 @@ class CirculationPolicyControllerTest {
         when(circulationPolicyService.getPolicyByMembershipType(MembershipType.FACULTY))
                 .thenReturn(response);
 
-        mockMvc.perform(get("/circulation-policies/{membershipType}", "FACULTY").with(jwt()))
+        mockMvc.perform(get("/circulation-policies/{membershipType}", "FACULTY").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.membershipType").value("FACULTY"))
                 .andExpect(jsonPath("$.loanDurationDays").value(30))
@@ -91,7 +103,7 @@ class CirculationPolicyControllerTest {
 
         mockMvc.perform(
                         put("/circulation-policies/{membershipType}", "FACULTY")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -119,7 +131,7 @@ class CirculationPolicyControllerTest {
     void shouldReturnBadRequestWhenPolicyValuesAreNotPositive() throws Exception {
         mockMvc.perform(
                         put("/circulation-policies/{membershipType}", "STUDENT")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -143,7 +155,7 @@ class CirculationPolicyControllerTest {
         when(circulationPolicyService.getPolicyByMembershipType(MembershipType.STAFF))
                 .thenThrow(new CirculationPolicyNotFoundException(MembershipType.STAFF));
 
-        mockMvc.perform(get("/circulation-policies/{membershipType}", "STAFF").with(jwt()))
+        mockMvc.perform(get("/circulation-policies/{membershipType}", "STAFF").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
@@ -152,5 +164,13 @@ class CirculationPolicyControllerTest {
     void shouldReturnUnauthorizedWithoutJwt() throws Exception {
         mockMvc.perform(get("/circulation-policies"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenJwtHasNoRoleAuthority() throws Exception {
+        mockMvc.perform(get("/circulation-policies").with(jwt()))
+                .andExpect(status().isForbidden());
+
+        verify(circulationPolicyService, never()).getAllPolicies();
     }
 }
