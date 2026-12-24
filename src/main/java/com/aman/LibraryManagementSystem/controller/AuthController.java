@@ -4,6 +4,7 @@ import com.aman.LibraryManagementSystem.dto.request.GoogleLoginRequest;
 import com.aman.LibraryManagementSystem.dto.request.LoginRequest;
 import com.aman.LibraryManagementSystem.dto.response.AuthResponse;
 import com.aman.LibraryManagementSystem.service.AuthService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +19,7 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @SecurityRequirements
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
 
@@ -26,6 +28,7 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
+    @SecurityRequirements
     @PostMapping("/google")
     public ResponseEntity<AuthResponse> googleLogin(
             @Valid @RequestBody GoogleLoginRequest request) {

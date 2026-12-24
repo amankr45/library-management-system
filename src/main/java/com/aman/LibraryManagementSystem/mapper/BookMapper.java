@@ -1,9 +1,13 @@
 package com.aman.LibraryManagementSystem.mapper;
 
 import com.aman.LibraryManagementSystem.dto.request.BookRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookCopyResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.entity.BookCopy;
+import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.util.InputSanitizer;
+import java.util.Collection;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,6 +23,10 @@ public class BookMapper {
     }
 
     public BookResponse toResponse(Book book) {
+        return toResponse(book, book.getCopies());
+    }
+
+    public BookResponse toResponse(Book book, Collection<BookCopy> copies) {
 
         BookResponse response = new BookResponse();
 
@@ -27,9 +35,25 @@ public class BookMapper {
         response.setAuthor(book.getAuthor());
         response.setIsbn(book.getIsbn());
         response.setCategory(book.getCategory());
-        response.setStatus(book.getStatus());
+
+        long totalCopies = copies == null ? 0 : copies.size();
+        long availableCopies =
+                copies == null
+                        ? 0
+                        : copies.stream()
+                                .filter(copy -> copy.getStatus() == BookStatus.AVAILABLE)
+                                .count();
+
+        response.setTotalCopies(totalCopies);
+        response.setAvailableCopies(availableCopies);
+        response.setStatus(Book.deriveStatus(copies, book.getStatus()));
 
         return response;
+    }
+
+    public BookCopyResponse toCopyResponse(BookCopy copy) {
+        return new BookCopyResponse(
+                copy.getId(), copy.getBook().getId(), copy.getBarcode(), copy.getStatus());
     }
 
     public void updateEntity(BookRequest request, Book book) {

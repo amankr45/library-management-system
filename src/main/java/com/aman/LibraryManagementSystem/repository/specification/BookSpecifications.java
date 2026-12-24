@@ -12,7 +12,7 @@ public final class BookSpecifications {
     public static Specification<Book> search(String search) {
 
         if (search == null || search.isBlank()) {
-            return null;
+            return Specification.unrestricted();
         }
 
         String value = "%" + search.trim().toLowerCase() + "%";
@@ -27,7 +27,7 @@ public final class BookSpecifications {
     public static Specification<Book> hasCategory(BookCategory category) {
 
         if (category == null) {
-            return null;
+            return Specification.unrestricted();
         }
 
         return (root, query, criteriaBuilder) ->
@@ -37,7 +37,7 @@ public final class BookSpecifications {
     public static Specification<Book> hasStatus(BookStatus status) {
 
         if (status == null) {
-            return null;
+            return Specification.unrestricted();
         }
 
         return (root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("status"), status);

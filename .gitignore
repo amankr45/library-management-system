@@ -22,8 +22,6 @@ target/
 .idea/
 .gitattributes
 .~lock..gitignore#
-mvnw
-mvnw.cmd
 LibraryApplication.run.xml
 
 # Environment variables

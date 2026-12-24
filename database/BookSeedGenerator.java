@@ -1,6 +1,3 @@
-package com.aman.LibraryManagementSystem.util;
-
-import com.aman.LibraryManagementSystem.enums.BookStatus;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -9,16 +6,26 @@ import java.util.List;
 
 public class BookSeedGenerator {
 
+    private static final String[] BOOK_STATUSES = {
+            "AVAILABLE",
+            "ISSUED",
+            "LOST",
+            "DAMAGED",
+            "RESERVED"
+    };
+
     public static void main(String[] args) throws IOException {
 
-        Path csvPath = Path.of("database/books.csv");
-        Path outputPath = Path.of("database/books_seed.sql");
+        Path baseDir = Files.exists(Path.of("database/books.csv"))
+                ? Path.of("database")
+                : Path.of(".");
+        Path csvPath = baseDir.resolve("books.csv");
+        Path outputPath = baseDir.resolve("books_seed.sql");
 
         List<String> lines = Files.readAllLines(csvPath);
         StringBuilder sqlBuilder = new StringBuilder();
 
-        sqlBuilder.append(
-                """
+        sqlBuilder.append("""
         -- ============================================
         -- Library Management System
         -- Auto Generated Seed Data
@@ -34,7 +41,8 @@ public class BookSeedGenerator {
 
             if (parts.length != 3) {
                 throw new IllegalArgumentException(
-                        "Invalid CSV format at line " + (i + 1) + ": " + line);
+                        "Invalid CSV format at line " + (i + 1) + ": " + line
+                );
             }
 
             String title = parts[0].trim();
@@ -46,12 +54,17 @@ public class BookSeedGenerator {
 
             String category = parts[2].trim();
 
-            String isbn = String.format("978100000%04d", i);
+            String isbn = String.format(
+                    "978100000%04d",
+                    i
+            );
 
-            BookStatus status = BookStatus.values()[(i - 1) % BookStatus.values().length];
+            String status =
+                    BOOK_STATUSES[
+                            (i - 1) % BOOK_STATUSES.length
+                            ];
 
-            sqlBuilder.append(
-                    """
+            sqlBuilder.append("""
             INSERT INTO books (
                 id,
                 title,
@@ -69,14 +82,27 @@ public class BookSeedGenerator {
                 '%s'
             );
 
-            """
-                            .formatted(title, author, isbn, category, status));
+            """.formatted(
+                    title,
+                    author,
+                    isbn,
+                    category,
+                    status
+            ));
         }
 
-        Files.writeString(outputPath, sqlBuilder.toString(), StandardCharsets.UTF_8);
+        Files.writeString(
+                outputPath,
+                sqlBuilder.toString(),
+                StandardCharsets.UTF_8
+        );
 
-        System.out.println("Seed file generated successfully!");
+        System.out.println(
+                "Seed file generated successfully!"
+        );
 
-        System.out.println(outputPath.toAbsolutePath());
+        System.out.println(
+                outputPath.toAbsolutePath()
+        );
     }
 }

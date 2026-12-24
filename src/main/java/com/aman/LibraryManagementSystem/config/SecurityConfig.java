@@ -196,6 +196,8 @@ public class SecurityConfig {
                                                 "/swagger-ui.html",
                                                 "/v3/api-docs/**")
                                         .permitAll()
+                                        .requestMatchers("/actuator/health")
+                                        .permitAll()
                                         .requestMatchers(
                                                 HttpMethod.DELETE, "/books/**", "/members/**")
                                         .hasRole(Role.ADMIN.name())
@@ -203,19 +205,22 @@ public class SecurityConfig {
                                                 HttpMethod.GET,
                                                 "/books/**",
                                                 "/members/**",
-                                                "/book-issues/**")
+                                                "/book-issues/**",
+                                                "/fines/**")
                                         .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
                                         .requestMatchers(
                                                 HttpMethod.POST,
                                                 "/books/**",
                                                 "/members/**",
-                                                "/book-issues/**")
+                                                "/book-issues/**",
+                                                "/issues/**")
                                         .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
                                         .requestMatchers(
                                                 HttpMethod.PUT,
                                                 "/books/**",
                                                 "/members/**",
-                                                "/book-issues/**")
+                                                "/book-issues/**",
+                                                "/fines/**")
                                         .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
                                         .anyRequest()
                                         .denyAll())

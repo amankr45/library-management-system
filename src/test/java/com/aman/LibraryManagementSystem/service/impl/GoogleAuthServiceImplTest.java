@@ -39,7 +39,6 @@ class GoogleAuthServiceImplTest {
         assertEquals("google-sub-123", response.getGoogleId());
         assertEquals("librarian@example.com", response.getEmail());
         assertEquals("Library Staff", response.getName());
-        assertEquals("https://example.com/avatar.png", response.getPicture());
     }
 
     @Test

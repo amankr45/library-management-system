@@ -44,11 +44,7 @@ class AuthServiceImplTest {
         request.setToken("valid-google-token");
 
         GoogleUserResponse googleUser =
-                new GoogleUserResponse(
-                        "google-sub-123",
-                        "staff@library.org",
-                        "Staff Member",
-                        "https://example.com/pic.png");
+                new GoogleUserResponse("google-sub-123", "staff@library.org", "Staff Member");
 
         User linkedUser =
                 new User(
@@ -82,7 +78,7 @@ class AuthServiceImplTest {
 
         GoogleUserResponse googleUser =
                 new GoogleUserResponse(
-                        "google-sub-external", "external-user@example.com", "External User", null);
+                        "google-sub-external", "external-user@example.com", "External User");
 
         when(googleAuthService.verifyGoogleToken("external-user-token")).thenReturn(googleUser);
         when(userRepository.findByGoogleId("google-sub-external")).thenReturn(Optional.empty());
@@ -101,8 +97,7 @@ class AuthServiceImplTest {
         request.setToken("takeover-attempt-token");
 
         GoogleUserResponse googleUser =
-                new GoogleUserResponse(
-                        "attacker-google-sub", "admin@example.com", "Attacker", null);
+                new GoogleUserResponse("attacker-google-sub", "admin@example.com", "Attacker");
 
         when(googleAuthService.verifyGoogleToken("takeover-attempt-token")).thenReturn(googleUser);
         when(userRepository.findByGoogleId("attacker-google-sub")).thenReturn(Optional.empty());
@@ -122,7 +117,7 @@ class AuthServiceImplTest {
 
         GoogleUserResponse googleUser =
                 new GoogleUserResponse(
-                        "google-sub-disabled", "disabled@library.org", "Disabled User", null);
+                        "google-sub-disabled", "disabled@library.org", "Disabled User");
 
         User disabledUser =
                 new User(

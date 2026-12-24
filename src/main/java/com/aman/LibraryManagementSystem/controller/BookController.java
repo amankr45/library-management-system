@@ -1,6 +1,11 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import com.aman.LibraryManagementSystem.dto.request.BookBatchItemRequest;
 import com.aman.LibraryManagementSystem.dto.request.BookRequest;
+import com.aman.LibraryManagementSystem.dto.request.CreateBookCopiesRequest;
+import com.aman.LibraryManagementSystem.dto.request.UpdateBookCopyStatusRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookBatchImportResponse;
+import com.aman.LibraryManagementSystem.dto.response.BookCopyResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
@@ -9,11 +14,14 @@ import com.aman.LibraryManagementSystem.service.BookService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "Books", description = "Endpoints for managing library books")
 @RestController
@@ -69,5 +77,59 @@ public class BookController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteBook(@PathVariable Long id) {
         bookService.deleteBook(id);
+    }
+
+    @Operation(
+            summary = "Import books from CSV",
+            description =
+                    "Uploads a CSV catalog file to upsert titles by ISBN, create physical copies,"
+                            + " and report per-row errors.")
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public BookBatchImportResponse importBooksFromCsv(@RequestParam("file") MultipartFile file) {
+        return bookService.importBooksFromCsv(file);
+    }
+
+    @Operation(
+            summary = "Batch import books from JSON",
+            description =
+                    "Imports a JSON array of books, upserting titles by ISBN, creating physical"
+                            + " copies, and returning per-row errors.")
+    @PostMapping(value = "/batch", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public BookBatchImportResponse importBooksBatch(@RequestBody List<BookBatchItemRequest> items) {
+        return bookService.importBooksBatch(items);
+    }
+
+    @Operation(
+            summary = "List copies of a book",
+            description = "Retrieves all physical copies associated with a bibliographic title.")
+    @GetMapping("/{id}/copies")
+    public List<BookCopyResponse> getBookCopies(@PathVariable Long id) {
+        return bookService.getBookCopies(id);
+    }
+
+    @Operation(
+            summary = "Add copies to a book",
+            description =
+                    "Creates one or more new AVAILABLE physical copies for an existing book title.")
+    @PostMapping("/{id}/copies")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<BookCopyResponse> addBookCopies(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) CreateBookCopiesRequest request) {
+        return bookService.addBookCopies(id, request);
+    }
+
+    @Operation(
+            summary = "Update a book copy status",
+            description =
+                    "Updates an individual physical copy status (AVAILABLE, LOST, DAMAGED, RESERVED).")
+    @RequestMapping(
+            value = {"/{id}/copies/{copyId}", "/{id}/copies/{copyId}/status"},
+            method = {RequestMethod.PATCH, RequestMethod.PUT})
+    public BookCopyResponse updateBookCopyStatus(
+            @PathVariable Long id,
+            @PathVariable Long copyId,
+            @Valid @RequestBody UpdateBookCopyStatusRequest request) {
+        return bookService.updateBookCopyStatus(id, copyId, request);
     }
 }

@@ -14,6 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -186,5 +189,70 @@ class BookIssueRepositoryTest {
                 bookIssueRepository.findByMemberIdOrderByIssueDateDesc(member.getId());
 
         assertThat(issues).isEmpty();
+    }
+
+    @Test
+    void shouldFindOnlyActiveOverdueBookIssuesPaginatedOrderedByDueDateAsc() {
+
+        Book book =
+                bookRepository.save(
+                        new Book(
+                                "Domain-Driven Design",
+                                "Eric Evans",
+                                "ISSUE-BOOK-005",
+                                BookCategory.PROGRAMMING));
+
+        Member member =
+                memberRepository.save(
+                        new Member(
+                                "Overdue Member",
+                                "overdue-member@test.com",
+                                "9876543214",
+                                MembershipType.STUDENT));
+
+        LocalDate today = LocalDate.of(2026, 9, 10);
+
+        BookIssue oldestOverdue =
+                bookIssueRepository.save(
+                        new BookIssue(
+                                book,
+                                member,
+                                LocalDate.of(2026, 8, 1),
+                                LocalDate.of(2026, 8, 15),
+                                null,
+                                IssueStatus.ISSUED));
+
+        BookIssue recentOverdue =
+                bookIssueRepository.save(
+                        new BookIssue(
+                                book,
+                                member,
+                                LocalDate.of(2026, 8, 20),
+                                LocalDate.of(2026, 9, 3),
+                                null,
+                                IssueStatus.ISSUED));
+
+        // Due today (not overdue)
+        bookIssueRepository.save(
+                new BookIssue(
+                        book, member, LocalDate.of(2026, 8, 27), today, null, IssueStatus.ISSUED));
+
+        // Already returned (not active)
+        bookIssueRepository.save(
+                new BookIssue(
+                        book,
+                        member,
+                        LocalDate.of(2026, 7, 1),
+                        LocalDate.of(2026, 7, 15),
+                        LocalDate.of(2026, 7, 20),
+                        IssueStatus.RETURNED));
+
+        Page<BookIssue> overduePage =
+                bookIssueRepository.findByReturnDateIsNullAndDueDateBefore(
+                        today, PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "dueDate")));
+
+        assertThat(overduePage.getContent())
+                .extracting(BookIssue::getId)
+                .containsExactly(oldestOverdue.getId(), recentOverdue.getId());
     }
 }

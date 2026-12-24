@@ -19,8 +19,9 @@ public class MemberRequest {
 
     @NotBlank(message = "Phone number is required.")
     @Pattern(
-            regexp = "^[6-9]\\d{9}$",
-            message = "Phone number must be a valid 10-digit Indian mobile number.")
+            regexp = "^\\+?[1-9]\\d{6,14}$",
+            message =
+                    "Phone number must be a valid international phone number (7 to 15 digits, optional leading '+').")
     private String phone;
 
     @NotNull(message = "Membership type is required.")

@@ -88,13 +88,4 @@ public class Member {
     public void setStatus(MemberStatus status) {
         this.status = status;
     }
-
-    public List<BookIssue> getBookIssues() {
-        return bookIssues;
-    }
-
-    // Relationship helper method
-    public void addBookIssues(BookIssue bookIssue) {
-        bookIssues.add(bookIssue);
-    }
 }

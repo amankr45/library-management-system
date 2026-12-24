@@ -60,7 +60,6 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
                 throw new BadCredentialsException(
                         "Google ID token does not contain a subject identifier.");
             }
-
             String email = payload.getEmail();
 
             if (email == null || email.isBlank()) {
@@ -82,9 +81,7 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
 
             String name = (String) payload.get("name");
 
-            String picture = (String) payload.get("picture");
-
-            return new GoogleUserResponse(googleId, email, name, picture);
+            return new GoogleUserResponse(googleId, email, name);
 
         } catch (GeneralSecurityException | IOException exception) {
 

@@ -1,11 +1,13 @@
 package com.aman.LibraryManagementSystem.mapper;
 
-import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import org.springframework.stereotype.Component;
 
@@ -13,16 +15,30 @@ import org.springframework.stereotype.Component;
 public class BookIssueMapper {
 
     public BookIssue toEntity(
-            BookIssueRequest request,
             Book book,
             Member member,
             LocalDate issueDate,
             LocalDate dueDate,
             IssueStatus issueStatus) {
-        return new BookIssue(book, member, issueDate, dueDate, null, issueStatus);
+        return new BookIssue(book, null, member, issueDate, dueDate, null, issueStatus);
+    }
+
+    public BookIssue toEntity(
+            Book book,
+            BookCopy bookCopy,
+            Member member,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            IssueStatus issueStatus) {
+        return new BookIssue(book, bookCopy, member, issueDate, dueDate, null, issueStatus);
     }
 
     public BookIssueResponse toResponse(BookIssue bookIssue) {
+        BigDecimal fineAmount =
+                bookIssue.getFineAmount() != null
+                        ? bookIssue.getFineAmount()
+                        : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
         return new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
@@ -30,6 +46,31 @@ public class BookIssueMapper {
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
-                bookIssue.getIssueStatus());
+                bookIssue.getIssueStatus(),
+                bookIssue.getOverdueDays(),
+                fineAmount,
+                bookIssue.isFinePaid());
+    }
+
+    public BookIssueResponse toResponse(
+            BookIssue bookIssue,
+            IssueStatus effectiveStatus,
+            int effectiveOverdueDays,
+            BigDecimal effectiveFineAmount) {
+        BookCopy copy = bookIssue.getBookCopy();
+        return new BookIssueResponse(
+                bookIssue.getId(),
+                bookIssue.getBook().getId(),
+                copy != null ? copy.getId() : null,
+                copy != null ? copy.getBarcode() : null,
+                bookIssue.getMember().getId(),
+                bookIssue.getIssueDate(),
+                bookIssue.getDueDate(),
+                bookIssue.getReturnDate(),
+                bookIssue.getIssueStatus(),
+                overdueDays,
+                fineAmount,
+                fineStatus,
+                bookIssue.getRenewalCount());
     }
 }

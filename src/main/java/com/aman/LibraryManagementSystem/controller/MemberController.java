@@ -1,6 +1,7 @@
 package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
+import com.aman.LibraryManagementSystem.dto.request.MemberStatusUpdateRequest;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,6 +52,17 @@ public class MemberController {
             @PathVariable Long id, @Valid @RequestBody MemberRequest request) {
 
         return memberService.updateMember(id, request);
+    }
+
+    @Operation(
+            summary = "Update member status",
+            description =
+                    "Transitions a member account status between ACTIVE, INACTIVE, and SUSPENDED.")
+    @PatchMapping("/{id}/status")
+    public MemberResponse updateMemberStatus(
+            @PathVariable Long id, @Valid @RequestBody MemberStatusUpdateRequest request) {
+
+        return memberService.updateMemberStatus(id, request.getStatus());
     }
 
     @Operation(summary = "Delete a member", description = "Deletes a member using their ID.")
