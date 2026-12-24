@@ -4,15 +4,18 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.controller.BookController;
 import com.aman.LibraryManagementSystem.controller.BookIssueController;
 import com.aman.LibraryManagementSystem.controller.MemberController;
+import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.enums.Role;
+import com.aman.LibraryManagementSystem.repository.UserRepository;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import com.aman.LibraryManagementSystem.service.BookService;
 import com.aman.LibraryManagementSystem.service.MemberService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -34,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -77,6 +81,24 @@ class SecurityRbacWebMvcTest {
     @MockitoBean
     private CustomUserDetailsService userDetailsService;
 
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @BeforeEach
+    void setUpEnabledUsers() {
+        User librarian = createUser(Role.LIBRARIAN);
+        User admin = createUser(Role.ADMIN);
+        User customUser = new User(
+                "Custom User",
+                "custom@library.test",
+                "encoded-password",
+                Role.LIBRARIAN
+        );
+        when(userRepository.findByEmail(librarian.getEmail())).thenReturn(Optional.of(librarian));
+        when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+        when(userRepository.findByEmail(customUser.getEmail())).thenReturn(Optional.of(customUser));
+    }
+
     private User createUser(Role role) {
         User user = new User(
                 role.name() + " User",
@@ -91,6 +113,8 @@ class SecurityRbacWebMvcTest {
     private String encodeCustomRoleToken(String roleClaim) {
         Instant now = Instant.now();
         JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
+                .issuer("library-management-system")
+                .audience(List.of("library-management-api"))
                 .subject("custom@library.test")
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(3600));
@@ -192,6 +216,9 @@ class SecurityRbacWebMvcTest {
         BookPageResponse emptyPage = new BookPageResponse(
                 List.of(), 0, 12, 0, 0, true, true
         );
+        BookIssuePageResponse emptyIssuePage = new BookIssuePageResponse(
+                List.of(), 0, 20, 0, 0, true, true
+        );
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(emptyPage);
         PageResponse<MemberResponse> emptyMemberPage = new PageResponse<>(
@@ -202,6 +229,8 @@ class SecurityRbacWebMvcTest {
         );
         when(memberService.getAllMembers(any(Pageable.class))).thenReturn(emptyMemberPage);
         when(bookIssueService.getAllBookIssues(any(Pageable.class))).thenReturn(emptyBookIssuePage);
+        when(bookIssueService.getOverdueBookIssues(any(Pageable.class)))
+                .thenReturn(emptyIssuePage);
 
         for (String token : List.of(librarianToken, adminToken)) {
             mockMvc.perform(
@@ -218,6 +247,12 @@ class SecurityRbacWebMvcTest {
 
             mockMvc.perform(
                             get("/book-issues")
+                                    .header("Authorization", "Bearer " + token)
+                    )
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(
+                            get("/book-issues/overdue")
                                     .header("Authorization", "Bearer " + token)
                     )
                     .andExpect(status().isOk());

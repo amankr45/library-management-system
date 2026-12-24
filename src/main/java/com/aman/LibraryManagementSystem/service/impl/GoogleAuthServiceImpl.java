@@ -81,7 +81,6 @@ public class GoogleAuthServiceImpl
                         "Google ID token does not contain a subject identifier."
                 );
             }
-
             String email =
                     payload.getEmail();
 
@@ -110,14 +109,10 @@ public class GoogleAuthServiceImpl
             String name =
                     (String) payload.get("name");
 
-            String picture =
-                    (String) payload.get("picture");
-
             return new GoogleUserResponse(
                     googleId,
                     email,
-                    name,
-                    picture
+                    name
             );
 
         } catch (GeneralSecurityException | IOException exception) {

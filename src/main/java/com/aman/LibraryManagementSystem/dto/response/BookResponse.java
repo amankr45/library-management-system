@@ -11,6 +11,8 @@ public class BookResponse {
     private String isbn;
     private BookCategory category;
     private BookStatus status;
+    private long totalCopies;
+    private long availableCopies;
 
     public BookResponse() {
     }
@@ -73,5 +75,21 @@ public class BookResponse {
             BookStatus status
     ) {
         this.status = status;
+    }
+
+    public long getTotalCopies() {
+        return totalCopies;
+    }
+
+    public void setTotalCopies(long totalCopies) {
+        this.totalCopies = totalCopies;
+    }
+
+    public long getAvailableCopies() {
+        return availableCopies;
+    }
+
+    public void setAvailableCopies(long availableCopies) {
+        this.availableCopies = availableCopies;
     }
 }

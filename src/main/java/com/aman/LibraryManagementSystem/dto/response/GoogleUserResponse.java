@@ -5,7 +5,6 @@ public class GoogleUserResponse {
     private String googleId;
     private String email;
     private String name;
-    private String picture;
 
     public GoogleUserResponse() {
     }
@@ -13,13 +12,11 @@ public class GoogleUserResponse {
     public GoogleUserResponse(
             String googleId,
             String email,
-            String name,
-            String picture
+            String name
     ) {
         this.googleId = googleId;
         this.email = email;
         this.name = name;
-        this.picture = picture;
     }
 
     public String getGoogleId() {
@@ -44,13 +41,5 @@ public class GoogleUserResponse {
 
     public void setName(String name) {
         this.name = name;
-    }
-
-    public String getPicture() {
-        return picture;
-    }
-
-    public void setPicture(String picture) {
-        this.picture = picture;
     }
 }
