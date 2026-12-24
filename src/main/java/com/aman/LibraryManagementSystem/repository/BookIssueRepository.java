@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -21,9 +22,27 @@ public interface BookIssueRepository extends JpaRepository<BookIssue, Long>, Jpa
 
     List<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId);
 
-    Page<BookIssue> findByReturnDateIsNullAndDueDateBefore(
-            LocalDate today,
-            Pageable pageable
+    long countByMemberIdAndIssueStatusIn(Long memberId, Collection<IssueStatus> statuses);
+
+    List<BookIssue> findByBookCopyIsNull();
+
+    List<BookIssue> findByBookCopyIdOrderByIssueDateDesc(Long bookCopyId);
+
+    boolean existsByBookId(Long bookId);
+
+    boolean existsByMemberId(Long memberId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE BookIssue bi
+            SET bi.issueStatus = :overdueStatus
+            WHERE bi.issueStatus = :issuedStatus
+              AND bi.dueDate < :currentDate
+            """)
+    int markOverdueIssues(
+            @Param("issuedStatus") IssueStatus issuedStatus,
+            @Param("overdueStatus") IssueStatus overdueStatus,
+            @Param("currentDate") LocalDate currentDate
     );
 
     List<BookIssue> findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(

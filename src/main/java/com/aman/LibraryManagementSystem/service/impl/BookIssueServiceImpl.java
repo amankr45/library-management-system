@@ -12,6 +12,8 @@ import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
@@ -21,7 +23,6 @@ import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededEx
 import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
-import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
@@ -51,7 +52,10 @@ import java.util.stream.Collectors;
 @Service
 public class BookIssueServiceImpl implements BookIssueService {
 
-    private static final long ISSUE_DURATION_DAYS = 14;
+    private static final List<IssueStatus> ACTIVE_ISSUE_STATUSES = List.of(
+            IssueStatus.ISSUED,
+            IssueStatus.OVERDUE
+    );
     private static final BigDecimal ZERO_AMOUNT =
             BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
@@ -130,24 +134,23 @@ public class BookIssueServiceImpl implements BookIssueService {
             throw new MemberNotActiveException(request.getMemberId(), member.getStatus());
         }
 
-        CirculationPolicy policy = circulationPolicyRepository.findById(member.getMembershipType())
-                .orElseThrow(() -> new CirculationPolicyNotFoundException(member.getMembershipType()));
+        MembershipType membershipType = member.getMembershipType();
 
         long activeLoanCount = bookIssueRepository.countByMemberIdAndIssueStatusIn(
                 request.getMemberId(),
                 ACTIVE_ISSUE_STATUSES
         );
 
-        if (activeLoanCount >= policy.getMaxActiveLoans()) {
+        if (activeLoanCount >= membershipType.getMaxActiveLoans()) {
             throw new BorrowingLimitExceededException(
                     "Member with id : " + request.getMemberId()
                             + " has reached the maximum active loan limit of "
-                            + policy.getMaxActiveLoans()
+                            + membershipType.getMaxActiveLoans()
             );
         }
 
         LocalDate issueDate = LocalDate.now(clock);
-        LocalDate dueDate = issueDate.plusDays(ISSUE_DURATION_DAYS);
+        LocalDate dueDate = issueDate.plusDays(membershipType.getLoanDurationDays());
 
         BookIssue bookIssue = bookIssueMapper.toEntity(
                 request,
@@ -212,62 +215,6 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
 
-        return bookIssueMapper.toResponse(savedBookIssue);
-    }
-
-    private void syncBookDerivedStatus(Book book) {
-        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
-        book.setStatus(Book.deriveStatus(copies, book.getStatus()));
-    }
-
-    @Override
-    @Transactional
-    public BookIssueResponse renewBook(Long issueId) {
-        BookIssue bookIssue = bookIssueRepository.findById(issueId)
-                .orElseThrow(() -> new BookIssueNotFoundException(issueId));
-
-        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
-            throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId + " because it has already been returned."
-            );
-        }
-
-        if (bookIssue.getIssueStatus() == IssueStatus.OVERDUE
-                || bookIssue.getIssueStatus() != IssueStatus.ISSUED) {
-            throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId + " because its current status is : "
-                            + bookIssue.getIssueStatus()
-            );
-        }
-
-        LocalDate today = LocalDate.now();
-        if (bookIssue.getDueDate() != null && bookIssue.getDueDate().isBefore(today)) {
-            throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId + " because it is past its due date."
-            );
-        }
-
-        Member member = bookIssue.getMember();
-        if (member.getStatus() != MemberStatus.ACTIVE) {
-            throw new MemberNotActiveException(member.getId(), member.getStatus());
-        }
-
-        CirculationPolicy policy = circulationPolicyRepository.findById(member.getMembershipType())
-                .orElseThrow(() -> new CirculationPolicyNotFoundException(member.getMembershipType()));
-
-        if (bookIssue.getRenewalCount() >= policy.getMaxRenewals()) {
-            throw new RenewalNotAllowedException(
-                    "Cannot renew book issue with id : " + issueId
-                            + " because the maximum renewal limit of "
-                            + policy.getMaxRenewals() + " has been reached."
-            );
-        }
-
-        bookIssue.setDueDate(bookIssue.getDueDate().plusDays(policy.getRenewalDurationDays()));
-        bookIssue.setRenewalCount(bookIssue.getRenewalCount() + 1);
-
-        BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
-
         FineStatus fineStatus = null;
         if (calculation.fineAmount().compareTo(BigDecimal.ZERO) > 0) {
             Fine existingFine = savedBookIssue.getId() != null
@@ -296,6 +243,61 @@ public class BookIssueServiceImpl implements BookIssueService {
                 calculation.fineAmount(),
                 fineStatus
         );
+    }
+
+    private void syncBookDerivedStatus(Book book) {
+        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
+        book.setStatus(Book.deriveStatus(copies, book.getStatus()));
+    }
+
+    @Override
+    @Transactional
+    public BookIssueResponse renewBook(Long issueId) {
+        BookIssue bookIssue = bookIssueRepository.findById(issueId)
+                .orElseThrow(() -> new BookIssueNotFoundException(issueId));
+
+        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId + " because it has already been returned."
+            );
+        }
+
+        if (bookIssue.getIssueStatus() == IssueStatus.OVERDUE
+                || bookIssue.getIssueStatus() != IssueStatus.ISSUED) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId + " because its current status is : "
+                            + bookIssue.getIssueStatus()
+            );
+        }
+
+        LocalDate today = LocalDate.now(clock);
+        if (bookIssue.getDueDate() != null && bookIssue.getDueDate().isBefore(today)) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId + " because it is past its due date."
+            );
+        }
+
+        Member member = bookIssue.getMember();
+        if (member.getStatus() != MemberStatus.ACTIVE) {
+            throw new MemberNotActiveException(member.getId(), member.getStatus());
+        }
+
+        MembershipType membershipType = member.getMembershipType();
+
+        if (bookIssue.getRenewalCount() >= membershipType.getMaxRenewals()) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : " + issueId
+                            + " because the maximum renewal limit of "
+                            + membershipType.getMaxRenewals() + " has been reached."
+            );
+        }
+
+        bookIssue.setDueDate(bookIssue.getDueDate().plusDays(membershipType.getRenewalDurationDays()));
+        bookIssue.setRenewalCount(bookIssue.getRenewalCount() + 1);
+
+        BookIssue savedBookIssue = bookIssueRepository.save(bookIssue);
+
+        return bookIssueMapper.toResponse(savedBookIssue);
     }
 
     @Override

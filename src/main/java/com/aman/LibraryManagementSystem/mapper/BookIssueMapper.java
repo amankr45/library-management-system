@@ -65,6 +65,7 @@ public class BookIssueMapper {
             int effectiveOverdueDays,
             BigDecimal effectiveFineAmount
     ){
+        BookCopy copy = bookIssue.getBookCopy();
         return new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
@@ -74,10 +75,11 @@ public class BookIssueMapper {
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
-                effectiveStatus,
-                effectiveOverdueDays,
-                effectiveFineAmount,
-                bookIssue.isFinePaid()
+                bookIssue.getIssueStatus(),
+                overdueDays,
+                fineAmount,
+                fineStatus,
+                bookIssue.getRenewalCount()
         );
     }
 }

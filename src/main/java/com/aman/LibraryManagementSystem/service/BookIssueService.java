@@ -13,6 +13,8 @@ public interface BookIssueService {
 
     BookIssueResponse returnBook(Long issueId);
 
+    BookIssueResponse renewBook(Long issueId);
+
     BookIssuePageResponse getBookIssues(
             IssueStatus status,
             Long memberId,

@@ -63,8 +63,24 @@ public class BookIssueController {
     }
 
     @Operation(
-            summary = "Get all book issues",
-            description = "Retrieves book issue records, optionally filtered by status."
+            summary = "Renew a book loan",
+            description = "Extends the due date of an active book issue according to the member's circulation policy."
+    )
+    @PutMapping("/{issueId}/renew")
+    public ResponseEntity<BookIssueResponse> renewBook(
+            @PathVariable Long issueId
+    ){
+        BookIssueResponse response = bookIssueService.renewBook(issueId);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Get book issues",
+            description = """
+                    Retrieves a paginated list of book issues with optional
+                    status, memberId, bookId, and overdueOnly filtering.
+                    """
     )
     @GetMapping
     public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(

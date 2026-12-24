@@ -154,6 +154,70 @@ public class GlobalExceptionHandler {
                 );
     }
 
+    @ExceptionHandler(MemberNotActiveException.class)
+    public ResponseEntity<ErrorResponse> handleMemberNotActive(
+            MemberNotActiveException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(BorrowingLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleBorrowingLimitExceeded(
+            BorrowingLimitExceededException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(RenewalNotAllowedException.class)
+    public ResponseEntity<ErrorResponse> handleRenewalNotAllowed(
+            RenewalNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(CirculationPolicyNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCirculationPolicyNotFound(
+            CirculationPolicyNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.NOT_FOUND,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
     @ExceptionHandler(FineNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleFineNotFound(
             FineNotFoundException exception,
