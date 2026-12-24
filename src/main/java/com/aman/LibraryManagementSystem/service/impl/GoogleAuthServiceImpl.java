@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.util.Collections;
+import java.util.List;
 
 @Service
 public class GoogleAuthServiceImpl
@@ -28,7 +28,7 @@ public class GoogleAuthServiceImpl
                         GsonFactory.getDefaultInstance()
                 )
                         .setAudience(
-                                Collections.singletonList(googleClientId)
+                                List.of(googleClientId)
                         )
                         .build();
     }

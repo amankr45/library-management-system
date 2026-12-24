@@ -135,7 +135,7 @@ class BookRepositoryTest {
         assertThat(books)
                 .hasSize(1);
 
-        assertThat(books.get(0).getId())
+        assertThat(books.getFirst().getId())
                 .isEqualTo(book.getId());
     }
 
@@ -208,7 +208,7 @@ class BookRepositoryTest {
         assertThat(books)
                 .hasSize(1);
 
-        assertThat(books.get(0).getCategory())
+        assertThat(books.getFirst().getCategory())
                 .isEqualTo(BookCategory.PROGRAMMING);
     }
 
