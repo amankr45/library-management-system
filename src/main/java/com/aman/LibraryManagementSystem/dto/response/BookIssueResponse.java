@@ -12,6 +12,7 @@ public class BookIssueResponse {
     private LocalDate dueDate;
     private LocalDate returnDate;
     private IssueStatus issueStatus;
+    private int renewalCount;
 
     public BookIssueResponse(
         Long id,
@@ -22,6 +23,19 @@ public class BookIssueResponse {
         LocalDate returnDate,
         IssueStatus issueStatus
     ){
+        this(id, bookId, memberId, issueDate, dueDate, returnDate, issueStatus, 0);
+    }
+
+    public BookIssueResponse(
+        Long id,
+        Long bookId,
+        Long memberId,
+        LocalDate issueDate,
+        LocalDate dueDate,
+        LocalDate returnDate,
+        IssueStatus issueStatus,
+        int renewalCount
+    ){
         this.id = id;
         this.bookId = bookId;
         this.memberId = memberId;
@@ -29,6 +43,7 @@ public class BookIssueResponse {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
+        this.renewalCount = renewalCount;
     }
 
     public Long getId() {
@@ -57,5 +72,9 @@ public class BookIssueResponse {
 
     public IssueStatus getIssueStatus() {
         return issueStatus;
+    }
+
+    public int getRenewalCount() {
+        return renewalCount;
     }
 }

@@ -76,6 +76,17 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
+    public MemberResponse updateMemberStatus(Long id, MemberStatus status) {
+        Member member = memberRepository.findById(id)
+                .orElseThrow(() -> new MemberNotFoundException(id));
+
+        member.setStatus(status);
+        Member updatedMember = memberRepository.save(member);
+
+        return memberMapper.toResponse(updatedMember);
+    }
+
+    @Override
     public void deleteMember(Long id) {
         if(!memberRepository.existsById(id)){
             throw new MemberNotFoundException(id);

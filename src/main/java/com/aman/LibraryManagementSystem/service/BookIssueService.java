@@ -10,6 +10,8 @@ public interface BookIssueService {
 
     BookIssueResponse returnBook(Long issueId);
 
+    BookIssueResponse renewBook(Long issueId);
+
     List<BookIssueResponse> getAllBookIssues();
 
     BookIssueResponse getBookIssueById(Long issueId);

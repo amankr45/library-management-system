@@ -214,4 +214,38 @@ class BookIssueRepositoryTest {
         assertThat(issues)
                 .isEmpty();
     }
+
+    @Test
+    void shouldCountActiveBookIssuesForMember() {
+        Book book1 = bookRepository.save(
+                new Book("Book One", "Author One", "ISSUE-BOOK-005", BookCategory.SCIENCE)
+        );
+        Book book2 = bookRepository.save(
+                new Book("Book Two", "Author Two", "ISSUE-BOOK-006", BookCategory.SCIENCE)
+        );
+        Book book3 = bookRepository.save(
+                new Book("Book Three", "Author Three", "ISSUE-BOOK-007", BookCategory.SCIENCE)
+        );
+
+        Member member = memberRepository.save(
+                new Member("Active Counter", "active-counter@test.com", "9876543214", MembershipType.STUDENT)
+        );
+
+        bookIssueRepository.save(new BookIssue(
+                book1, member, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 15), null, IssueStatus.ISSUED
+        ));
+        bookIssueRepository.save(new BookIssue(
+                book2, member, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 15), null, IssueStatus.OVERDUE
+        ));
+        bookIssueRepository.save(new BookIssue(
+                book3, member, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 15), LocalDate.of(2026, 6, 10), IssueStatus.RETURNED
+        ));
+
+        long activeCount = bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                member.getId(),
+                List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE)
+        );
+
+        assertThat(activeCount).isEqualTo(2L);
+    }
 }

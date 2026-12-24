@@ -4,17 +4,24 @@ import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
+import com.aman.LibraryManagementSystem.entity.CirculationPolicy;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
+import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
+import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
+import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
+import com.aman.LibraryManagementSystem.repository.CirculationPolicyRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookIssueServiceImpl;
 import org.junit.jupiter.api.Test;
@@ -41,6 +48,9 @@ class BookIssueServiceImplTest {
 
     @Mock
     private MemberRepository memberRepository;
+
+    @Mock
+    private CirculationPolicyRepository circulationPolicyRepository;
 
     @Mock
     private BookIssueMapper bookIssueMapper;
@@ -77,6 +87,20 @@ class BookIssueServiceImplTest {
 
         when(book.getStatus())
                 .thenReturn(BookStatus.AVAILABLE);
+
+        when(member.getStatus())
+                .thenReturn(MemberStatus.ACTIVE);
+
+        when(member.getMembershipType())
+                .thenReturn(MembershipType.STUDENT);
+
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                eq(memberId),
+                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
+        )).thenReturn(0L);
 
         when(
                 bookIssueMapper.toEntity(
@@ -764,6 +788,20 @@ class BookIssueServiceImplTest {
         when(book.getStatus())
                 .thenReturn(BookStatus.AVAILABLE);
 
+        when(member.getStatus())
+                .thenReturn(MemberStatus.ACTIVE);
+
+        when(member.getMembershipType())
+                .thenReturn(MembershipType.STUDENT);
+
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                eq(memberId),
+                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
+        )).thenReturn(0L);
+
         when(
                 bookIssueMapper.toEntity(
                         eq(request),
@@ -834,5 +872,209 @@ class BookIssueServiceImplTest {
 
         verify(bookIssueRepository)
                 .save(bookIssue);
+    }
+
+    // ============================================================
+    // CIRCULATION POLICY & CHECKOUT GUARD TESTS
+    // ============================================================
+
+    @Test
+    void shouldUseTierPolicyLoanDurationWhenIssuingBookToFaculty() {
+        Long bookId = 101L;
+        Long memberId = 2L;
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
+
+        Book book = mock(Book.class);
+        Member member = mock(Member.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(book.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.FACULTY);
+        when(circulationPolicyRepository.findById(MembershipType.FACULTY))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.FACULTY, 30, 10, 3, 14)));
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                eq(memberId),
+                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
+        )).thenReturn(2L);
+        when(bookIssueMapper.toEntity(
+                eq(request), eq(book), eq(member),
+                any(LocalDate.class), any(LocalDate.class), eq(IssueStatus.ISSUED)
+        )).thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(response);
+
+        bookIssueService.issueBook(request);
+
+        verify(bookIssueMapper).toEntity(
+                eq(request),
+                eq(book),
+                eq(member),
+                eq(LocalDate.now()),
+                eq(LocalDate.now().plusDays(30)),
+                eq(IssueStatus.ISSUED)
+        );
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveExceptionWhenIssuingToSuspendedMember() {
+        BookIssueRequest request = new BookIssueRequest(101L, 1L);
+        Book book = mock(Book.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(101L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(book.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(member.getStatus()).thenReturn(MemberStatus.SUSPENDED);
+
+        assertThrows(MemberNotActiveException.class, () -> bookIssueService.issueBook(request));
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper, circulationPolicyRepository);
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveExceptionWhenIssuingToInactiveMember() {
+        BookIssueRequest request = new BookIssueRequest(101L, 1L);
+        Book book = mock(Book.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(101L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(book.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(member.getStatus()).thenReturn(MemberStatus.INACTIVE);
+
+        assertThrows(MemberNotActiveException.class, () -> bookIssueService.issueBook(request));
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper, circulationPolicyRepository);
+    }
+
+    @Test
+    void shouldThrowBorrowingLimitExceededExceptionWhenMemberAtMaxActiveLoans() {
+        BookIssueRequest request = new BookIssueRequest(101L, 1L);
+        Book book = mock(Book.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(101L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(book.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                eq(1L),
+                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
+        )).thenReturn(3L);
+
+        assertThrows(BorrowingLimitExceededException.class, () -> bookIssueService.issueBook(request));
+        verify(book, never()).setStatus(BookStatus.ISSUED);
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    // ============================================================
+    // RENEW BOOK TESTS
+    // ============================================================
+
+    @Test
+    void shouldRenewBookSuccessfully() {
+        Long issueId = 1L;
+        LocalDate originalDueDate = LocalDate.now().plusDays(5);
+
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+        BookIssueResponse expectedResponse = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(originalDueDate);
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+        when(bookIssue.getRenewalCount()).thenReturn(0);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(expectedResponse);
+
+        BookIssueResponse result = bookIssueService.renewBook(issueId);
+
+        assertSame(expectedResponse, result);
+        verify(bookIssue).setDueDate(originalDueDate.plusDays(7));
+        verify(bookIssue).setRenewalCount(1);
+        verify(bookIssueRepository).save(bookIssue);
+    }
+
+    @Test
+    void shouldThrowBookIssueNotFoundWhenRenewingNonExistentIssue() {
+        when(bookIssueRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(BookIssueNotFoundException.class, () -> bookIssueService.renewBook(999L));
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenIssueIsReturned() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.RETURNED);
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenIssueStatusIsOverdue() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.OVERDUE);
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenIssueIsPastDueDate() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now().minusDays(1));
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveWhenRenewingForSuspendedMember() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now().plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getId()).thenReturn(10L);
+        when(member.getStatus()).thenReturn(MemberStatus.SUSPENDED);
+
+        assertThrows(MemberNotActiveException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenMaxRenewalsReached() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now().plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+        when(bookIssue.getRenewalCount()).thenReturn(2);
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
     }
 }
