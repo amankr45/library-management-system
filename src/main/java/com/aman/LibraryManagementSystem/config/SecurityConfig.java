@@ -14,9 +14,9 @@ import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -35,6 +35,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
@@ -164,33 +165,6 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers(
-                                HttpMethod.DELETE,
-                                "/books/**",
-                                "/members/**"
-                        ).hasRole(Role.ADMIN.name())
-
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/books/**",
-                                "/members/**",
-                                "/book-issues/**"
-                        ).hasAnyRole(
-                                Role.ADMIN.name(),
-                                Role.LIBRARIAN.name()
-                        )
-
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/books/**",
-                                "/members/**",
-                                "/book-issues/**"
-                        ).hasAnyRole(
-                                Role.ADMIN.name(),
-                                Role.LIBRARIAN.name()
-                        )
-
-                        .requestMatchers(
-                                HttpMethod.PUT,
                                 "/books/**",
                                 "/members/**",
                                 "/book-issues/**"

@@ -6,6 +6,7 @@ import com.aman.LibraryManagementSystem.service.BookIssueService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +33,7 @@ public class BookIssueController {
             description = "Issues an available book to a library member."
     )
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<BookIssueResponse> issueBook(
             @Valid
             @RequestBody
@@ -49,6 +51,7 @@ public class BookIssueController {
             description = "Marks a previously issued book as returned."
     )
     @PutMapping("/{issueId}/return")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<BookIssueResponse> returnBook(
             @PathVariable Long issueId
     ){
@@ -62,6 +65,7 @@ public class BookIssueController {
             description = "Retrieves every book issue record."
     )
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(){
         List<BookIssueResponse> response = bookIssueService.getAllBookIssues();
 
@@ -73,6 +77,7 @@ public class BookIssueController {
             description = "Retrieves one book issue record using its ID."
     )
     @GetMapping("/{issueId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<BookIssueResponse> getBookIssueById(
             @PathVariable Long issueId
     ){
@@ -86,6 +91,7 @@ public class BookIssueController {
             description = "Retrieves all book issues belonging to one member, newest first."
     )
     @GetMapping("/member/{memberId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<BookIssueResponse>> getBookIssueHistoryByMember(
             @PathVariable Long memberId
     ){
@@ -99,6 +105,7 @@ public class BookIssueController {
             description = "Retrieves all issue records for one book, newest first."
     )
     @GetMapping("/book/{bookId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<BookIssueResponse>> getBookIssueHistoryByBook(
             @PathVariable Long bookId
     ){

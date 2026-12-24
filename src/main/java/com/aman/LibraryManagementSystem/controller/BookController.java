@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(
@@ -34,6 +35,7 @@ public class BookController {
             description = "Adds a new book to the library catalogue."
     )
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     @ResponseStatus(HttpStatus.CREATED)
     public BookResponse createBook(
             @Valid
@@ -48,6 +50,7 @@ public class BookController {
             description = "Retrieves one book using its unique identifier."
     )
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public BookResponse getBookById(
             @PathVariable Long id
     ) {
@@ -62,6 +65,7 @@ public class BookController {
                     """
     )
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public BookPageResponse getAllBooks(
 
             @RequestParam(required = false)
@@ -93,6 +97,7 @@ public class BookController {
             description = "Updates the details of an existing book."
     )
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public BookResponse updateBook(
             @PathVariable Long id,
             @Valid
@@ -106,6 +111,7 @@ public class BookController {
             description = "Deletes an existing book using its ID."
     )
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteBook(
             @PathVariable Long id

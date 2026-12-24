@@ -6,6 +6,7 @@ import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +31,7 @@ public class MemberController {
             description = "Registers a new library member."
     )
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     @ResponseStatus(HttpStatus.CREATED)
     public MemberResponse createMember(@Valid
                                        @RequestBody
@@ -43,6 +45,7 @@ public class MemberController {
             description = "Retrieves one member using their unique identifier."
     )
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public MemberResponse getMemberById(@PathVariable
                                         Long id
     ){
@@ -54,6 +57,7 @@ public class MemberController {
             description = "Retrieves all registered library members."
     )
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public List<MemberResponse> getAllMembers(){
         return memberService.getAllMembers();
     }
@@ -63,6 +67,7 @@ public class MemberController {
             description = "Updates the details of an existing member."
     )
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public MemberResponse updateMember(
             @PathVariable
             Long id,
@@ -79,6 +84,7 @@ public class MemberController {
             description = "Deletes a member using their ID."
     )
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMember(
             @PathVariable
