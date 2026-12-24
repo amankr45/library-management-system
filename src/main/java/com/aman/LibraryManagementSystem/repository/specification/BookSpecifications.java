@@ -7,61 +7,39 @@ import org.springframework.data.jpa.domain.Specification;
 
 public final class BookSpecifications {
 
-    private BookSpecifications() {
-    }
+    private BookSpecifications() {}
 
     public static Specification<Book> search(String search) {
 
         if (search == null || search.isBlank()) {
-            return null;
+            return Specification.unrestricted();
         }
 
         String value = "%" + search.trim().toLowerCase() + "%";
 
         return (root, query, criteriaBuilder) ->
                 criteriaBuilder.or(
-                        criteriaBuilder.like(
-                                criteriaBuilder.lower(root.get("title")),
-                                value
-                        ),
-                        criteriaBuilder.like(
-                                criteriaBuilder.lower(root.get("author")),
-                                value
-                        ),
-                        criteriaBuilder.like(
-                                criteriaBuilder.lower(root.get("isbn")),
-                                value
-                        )
-                );
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), value),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("author")), value),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("isbn")), value));
     }
 
-    public static Specification<Book> hasCategory(
-            BookCategory category
-    ) {
+    public static Specification<Book> hasCategory(BookCategory category) {
 
         if (category == null) {
-            return null;
+            return Specification.unrestricted();
         }
 
         return (root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(
-                        root.get("category"),
-                        category
-                );
+                criteriaBuilder.equal(root.get("category"), category);
     }
 
-    public static Specification<Book> hasStatus(
-            BookStatus status
-    ) {
+    public static Specification<Book> hasStatus(BookStatus status) {
 
         if (status == null) {
-            return null;
+            return Specification.unrestricted();
         }
 
-        return (root, query, criteriaBuilder) ->
-                criteriaBuilder.equal(
-                        root.get("status"),
-                        status
-                );
+        return (root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("status"), status);
     }
 }

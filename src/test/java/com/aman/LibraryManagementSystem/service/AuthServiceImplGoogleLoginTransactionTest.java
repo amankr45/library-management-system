@@ -1,5 +1,15 @@
 package com.aman.LibraryManagementSystem.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.aman.LibraryManagementSystem.dto.request.GoogleLoginRequest;
 import com.aman.LibraryManagementSystem.dto.response.AuthResponse;
 import com.aman.LibraryManagementSystem.dto.response.GoogleUserResponse;
@@ -9,18 +19,6 @@ import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.UserRepository;
 import com.aman.LibraryManagementSystem.security.JwtService;
 import com.zaxxer.hikari.HikariDataSource;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-
-import javax.sql.DataSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -32,37 +30,32 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest
 class AuthServiceImplGoogleLoginTransactionTest {
 
-    @Autowired
-    private AuthService authService;
+    @Autowired private AuthService authService;
 
-    @Autowired
-    private DataSource dataSource;
+    @Autowired private DataSource dataSource;
 
-    @Autowired
-    private BookRepository bookRepository;
+    @Autowired private BookRepository bookRepository;
 
-    @MockitoBean
-    private GoogleAuthService googleAuthService;
+    @MockitoBean private GoogleAuthService googleAuthService;
 
-    @MockitoSpyBean
-    private UserRepository userRepository;
+    @MockitoSpyBean private UserRepository userRepository;
 
-    @MockitoSpyBean
-    private JwtService jwtService;
+    @MockitoSpyBean private JwtService jwtService;
 
     @AfterEach
     void tearDown() {
@@ -71,15 +64,14 @@ class AuthServiceImplGoogleLoginTransactionTest {
 
     @Test
     void shouldVerifyGoogleTokenOutsideTransactionAndLookupUserInsideReadOnlyTransaction() {
-        User existingUser = userRepository.save(
-                new User(
-                        "Existing Librarian",
-                        "librarian@example.com",
-                        "encoded-password",
-                        Role.LIBRARIAN,
-                        "google-sub-1"
-                )
-        );
+        User existingUser =
+                userRepository.save(
+                        new User(
+                                "Existing Librarian",
+                                "librarian@example.com",
+                                "encoded-password",
+                                Role.LIBRARIAN,
+                                "google-sub-1"));
 
         AtomicReference<Boolean> txActiveDuringVerify = new AtomicReference<>();
         AtomicReference<Boolean> txActiveDuringFindByGoogleId = new AtomicReference<>();
@@ -87,34 +79,36 @@ class AuthServiceImplGoogleLoginTransactionTest {
         AtomicReference<Boolean> txActiveDuringJwtGeneration = new AtomicReference<>();
 
         when(googleAuthService.verifyGoogleToken("valid-google-token"))
-                .thenAnswer(invocation -> {
-                    txActiveDuringVerify.set(
-                            TransactionSynchronizationManager.isActualTransactionActive()
-                    );
-                    return new GoogleUserResponse(
-                            "google-sub-1",
-                            existingUser.getEmail(),
-                            existingUser.getName(),
-                            "https://example.com/avatar.png"
-                    );
-                });
+                .thenAnswer(
+                        invocation -> {
+                            txActiveDuringVerify.set(
+                                    TransactionSynchronizationManager.isActualTransactionActive());
+                            return new GoogleUserResponse(
+                                    "google-sub-1",
+                                    existingUser.getEmail(),
+                                    existingUser.getName());
+                        });
 
-        doAnswer(invocation -> {
-            txActiveDuringFindByGoogleId.set(
-                    TransactionSynchronizationManager.isActualTransactionActive()
-            );
-            txReadOnlyDuringFindByGoogleId.set(
-                    TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-            );
-            return Optional.of(existingUser);
-        }).when(userRepository).findByGoogleId("google-sub-1");
+        doAnswer(
+                        invocation -> {
+                            txActiveDuringFindByGoogleId.set(
+                                    TransactionSynchronizationManager.isActualTransactionActive());
+                            txReadOnlyDuringFindByGoogleId.set(
+                                    TransactionSynchronizationManager
+                                            .isCurrentTransactionReadOnly());
+                            return Optional.of(existingUser);
+                        })
+                .when(userRepository)
+                .findByGoogleId("google-sub-1");
 
-        doAnswer(invocation -> {
-            txActiveDuringJwtGeneration.set(
-                    TransactionSynchronizationManager.isActualTransactionActive()
-            );
-            return invocation.callRealMethod();
-        }).when(jwtService).generateToken(any(User.class));
+        doAnswer(
+                        invocation -> {
+                            txActiveDuringJwtGeneration.set(
+                                    TransactionSynchronizationManager.isActualTransactionActive());
+                            return invocation.callRealMethod();
+                        })
+                .when(jwtService)
+                .generateToken(any(User.class));
 
         GoogleLoginRequest request = new GoogleLoginRequest();
         request.setToken("valid-google-token");
@@ -150,27 +144,27 @@ class AuthServiceImplGoogleLoginTransactionTest {
         AtomicReference<Boolean> txReadOnlyDuringFindByGoogleId = new AtomicReference<>();
 
         when(googleAuthService.verifyGoogleToken("unlinked-user-token"))
-                .thenAnswer(invocation -> {
-                    txActiveDuringVerify.set(
-                            TransactionSynchronizationManager.isActualTransactionActive()
-                    );
-                    return new GoogleUserResponse(
-                            "google-sub-unlinked",
-                            "external-user@example.com",
-                            "External User",
-                            "https://example.com/new.png"
-                    );
-                });
+                .thenAnswer(
+                        invocation -> {
+                            txActiveDuringVerify.set(
+                                    TransactionSynchronizationManager.isActualTransactionActive());
+                            return new GoogleUserResponse(
+                                    "google-sub-unlinked",
+                                    "external-user@example.com",
+                                    "External User");
+                        });
 
-        doAnswer(invocation -> {
-            txActiveDuringFindByGoogleId.set(
-                    TransactionSynchronizationManager.isActualTransactionActive()
-            );
-            txReadOnlyDuringFindByGoogleId.set(
-                    TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-            );
-            return Optional.empty();
-        }).when(userRepository).findByGoogleId("google-sub-unlinked");
+        doAnswer(
+                        invocation -> {
+                            txActiveDuringFindByGoogleId.set(
+                                    TransactionSynchronizationManager.isActualTransactionActive());
+                            txReadOnlyDuringFindByGoogleId.set(
+                                    TransactionSynchronizationManager
+                                            .isCurrentTransactionReadOnly());
+                            return Optional.empty();
+                        })
+                .when(userRepository)
+                .findByGoogleId("google-sub-unlinked");
 
         GoogleLoginRequest request = new GoogleLoginRequest();
         request.setToken("unlinked-user-token");
@@ -198,18 +192,34 @@ class AuthServiceImplGoogleLoginTransactionTest {
         HikariDataSource hikariDataSource = (HikariDataSource) dataSource;
 
         when(googleAuthService.verifyGoogleToken("   "))
-                .thenAnswer(invocation -> {
-                    assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
-                    assertThat(hikariDataSource.getHikariPoolMXBean().getActiveConnections()).isZero();
-                    throw new BadCredentialsException("Google ID token is required.");
-                });
+                .thenAnswer(
+                        invocation -> {
+                            assertThat(
+                                            TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isFalse();
+                            assertThat(
+                                            hikariDataSource
+                                                    .getHikariPoolMXBean()
+                                                    .getActiveConnections())
+                                    .isZero();
+                            throw new BadCredentialsException("Google ID token is required.");
+                        });
 
         when(googleAuthService.verifyGoogleToken("invalid-token"))
-                .thenAnswer(invocation -> {
-                    assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
-                    assertThat(hikariDataSource.getHikariPoolMXBean().getActiveConnections()).isZero();
-                    throw new BadCredentialsException("Invalid Google ID token.");
-                });
+                .thenAnswer(
+                        invocation -> {
+                            assertThat(
+                                            TransactionSynchronizationManager
+                                                    .isActualTransactionActive())
+                                    .isFalse();
+                            assertThat(
+                                            hikariDataSource
+                                                    .getHikariPoolMXBean()
+                                                    .getActiveConnections())
+                                    .isZero();
+                            throw new BadCredentialsException("Invalid Google ID token.");
+                        });
 
         GoogleLoginRequest blankRequest = new GoogleLoginRequest();
         blankRequest.setToken("   ");
@@ -232,24 +242,23 @@ class AuthServiceImplGoogleLoginTransactionTest {
 
     @Test
     void shouldThrowDisabledExceptionForDisabledUserWithoutModifyingDatabaseState() {
-        User disabledUser = new User(
-                "Disabled User",
-                "disabled@example.com",
-                "encoded-password",
-                Role.LIBRARIAN,
-                "google-sub-disabled"
-        );
+        User disabledUser =
+                new User(
+                        "Disabled User",
+                        "disabled@example.com",
+                        "encoded-password",
+                        Role.LIBRARIAN,
+                        "google-sub-disabled");
         disabledUser.setEnabled(false);
         userRepository.save(disabledUser);
         clearInvocations(userRepository);
 
         when(googleAuthService.verifyGoogleToken("disabled-user-token"))
-                .thenReturn(new GoogleUserResponse(
-                        "google-sub-disabled",
-                        disabledUser.getEmail(),
-                        disabledUser.getName(),
-                        null
-                ));
+                .thenReturn(
+                        new GoogleUserResponse(
+                                "google-sub-disabled",
+                                disabledUser.getEmail(),
+                                disabledUser.getName()));
 
         GoogleLoginRequest request = new GoogleLoginRequest();
         request.setToken("disabled-user-token");
@@ -271,15 +280,14 @@ class AuthServiceImplGoogleLoginTransactionTest {
         HikariDataSource hikariDataSource = (HikariDataSource) dataSource;
         assertThat(hikariDataSource.getMaximumPoolSize()).isEqualTo(10);
 
-        User existingUser = userRepository.save(
-                new User(
-                        "Concurrent User",
-                        "concurrent@example.com",
-                        "encoded-password",
-                        Role.LIBRARIAN,
-                        "google-sub-concurrent"
-                )
-        );
+        User existingUser =
+                userRepository.save(
+                        new User(
+                                "Concurrent User",
+                                "concurrent@example.com",
+                                "encoded-password",
+                                Role.LIBRARIAN,
+                                "google-sub-concurrent"));
 
         // Warm up connection pool and query path before measuring latency
         bookRepository.count();
@@ -291,20 +299,19 @@ class AuthServiceImplGoogleLoginTransactionTest {
         AtomicBoolean anyTransactionActiveDuringVerify = new AtomicBoolean(false);
 
         when(googleAuthService.verifyGoogleToken("slow-token"))
-                .thenAnswer(invocation -> {
-                    if (TransactionSynchronizationManager.isActualTransactionActive()) {
-                        anyTransactionActiveDuringVerify.set(true);
-                    }
-                    enteredCount.incrementAndGet();
-                    poolSizeEnteredLatch.countDown();
-                    Thread.sleep(simulatedVerifyDelayMs);
-                    return new GoogleUserResponse(
-                            "google-sub-concurrent",
-                            existingUser.getEmail(),
-                            existingUser.getName(),
-                            null
-                    );
-                });
+                .thenAnswer(
+                        invocation -> {
+                            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                                anyTransactionActiveDuringVerify.set(true);
+                            }
+                            enteredCount.incrementAndGet();
+                            poolSizeEnteredLatch.countDown();
+                            Thread.sleep(simulatedVerifyDelayMs);
+                            return new GoogleUserResponse(
+                                    "google-sub-concurrent",
+                                    existingUser.getEmail(),
+                                    existingUser.getName());
+                        });
 
         ExecutorService loginExecutor = Executors.newFixedThreadPool(concurrentLogins);
         ExecutorService unrelatedQueryExecutor = Executors.newSingleThreadExecutor();
@@ -312,28 +319,36 @@ class AuthServiceImplGoogleLoginTransactionTest {
         try {
             List<Future<AuthResponse>> loginFutures = new ArrayList<>();
             for (int i = 0; i < concurrentLogins; i++) {
-                loginFutures.add(loginExecutor.submit(() -> {
-                    GoogleLoginRequest request = new GoogleLoginRequest();
-                    request.setToken("slow-token");
-                    return authService.googleLogin(request);
-                }));
+                loginFutures.add(
+                        loginExecutor.submit(
+                                () -> {
+                                    GoogleLoginRequest request = new GoogleLoginRequest();
+                                    request.setToken("slow-token");
+                                    return authService.googleLogin(request);
+                                }));
             }
 
             assertThat(poolSizeEnteredLatch.await(5, TimeUnit.SECONDS))
                     .as("At least 10 concurrent googleLogin calls should enter verifyGoogleToken")
                     .isTrue();
 
-            // Allow remaining threads to either enter verifyGoogleToken (post-fix) or queue on HikariCP (baseline)
+            // Allow remaining threads to either enter verifyGoogleToken (post-fix) or queue on
+            // HikariCP (baseline)
             Thread.sleep(50L);
 
             int activeConnectionsDuringVerify =
                     hikariDataSource.getHikariPoolMXBean().getActiveConnections();
 
-            long unrelatedQueryElapsedMs = unrelatedQueryExecutor.submit(() -> {
-                long startNanos = System.nanoTime();
-                bookRepository.count();
-                return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
-            }).get(5, TimeUnit.SECONDS);
+            long unrelatedQueryElapsedMs =
+                    unrelatedQueryExecutor
+                            .submit(
+                                    () -> {
+                                        long startNanos = System.nanoTime();
+                                        bookRepository.count();
+                                        return TimeUnit.NANOSECONDS.toMillis(
+                                                System.nanoTime() - startNanos);
+                                    })
+                            .get(5, TimeUnit.SECONDS);
 
             for (Future<AuthResponse> future : loginFutures) {
                 AuthResponse response = future.get(10, TimeUnit.SECONDS);
@@ -348,7 +363,8 @@ class AuthServiceImplGoogleLoginTransactionTest {
                     .as("Zero HikariCP connections should be held while verifyGoogleToken sleeps")
                     .isZero();
             assertThat(unrelatedQueryElapsedMs)
-                    .as("Unrelated DB query should complete in < 50 ms during concurrent slow Google logins")
+                    .as(
+                            "Unrelated DB query should complete in < 50 ms during concurrent slow Google logins")
                     .isLessThan(50L);
         } finally {
             loginExecutor.shutdownNow();

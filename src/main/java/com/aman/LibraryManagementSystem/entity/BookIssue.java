@@ -2,9 +2,9 @@ package com.aman.LibraryManagementSystem.entity;
 
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import jakarta.persistence.*;
-
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
-
 
 @Entity
 @Table(name = "book_issues")
@@ -15,16 +15,19 @@ public class BookIssue {
     @SequenceGenerator(
             name = "bookIssueSeqGen",
             sequenceName = "book_issue_sequence",
-            allocationSize = 1
-    )
+            allocationSize = 1)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "book_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "book_id", nullable = false)
     private Book book;
 
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "member_id",nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "book_copy_id")
+    private BookCopy bookCopy;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
     @Column(nullable = false)
@@ -33,15 +36,22 @@ public class BookIssue {
     @Column(nullable = false)
     private LocalDate dueDate;
 
-    @Column
-    private LocalDate returnDate;
+    @Column private LocalDate returnDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
-    protected BookIssue(){
-    }
+    @Column(name = "overdue_days", nullable = false)
+    private int overdueDays = 0;
+
+    @Column(name = "fine_amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+    @Column(nullable = false)
+    private int renewalCount = 0;
+
+    protected BookIssue() {}
 
     public BookIssue(
             Book book,
@@ -49,14 +59,28 @@ public class BookIssue {
             LocalDate issueDate,
             LocalDate dueDate,
             LocalDate returnDate,
-            IssueStatus issueStatus
-    ){
+            IssueStatus issueStatus) {
+        this(book, null, member, issueDate, dueDate, returnDate, issueStatus);
+    }
+
+    public BookIssue(
+            Book book,
+            BookCopy bookCopy,
+            Member member,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            LocalDate returnDate,
+            IssueStatus issueStatus) {
         this.book = book;
+        this.bookCopy = bookCopy;
         this.member = member;
         this.issueDate = issueDate;
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
+        this.overdueDays = 0;
+        this.fineAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        this.finePaid = false;
     }
 
     public Long getId() {
@@ -65,6 +89,14 @@ public class BookIssue {
 
     public Book getBook() {
         return book;
+    }
+
+    public BookCopy getBookCopy() {
+        return bookCopy;
+    }
+
+    public void setBookCopy(BookCopy bookCopy) {
+        this.bookCopy = bookCopy;
     }
 
     public Member getMember() {
@@ -79,6 +111,10 @@ public class BookIssue {
         return dueDate;
     }
 
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
     public LocalDate getReturnDate() {
         return returnDate;
     }
@@ -87,11 +123,39 @@ public class BookIssue {
         return issueStatus;
     }
 
+    public int getOverdueDays() {
+        return overdueDays;
+    }
+
+    public BigDecimal getFineAmount() {
+        return fineAmount;
+    }
+
+    public int getRenewalCount() {
+        return renewalCount;
+    }
+
+    public void setRenewalCount(int renewalCount) {
+        this.renewalCount = renewalCount;
+    }
+
     public void setReturnDate(LocalDate returnDate) {
         this.returnDate = returnDate;
     }
 
     public void setIssueStatus(IssueStatus issueStatus) {
         this.issueStatus = issueStatus;
+    }
+
+    public void setOverdueDays(int overdueDays) {
+        this.overdueDays = overdueDays;
+    }
+
+    public void setFineAmount(BigDecimal fineAmount) {
+        this.fineAmount = fineAmount;
+    }
+
+    public void setFinePaid(boolean finePaid) {
+        this.finePaid = finePaid;
     }
 }

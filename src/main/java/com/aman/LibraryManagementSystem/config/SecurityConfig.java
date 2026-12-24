@@ -1,16 +1,18 @@
 package com.aman.LibraryManagementSystem.config;
 
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
+import com.aman.LibraryManagementSystem.entity.User;
+import com.aman.LibraryManagementSystem.enums.Role;
+import com.aman.LibraryManagementSystem.repository.UserRepository;
+import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import com.aman.LibraryManagementSystem.enums.Role;
-import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,9 +26,17 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -42,9 +52,13 @@ public class SecurityConfig {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
-    public SecurityConfig(
-            CustomUserDetailsService userDetailsService
-    ) {
+    @Value("${jwt.issuer:library-management-system}")
+    private String jwtIssuer;
+
+    @Value("${jwt.audience:library-management-api}")
+    private String jwtAudience;
+
+    public SecurityConfig(CustomUserDetailsService userDetailsService) {
         this.userDetailsService = userDetailsService;
     }
 
@@ -56,45 +70,75 @@ public class SecurityConfig {
     @Bean
     public SecretKey jwtSecretKey() {
 
-        byte[] decodedSecret =
-                Base64.getDecoder().decode(jwtSecret);
+        byte[] decodedSecret = Base64.getDecoder().decode(jwtSecret);
 
-        return new SecretKeySpec(
-                decodedSecret,
-                "HmacSHA256"
-        );
+        return new SecretKeySpec(decodedSecret, "HmacSHA256");
     }
 
     @Bean
-    public JwtEncoder jwtEncoder(
-            SecretKey jwtSecretKey
-    ) {
-        return NimbusJwtEncoder.withSecretKey(
-                jwtSecretKey
-        ).build();
+    public JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
+        return NimbusJwtEncoder.withSecretKey(jwtSecretKey).build();
     }
 
     @Bean
     public JwtDecoder jwtDecoder(
-            SecretKey jwtSecretKey
-    ) {
-        return NimbusJwtDecoder
-                .withSecretKey(jwtSecretKey)
-                .macAlgorithm(MacAlgorithm.HS256)
-                .build();
+            SecretKey jwtSecretKey, ObjectProvider<UserRepository> userRepositoryProvider) {
+        NimbusJwtDecoder decoder =
+                NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+                        .macAlgorithm(MacAlgorithm.HS256)
+                        .build();
+
+        OAuth2TokenValidator<Jwt> issuerValidator =
+                JwtValidators.createDefaultWithIssuer(jwtIssuer);
+
+        OAuth2TokenValidator<Jwt> audienceValidator =
+                new JwtClaimValidator<List<String>>(
+                        JwtClaimNames.AUD, aud -> aud != null && aud.contains(jwtAudience));
+
+        OAuth2TokenValidator<Jwt> enabledAccountValidator =
+                jwt -> {
+                    String subject = jwt.getSubject();
+                    if (subject == null || subject.isBlank()) {
+                        return OAuth2TokenValidatorResult.failure(
+                                new OAuth2Error("invalid_token", "Token subject is missing", null));
+                    }
+
+                    UserRepository userRepository = userRepositoryProvider.getIfAvailable();
+                    if (userRepository == null) {
+                        return OAuth2TokenValidatorResult.failure(
+                                new OAuth2Error(
+                                        "invalid_token",
+                                        "Unable to verify user account status",
+                                        null));
+                    }
+
+                    boolean activeAccount =
+                            userRepository.findByEmail(subject).map(User::isEnabled).orElse(false);
+
+                    if (!activeAccount) {
+                        return OAuth2TokenValidatorResult.failure(
+                                new OAuth2Error(
+                                        "invalid_token",
+                                        "User account is disabled or does not exist",
+                                        null));
+                    }
+
+                    return OAuth2TokenValidatorResult.success();
+                };
+
+        decoder.setJwtValidator(
+                new DelegatingOAuth2TokenValidator<>(
+                        issuerValidator, audienceValidator, enabledAccountValidator));
+
+        return decoder;
     }
 
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
 
-        DaoAuthenticationProvider provider =
-                new DaoAuthenticationProvider(
-                        userDetailsService
-                );
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
 
-        provider.setPasswordEncoder(
-                passwordEncoder()
-        );
+        provider.setPasswordEncoder(passwordEncoder());
 
         return provider;
     }
@@ -103,8 +147,7 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager() {
 
         return new org.springframework.security.authentication.ProviderManager(
-                authenticationProvider()
-        );
+                authenticationProvider());
     }
 
     @Bean
@@ -115,100 +158,78 @@ public class SecurityConfig {
         grantedAuthoritiesConverter.setAuthoritiesClaimName("role");
         grantedAuthoritiesConverter.setAuthorityPrefix("ROLE_");
 
-        Set<String> allowedAuthorities = Arrays.stream(Role.values())
-                .map(role -> "ROLE_" + role.name())
-                .collect(Collectors.toUnmodifiableSet());
+        Set<String> allowedAuthorities =
+                Arrays.stream(Role.values())
+                        .map(role -> "ROLE_" + role.name())
+                        .collect(Collectors.toUnmodifiableSet());
 
-        JwtAuthenticationConverter authenticationConverter =
-                new JwtAuthenticationConverter();
-        authenticationConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            Collection<GrantedAuthority> authorities =
-                    grantedAuthoritiesConverter.convert(jwt);
-            if (authorities == null) {
-                return List.of();
-            }
-            return authorities.stream()
-                    .filter(authority ->
-                            allowedAuthorities.contains(authority.getAuthority())
-                    )
-                    .toList();
-        });
+        JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
+        authenticationConverter.setJwtGrantedAuthoritiesConverter(
+                jwt -> {
+                    Collection<GrantedAuthority> authorities =
+                            grantedAuthoritiesConverter.convert(jwt);
+                    if (authorities == null) {
+                        return List.of();
+                    }
+                    return authorities.stream()
+                            .filter(
+                                    authority ->
+                                            allowedAuthorities.contains(authority.getAuthority()))
+                            .toList();
+                });
 
         return authenticationConverter;
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
-    ) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-        http
-                .csrf(AbstractHttpConfigurer::disable)
-
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
-                        )
-                )
-
-                .authorizeHttpRequests(auth -> auth
-
-                        .requestMatchers(
-                                "/api/auth/**"
-                        ).permitAll()
-
-                        .requestMatchers(
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/v3/api-docs/**"
-                        ).permitAll()
-
-                        .requestMatchers(
-                                HttpMethod.DELETE,
-                                "/books/**",
-                                "/members/**"
-                        ).hasRole(Role.ADMIN.name())
-
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/books/**",
-                                "/members/**",
-                                "/book-issues/**"
-                        ).hasAnyRole(
-                                Role.ADMIN.name(),
-                                Role.LIBRARIAN.name()
-                        )
-
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/books/**",
-                                "/members/**",
-                                "/book-issues/**"
-                        ).hasAnyRole(
-                                Role.ADMIN.name(),
-                                Role.LIBRARIAN.name()
-                        )
-
-                        .requestMatchers(
-                                HttpMethod.PUT,
-                                "/books/**",
-                                "/members/**",
-                                "/book-issues/**"
-                        ).hasAnyRole(
-                                Role.ADMIN.name(),
-                                Role.LIBRARIAN.name()
-                        )
-
-                        .anyRequest().denyAll()
-                )
-
-                .oauth2ResourceServer(oauth2 ->
-                        oauth2.jwt(jwt ->
-                                jwt.jwtAuthenticationConverter(
-                                        jwtAuthenticationConverter()
-                                )
-                        )
-                );
+        http.csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(
+                        auth ->
+                                auth.requestMatchers("/api/auth/**")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                "/swagger-ui/**",
+                                                "/swagger-ui.html",
+                                                "/v3/api-docs/**")
+                                        .permitAll()
+                                        .requestMatchers("/actuator/health")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.DELETE, "/books/**", "/members/**")
+                                        .hasRole(Role.ADMIN.name())
+                                        .requestMatchers(
+                                                HttpMethod.GET,
+                                                "/books/**",
+                                                "/members/**",
+                                                "/book-issues/**",
+                                                "/fines/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .requestMatchers(
+                                                HttpMethod.POST,
+                                                "/books/**",
+                                                "/members/**",
+                                                "/book-issues/**",
+                                                "/issues/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .requestMatchers(
+                                                HttpMethod.PUT,
+                                                "/books/**",
+                                                "/members/**",
+                                                "/book-issues/**",
+                                                "/fines/**")
+                                        .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
+                                        .anyRequest()
+                                        .denyAll())
+                .oauth2ResourceServer(
+                        oauth2 ->
+                                oauth2.jwt(
+                                        jwt ->
+                                                jwt.jwtAuthenticationConverter(
+                                                        jwtAuthenticationConverter())));
 
         return http.build();
     }
