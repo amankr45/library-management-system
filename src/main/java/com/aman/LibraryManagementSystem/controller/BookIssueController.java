@@ -18,7 +18,7 @@ import java.util.List;
         description = "Endpoints for issuing, returning, and tracking books"
 )
 @RestController
-@RequestMapping("/book-issues")
+@RequestMapping({"/book-issues", "/issues"})
 public class BookIssueController {
 
     private final BookIssueService bookIssueService;
@@ -29,7 +29,7 @@ public class BookIssueController {
 
     @Operation(
             summary = "Issue a book",
-            description = "Issues an available book to a library member."
+            description = "Issues an available book copy to a library member."
     )
     @PostMapping
     public ResponseEntity<BookIssueResponse> issueBook(
@@ -46,9 +46,9 @@ public class BookIssueController {
 
     @Operation(
             summary = "Return a book",
-            description = "Marks a previously issued book as returned."
+            description = "Marks a previously issued book copy as returned."
     )
-    @PutMapping("/{issueId}/return")
+    @RequestMapping(value = "/{issueId}/return", method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<BookIssueResponse> returnBook(
             @PathVariable Long issueId
     ){
