@@ -13,6 +13,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -67,18 +70,20 @@ class AuthServiceImplGoogleLoginTransactionTest {
     }
 
     @Test
-    void shouldVerifyGoogleTokenOutsideTransactionAndLookupUserInsideTransaction() {
+    void shouldVerifyGoogleTokenOutsideTransactionAndLookupUserInsideReadOnlyTransaction() {
         User existingUser = userRepository.save(
                 new User(
                         "Existing Librarian",
                         "librarian@example.com",
                         "encoded-password",
-                        Role.LIBRARIAN
+                        Role.LIBRARIAN,
+                        "google-sub-1"
                 )
         );
 
         AtomicReference<Boolean> txActiveDuringVerify = new AtomicReference<>();
-        AtomicReference<Boolean> txActiveDuringFindByEmail = new AtomicReference<>();
+        AtomicReference<Boolean> txActiveDuringFindByGoogleId = new AtomicReference<>();
+        AtomicReference<Boolean> txReadOnlyDuringFindByGoogleId = new AtomicReference<>();
         AtomicReference<Boolean> txActiveDuringJwtGeneration = new AtomicReference<>();
 
         when(googleAuthService.verifyGoogleToken("valid-google-token"))
@@ -95,11 +100,14 @@ class AuthServiceImplGoogleLoginTransactionTest {
                 });
 
         doAnswer(invocation -> {
-            txActiveDuringFindByEmail.set(
+            txActiveDuringFindByGoogleId.set(
                     TransactionSynchronizationManager.isActualTransactionActive()
             );
+            txReadOnlyDuringFindByGoogleId.set(
+                    TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+            );
             return Optional.of(existingUser);
-        }).when(userRepository).findByEmail(existingUser.getEmail());
+        }).when(userRepository).findByGoogleId("google-sub-1");
 
         doAnswer(invocation -> {
             txActiveDuringJwtGeneration.set(
@@ -116,8 +124,11 @@ class AuthServiceImplGoogleLoginTransactionTest {
         assertThat(txActiveDuringVerify.get())
                 .as("verifyGoogleToken must run outside any database transaction")
                 .isFalse();
-        assertThat(txActiveDuringFindByEmail.get())
-                .as("userRepository.findByEmail must run inside a database transaction")
+        assertThat(txActiveDuringFindByGoogleId.get())
+                .as("userRepository.findByGoogleId must run inside a database transaction")
+                .isTrue();
+        assertThat(txReadOnlyDuringFindByGoogleId.get())
+                .as("userRepository.findByGoogleId must run inside a read-only transaction")
                 .isTrue();
         assertThat(txActiveDuringJwtGeneration.get())
                 .as("jwtService.generateToken must run outside any database transaction")
@@ -133,70 +144,53 @@ class AuthServiceImplGoogleLoginTransactionTest {
     }
 
     @Test
-    void shouldExecuteUserSaveInsideTransactionWhenCreatingNewGoogleUser() {
+    void shouldRejectUnlinkedGoogleAccountInsideTransactionWithoutAutoProvisioning() {
         AtomicReference<Boolean> txActiveDuringVerify = new AtomicReference<>();
-        AtomicReference<Boolean> txActiveDuringFindByEmail = new AtomicReference<>();
-        AtomicReference<Boolean> txActiveDuringSave = new AtomicReference<>();
-        AtomicReference<Boolean> txActiveDuringJwtGeneration = new AtomicReference<>();
+        AtomicReference<Boolean> txActiveDuringFindByGoogleId = new AtomicReference<>();
+        AtomicReference<Boolean> txReadOnlyDuringFindByGoogleId = new AtomicReference<>();
 
-        String newEmail = "new-librarian@example.com";
-
-        when(googleAuthService.verifyGoogleToken("new-user-token"))
+        when(googleAuthService.verifyGoogleToken("unlinked-user-token"))
                 .thenAnswer(invocation -> {
                     txActiveDuringVerify.set(
                             TransactionSynchronizationManager.isActualTransactionActive()
                     );
                     return new GoogleUserResponse(
-                            "google-sub-2",
-                            newEmail,
-                            "New Librarian",
+                            "google-sub-unlinked",
+                            "external-user@example.com",
+                            "External User",
                             "https://example.com/new.png"
                     );
                 });
 
         doAnswer(invocation -> {
-            txActiveDuringFindByEmail.set(
+            txActiveDuringFindByGoogleId.set(
                     TransactionSynchronizationManager.isActualTransactionActive()
+            );
+            txReadOnlyDuringFindByGoogleId.set(
+                    TransactionSynchronizationManager.isCurrentTransactionReadOnly()
             );
             return Optional.empty();
-        }).when(userRepository).findByEmail(newEmail);
-
-        doAnswer(invocation -> {
-            txActiveDuringSave.set(
-                    TransactionSynchronizationManager.isActualTransactionActive()
-            );
-            return invocation.getArgument(0);
-        }).when(userRepository).save(any(User.class));
-
-        doAnswer(invocation -> {
-            txActiveDuringJwtGeneration.set(
-                    TransactionSynchronizationManager.isActualTransactionActive()
-            );
-            return "generated-jwt-token";
-        }).when(jwtService).generateToken(any(User.class));
+        }).when(userRepository).findByGoogleId("google-sub-unlinked");
 
         GoogleLoginRequest request = new GoogleLoginRequest();
-        request.setToken("new-user-token");
+        request.setToken("unlinked-user-token");
 
-        AuthResponse response = authService.googleLogin(request);
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Google account is not linked to an authorized user.");
 
         assertThat(txActiveDuringVerify.get())
                 .as("verifyGoogleToken must run outside any database transaction")
                 .isFalse();
-        assertThat(txActiveDuringFindByEmail.get())
-                .as("userRepository.findByEmail must run inside a database transaction")
+        assertThat(txActiveDuringFindByGoogleId.get())
+                .as("userRepository.findByGoogleId must run inside a database transaction")
                 .isTrue();
-        assertThat(txActiveDuringSave.get())
-                .as("userRepository.save must run inside a database transaction")
+        assertThat(txReadOnlyDuringFindByGoogleId.get())
+                .as("userRepository.findByGoogleId must run inside a read-only transaction")
                 .isTrue();
-        assertThat(txActiveDuringJwtGeneration.get())
-                .as("jwtService.generateToken must run outside any database transaction")
-                .isFalse();
 
-        assertThat(response.getToken()).isEqualTo("generated-jwt-token");
-        assertThat(response.getUser().getEmail()).isEqualTo(newEmail);
-        assertThat(response.getUser().getName()).isEqualTo("New Librarian");
-        assertThat(response.getUser().getRole()).isEqualTo(Role.LIBRARIAN);
+        verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(jwtService);
     }
 
     @Test
@@ -207,28 +201,28 @@ class AuthServiceImplGoogleLoginTransactionTest {
                 .thenAnswer(invocation -> {
                     assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
                     assertThat(hikariDataSource.getHikariPoolMXBean().getActiveConnections()).isZero();
-                    throw new IllegalArgumentException("Google ID token is required.");
+                    throw new BadCredentialsException("Google ID token is required.");
                 });
 
         when(googleAuthService.verifyGoogleToken("invalid-token"))
                 .thenAnswer(invocation -> {
                     assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
                     assertThat(hikariDataSource.getHikariPoolMXBean().getActiveConnections()).isZero();
-                    throw new IllegalArgumentException("Invalid Google ID token.");
+                    throw new BadCredentialsException("Invalid Google ID token.");
                 });
 
         GoogleLoginRequest blankRequest = new GoogleLoginRequest();
         blankRequest.setToken("   ");
 
         assertThatThrownBy(() -> authService.googleLogin(blankRequest))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Google ID token is required.");
 
         GoogleLoginRequest invalidRequest = new GoogleLoginRequest();
         invalidRequest.setToken("invalid-token");
 
         assertThatThrownBy(() -> authService.googleLogin(invalidRequest))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Invalid Google ID token.");
 
         verifyNoInteractions(userRepository);
@@ -237,12 +231,13 @@ class AuthServiceImplGoogleLoginTransactionTest {
     }
 
     @Test
-    void shouldThrowIllegalStateExceptionForDisabledUserWithoutModifyingDatabaseState() {
+    void shouldThrowDisabledExceptionForDisabledUserWithoutModifyingDatabaseState() {
         User disabledUser = new User(
                 "Disabled User",
                 "disabled@example.com",
                 "encoded-password",
-                Role.LIBRARIAN
+                Role.LIBRARIAN,
+                "google-sub-disabled"
         );
         disabledUser.setEnabled(false);
         userRepository.save(disabledUser);
@@ -260,13 +255,13 @@ class AuthServiceImplGoogleLoginTransactionTest {
         request.setToken("disabled-user-token");
 
         assertThatThrownBy(() -> authService.googleLogin(request))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(DisabledException.class)
                 .hasMessage("User account is disabled.");
 
         verify(userRepository, never()).save(any(User.class));
         verifyNoInteractions(jwtService);
 
-        User reloaded = userRepository.findByEmail(disabledUser.getEmail()).orElseThrow();
+        User reloaded = userRepository.findByGoogleId("google-sub-disabled").orElseThrow();
         assertThat(reloaded.isEnabled()).isFalse();
         assertThat(reloaded.getName()).isEqualTo("Disabled User");
     }
@@ -281,7 +276,8 @@ class AuthServiceImplGoogleLoginTransactionTest {
                         "Concurrent User",
                         "concurrent@example.com",
                         "encoded-password",
-                        Role.LIBRARIAN
+                        Role.LIBRARIAN,
+                        "google-sub-concurrent"
                 )
         );
 
