@@ -19,11 +19,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
@@ -36,7 +39,18 @@ class AuthServiceImplTest {
 
     @Mock private JwtService jwtService;
 
+    @Spy private TransactionTemplate transactionTemplate = passthroughTransactionTemplate();
+
     @InjectMocks private AuthServiceImpl authService;
+
+    private static TransactionTemplate passthroughTransactionTemplate() {
+        return new TransactionTemplate() {
+            @Override
+            public <T> T execute(TransactionCallback<T> action) {
+                return action.doInTransaction(null);
+            }
+        };
+    }
 
     @Test
     void shouldLoginLinkedGoogleUserSuccessfully() {
@@ -145,7 +159,11 @@ class AuthServiceImplTest {
         GoogleAuthServiceImpl realGoogleAuthService = new GoogleAuthServiceImpl(verifier, "");
         AuthServiceImpl realAuthService =
                 new AuthServiceImpl(
-                        authenticationManager, userRepository, realGoogleAuthService, jwtService);
+                        authenticationManager,
+                        userRepository,
+                        realGoogleAuthService,
+                        jwtService,
+                        passthroughTransactionTemplate());
         AuthController authController = new AuthController(realAuthService);
 
         // Check 1: unverified email for existing ADMIN must be rejected
