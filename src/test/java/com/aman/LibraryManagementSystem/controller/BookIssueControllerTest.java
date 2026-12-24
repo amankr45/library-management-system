@@ -8,7 +8,11 @@ import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
+import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
+import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
+import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -409,6 +413,103 @@ class BookIssueControllerTest {
                                 .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isConflict());
+    }
+
+    // ============================================================
+    // RENEW BOOK & CIRCULATION CONFLICT TESTS
+    // ============================================================
+
+    @Test
+    void shouldRenewBookSuccessfully() throws Exception {
+        Long issueId = 1L;
+
+        BookIssueResponse renewedResponse = new BookIssueResponse(
+                1L,
+                101L,
+                1L,
+                LocalDate.of(2026, 8, 13),
+                LocalDate.of(2026, 9, 3),
+                null,
+                IssueStatus.ISSUED,
+                1
+        );
+
+        when(bookIssueService.renewBook(issueId)).thenReturn(renewedResponse);
+
+        mockMvc.perform(
+                        put("/book-issues/{issueId}/renew", issueId)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.dueDate").value("2026-09-03"))
+                .andExpect(jsonPath("$.renewalCount").value(1))
+                .andExpect(jsonPath("$.issueStatus").value("ISSUED"));
+
+        verify(bookIssueService).renewBook(issueId);
+    }
+
+    @Test
+    void shouldReturnConflictWhenRenewalIsNotAllowed() throws Exception {
+        Long issueId = 1L;
+
+        when(bookIssueService.renewBook(issueId))
+                .thenThrow(new RenewalNotAllowedException("Maximum renewal limit reached"));
+
+        mockMvc.perform(
+                        put("/book-issues/{issueId}/renew", issueId)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                )
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Maximum renewal limit reached"));
+    }
+
+    @Test
+    void shouldReturnConflictWhenMemberIsNotActiveOnIssue() throws Exception {
+        when(bookIssueService.issueBook(any(BookIssueRequest.class)))
+                .thenThrow(new MemberNotActiveException(1L, MemberStatus.SUSPENDED));
+
+        mockMvc.perform(
+                        post("/book-issues")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "bookId": 101,
+                                            "memberId": 1
+                                        }
+                                        """)
+                )
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    void shouldReturnConflictWhenBorrowingLimitExceeded() throws Exception {
+        when(bookIssueService.issueBook(any(BookIssueRequest.class)))
+                .thenThrow(new BorrowingLimitExceededException("Borrowing limit reached"));
+
+        mockMvc.perform(
+                        post("/book-issues")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "bookId": 101,
+                                            "memberId": 1
+                                        }
+                                        """)
+                )
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Borrowing limit reached"));
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenRenewingWithoutJwt() throws Exception {
+        mockMvc.perform(put("/book-issues/{issueId}/renew", 1L))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
+import com.aman.LibraryManagementSystem.entity.CirculationPolicy;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
@@ -13,11 +14,15 @@ import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
+import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
+import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
+import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
+import com.aman.LibraryManagementSystem.repository.CirculationPolicyRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookIssueServiceImpl;
 import org.junit.jupiter.api.Test;
@@ -48,6 +53,9 @@ class BookIssueServiceImplTest {
 
     @Mock
     private MemberRepository memberRepository;
+
+    @Mock
+    private CirculationPolicyRepository circulationPolicyRepository;
 
     @Mock
     private BookIssueMapper bookIssueMapper;
@@ -90,6 +98,20 @@ class BookIssueServiceImplTest {
         when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
         when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId))
                 .thenReturn(List.of(copy));
+
+        when(member.getStatus())
+                .thenReturn(MemberStatus.ACTIVE);
+
+        when(member.getMembershipType())
+                .thenReturn(MembershipType.STUDENT);
+
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                eq(memberId),
+                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
+        )).thenReturn(0L);
 
         when(
                 bookIssueMapper.toEntity(
@@ -790,6 +812,20 @@ class BookIssueServiceImplTest {
         when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
         when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId))
                 .thenReturn(List.of(copy));
+
+        when(member.getStatus())
+                .thenReturn(MemberStatus.ACTIVE);
+
+        when(member.getMembershipType())
+                .thenReturn(MembershipType.STUDENT);
+
+        when(circulationPolicyRepository.findById(MembershipType.STUDENT))
+                .thenReturn(Optional.of(new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7)));
+
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                eq(memberId),
+                eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))
+        )).thenReturn(0L);
 
         when(
                 bookIssueMapper.toEntity(
