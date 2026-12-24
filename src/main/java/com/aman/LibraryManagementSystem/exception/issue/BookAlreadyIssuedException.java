@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.issue;
 
-public class BookAlreadyIssuedException extends RuntimeException{
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
 
-    public BookAlreadyIssuedException(String message){
-        super(message);
+public class BookAlreadyIssuedException extends DomainException {
+
+    public BookAlreadyIssuedException(String message) {
+        super(HttpStatus.CONFLICT, message);
     }
 }

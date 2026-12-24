@@ -1,7 +1,10 @@
 package com.aman.LibraryManagementSystem.exception.member;
 
-public class MemberNotFoundException extends RuntimeException{
-    public MemberNotFoundException(Long id){
-        super("Member not found with id : " + id);
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class MemberNotFoundException extends DomainException {
+    public MemberNotFoundException(Long id) {
+        super(HttpStatus.NOT_FOUND, "Member not found with id : " + id);
     }
 }

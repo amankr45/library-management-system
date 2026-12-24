@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.issue;
 
-public class RenewalNotAllowedException extends RuntimeException {
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class RenewalNotAllowedException extends DomainException {
 
     public RenewalNotAllowedException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, message);
     }
 }
