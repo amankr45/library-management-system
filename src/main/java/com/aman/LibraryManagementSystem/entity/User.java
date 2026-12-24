@@ -7,7 +7,8 @@ import jakarta.persistence.*;
 @Table(
         name = "users",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_users_email", columnNames = "email")
+                @UniqueConstraint(name = "uk_users_email", columnNames = "email"),
+                @UniqueConstraint(name = "uk_users_google_id", columnNames = "google_id")
         }
 )
 public class User {
@@ -38,7 +39,14 @@ public class User {
     private String email;
 
     @Column(
-            nullable = false,
+            name = "google_id",
+            unique = true,
+            length = 255
+    )
+    private String googleId;
+
+    @Column(
+            nullable = true,
             length = 255
     )
     private String password;
@@ -64,10 +72,21 @@ public class User {
             String password,
             Role role
     ) {
+        this(name, email, password, role, null);
+    }
+
+    public User(
+            String name,
+            String email,
+            String password,
+            Role role,
+            String googleId
+    ) {
         this.name = name;
         this.email = email;
         this.password = password;
         this.role = role;
+        this.googleId = googleId;
         this.enabled = true;
     }
 
@@ -81,6 +100,10 @@ public class User {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getGoogleId() {
+        return googleId;
     }
 
     public String getPassword() {
@@ -101,6 +124,10 @@ public class User {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public void setGoogleId(String googleId) {
+        this.googleId = googleId;
     }
 
     public void setPassword(String password) {
