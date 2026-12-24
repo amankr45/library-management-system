@@ -10,8 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -213,5 +215,102 @@ class BookIssueRepositoryTest {
 
         assertThat(issues)
                 .isEmpty();
+    }
+
+    @Test
+    void shouldTraverseAllBookIssuesWithoutDuplicatesOrSkipsAcrossSameIssueDateTieBreakers() {
+        Book book = bookRepository.save(
+                new Book(
+                        "Designing Data-Intensive Applications",
+                        "Martin Kleppmann",
+                        "KEYSET-BOOK-001",
+                        BookCategory.PROGRAMMING
+                )
+        );
+        Member member = memberRepository.save(
+                new Member(
+                        "Keyset Member",
+                        "keyset-all@test.com",
+                        "9876543220",
+                        MembershipType.STUDENT
+                )
+        );
+
+        LocalDate olderDate = LocalDate.of(2026, 8, 1);
+        LocalDate sameDate = LocalDate.of(2026, 8, 10);
+        LocalDate newestDate = LocalDate.of(2026, 8, 15);
+
+        BookIssue i1 = bookIssueRepository.save(new BookIssue(book, member, olderDate, olderDate.plusDays(14), null, IssueStatus.ISSUED));
+        BookIssue i2 = bookIssueRepository.save(new BookIssue(book, member, sameDate, sameDate.plusDays(14), null, IssueStatus.ISSUED));
+        BookIssue i3 = bookIssueRepository.save(new BookIssue(book, member, sameDate, sameDate.plusDays(14), null, IssueStatus.ISSUED));
+        BookIssue i4 = bookIssueRepository.save(new BookIssue(book, member, sameDate, sameDate.plusDays(14), null, IssueStatus.ISSUED));
+        BookIssue i5 = bookIssueRepository.save(new BookIssue(book, member, newestDate, newestDate.plusDays(14), null, IssueStatus.ISSUED));
+
+        List<Long> traversedIds = new ArrayList<>();
+        int pageSize = 2;
+        List<BookIssue> batch = bookIssueRepository.findFirstPage(PageRequest.of(0, pageSize + 1));
+
+        while (!batch.isEmpty()) {
+            boolean hasNext = batch.size() > pageSize;
+            List<BookIssue> slice = hasNext ? batch.subList(0, pageSize) : batch;
+            slice.forEach(item -> traversedIds.add(item.getId()));
+            if (!hasNext) {
+                break;
+            }
+            BookIssue last = slice.get(slice.size() - 1);
+            batch = bookIssueRepository.findNextPage(
+                    last.getIssueDate(),
+                    last.getId(),
+                    PageRequest.of(0, pageSize + 1)
+            );
+        }
+
+        assertThat(traversedIds)
+                .containsExactly(i5.getId(), i4.getId(), i3.getId(), i2.getId(), i1.getId());
+    }
+
+    @Test
+    void shouldTraverseMemberAndBookHistoryWithSameIssueDateTieBreakers() {
+        Book bookA = bookRepository.save(new Book("Book A", "Author A", "KEYSET-BOOK-A", BookCategory.PROGRAMMING));
+        Book bookB = bookRepository.save(new Book("Book B", "Author B", "KEYSET-BOOK-B", BookCategory.SCIENCE));
+        Member memberA = memberRepository.save(new Member("Member A", "keyset-member-a@test.com", "9876543221", MembershipType.STUDENT));
+        Member memberB = memberRepository.save(new Member("Member B", "keyset-member-b@test.com", "9876543222", MembershipType.FACULTY));
+
+        LocalDate d1 = LocalDate.of(2026, 8, 5);
+        LocalDate d2 = LocalDate.of(2026, 8, 12);
+
+        BookIssue ma1 = bookIssueRepository.save(new BookIssue(bookA, memberA, d1, d1.plusDays(14), null, IssueStatus.RETURNED));
+        BookIssue ma2 = bookIssueRepository.save(new BookIssue(bookA, memberA, d2, d2.plusDays(14), null, IssueStatus.RETURNED));
+        BookIssue ma3 = bookIssueRepository.save(new BookIssue(bookB, memberA, d2, d2.plusDays(14), null, IssueStatus.ISSUED));
+        bookIssueRepository.save(new BookIssue(bookA, memberB, d2, d2.plusDays(14), null, IssueStatus.ISSUED));
+
+        List<BookIssue> memberPage1 = bookIssueRepository.findMemberHistoryFirstPage(memberA.getId(), PageRequest.of(0, 3));
+        assertThat(memberPage1).hasSize(3);
+        BookIssue memberCursor = memberPage1.get(1); // limit=2 -> cursor at 2nd item (ma2, same date d2)
+        List<BookIssue> memberPage2 = bookIssueRepository.findMemberHistoryNextPage(
+                memberA.getId(),
+                memberCursor.getIssueDate(),
+                memberCursor.getId(),
+                PageRequest.of(0, 3)
+        );
+        assertThat(memberPage1.subList(0, 2))
+                .extracting(BookIssue::getId)
+                .containsExactly(ma3.getId(), ma2.getId());
+        assertThat(memberPage2)
+                .extracting(BookIssue::getId)
+                .containsExactly(ma1.getId());
+
+        List<BookIssue> bookPage1 = bookIssueRepository.findBookHistoryFirstPage(bookA.getId(), PageRequest.of(0, 2));
+        assertThat(bookPage1).hasSize(2);
+        BookIssue bookCursor = bookPage1.get(0); // limit=1 -> cursor at newest (memberB on d2)
+        List<BookIssue> bookPage2 = bookIssueRepository.findBookHistoryNextPage(
+                bookA.getId(),
+                bookCursor.getIssueDate(),
+                bookCursor.getId(),
+                PageRequest.of(0, 3)
+        );
+        assertThat(bookPage2)
+                .extracting(BookIssue::getId)
+                .containsExactly(ma2.getId(), ma1.getId());
     }
 }

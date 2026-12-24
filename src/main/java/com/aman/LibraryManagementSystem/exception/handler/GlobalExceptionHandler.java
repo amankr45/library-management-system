@@ -8,6 +8,8 @@ import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedExcep
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -136,6 +138,38 @@ public class GlobalExceptionHandler {
                 );
     }
 
+
+    @ExceptionHandler(InvalidCursorException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCursorException(
+            InvalidCursorException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.BAD_REQUEST,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(InvalidPaginationParameterException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPaginationParameterException(
+            InvalidPaginationParameterException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.BAD_REQUEST,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(

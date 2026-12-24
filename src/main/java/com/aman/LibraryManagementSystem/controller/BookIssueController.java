@@ -2,15 +2,15 @@ package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-
-import java.util.List;
 
 
 @Tag(
@@ -59,11 +59,17 @@ public class BookIssueController {
 
     @Operation(
             summary = "Get all book issues",
-            description = "Retrieves every book issue record."
+            description = "Retrieves a keyset cursor-paginated slice of book issue records, ordered newest first by issueDate and id."
     )
     @GetMapping
-    public ResponseEntity<List<BookIssueResponse>> getAllBookIssues(){
-        List<BookIssueResponse> response = bookIssueService.getAllBookIssues();
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getAllBookIssues(
+            @Parameter(description = "Opaque cursor token returned as nextCursor from a previous response")
+            @RequestParam(required = false) String cursor,
+            @Parameter(description = "Maximum number of items to return (default 20, capped at 100)")
+            @RequestParam(required = false) Integer limit
+    ){
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getAllBookIssues(cursor, limit);
 
         return ResponseEntity.ok(response);
     }
@@ -83,26 +89,36 @@ public class BookIssueController {
 
     @Operation(
             summary = "Get member issue history",
-            description = "Retrieves all book issues belonging to one member, newest first."
+            description = "Retrieves a keyset cursor-paginated slice of book issues belonging to one member, ordered newest first by issueDate and id."
     )
     @GetMapping("/member/{memberId}")
-    public ResponseEntity<List<BookIssueResponse>> getBookIssueHistoryByMember(
-            @PathVariable Long memberId
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getBookIssueHistoryByMember(
+            @PathVariable Long memberId,
+            @Parameter(description = "Opaque cursor token returned as nextCursor from a previous response")
+            @RequestParam(required = false) String cursor,
+            @Parameter(description = "Maximum number of items to return (default 20, capped at 100)")
+            @RequestParam(required = false) Integer limit
     ){
-        List<BookIssueResponse> response = bookIssueService.getBookIssueHistoryByMember(memberId);
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getBookIssueHistoryByMember(memberId, cursor, limit);
 
         return ResponseEntity.ok(response);
     }
 
     @Operation(
             summary = "Get book issue history",
-            description = "Retrieves all issue records for one book, newest first."
+            description = "Retrieves a keyset cursor-paginated slice of issue records for one book, ordered newest first by issueDate and id."
     )
     @GetMapping("/book/{bookId}")
-    public ResponseEntity<List<BookIssueResponse>> getBookIssueHistoryByBook(
-            @PathVariable Long bookId
+    public ResponseEntity<CursorPageResponse<BookIssueResponse>> getBookIssueHistoryByBook(
+            @PathVariable Long bookId,
+            @Parameter(description = "Opaque cursor token returned as nextCursor from a previous response")
+            @RequestParam(required = false) String cursor,
+            @Parameter(description = "Maximum number of items to return (default 20, capped at 100)")
+            @RequestParam(required = false) Integer limit
     ){
-        List<BookIssueResponse> response = bookIssueService.getBookIssueHistoryByBook(bookId);
+        CursorPageResponse<BookIssueResponse> response =
+                bookIssueService.getBookIssueHistoryByBook(bookId, cursor, limit);
 
         return ResponseEntity.ok(response);
     }

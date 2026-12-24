@@ -1,9 +1,13 @@
 package com.aman.LibraryManagementSystem.repository;
 
 import com.aman.LibraryManagementSystem.entity.BookIssue;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Repository
@@ -12,4 +16,67 @@ public interface BookIssueRepository extends JpaRepository<BookIssue,Long> {
     List<BookIssue> findByBookIdOrderByIssueDateDesc(Long bookId);
 
     List<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId);
+
+    @Query("""
+            SELECT bi FROM BookIssue bi
+            ORDER BY bi.issueDate DESC, bi.id DESC
+            """)
+    List<BookIssue> findFirstPage(Pageable pageable);
+
+    @Query("""
+            SELECT bi FROM BookIssue bi
+            WHERE (bi.issueDate, bi.id) < (:cursorDate, :cursorId)
+            ORDER BY bi.issueDate DESC, bi.id DESC
+            """)
+    List<BookIssue> findNextPage(
+            @Param("cursorDate") LocalDate cursorDate,
+            @Param("cursorId") Long cursorId,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT bi FROM BookIssue bi
+            WHERE bi.member.id = :memberId
+            ORDER BY bi.issueDate DESC, bi.id DESC
+            """)
+    List<BookIssue> findMemberHistoryFirstPage(
+            @Param("memberId") Long memberId,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT bi FROM BookIssue bi
+            WHERE bi.member.id = :memberId
+              AND (bi.issueDate, bi.id) < (:cursorDate, :cursorId)
+            ORDER BY bi.issueDate DESC, bi.id DESC
+            """)
+    List<BookIssue> findMemberHistoryNextPage(
+            @Param("memberId") Long memberId,
+            @Param("cursorDate") LocalDate cursorDate,
+            @Param("cursorId") Long cursorId,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT bi FROM BookIssue bi
+            WHERE bi.book.id = :bookId
+            ORDER BY bi.issueDate DESC, bi.id DESC
+            """)
+    List<BookIssue> findBookHistoryFirstPage(
+            @Param("bookId") Long bookId,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT bi FROM BookIssue bi
+            WHERE bi.book.id = :bookId
+              AND (bi.issueDate, bi.id) < (:cursorDate, :cursorId)
+            ORDER BY bi.issueDate DESC, bi.id DESC
+            """)
+    List<BookIssue> findBookHistoryNextPage(
+            @Param("bookId") Long bookId,
+            @Param("cursorDate") LocalDate cursorDate,
+            @Param("cursorId") Long cursorId,
+            Pageable pageable
+    );
 }

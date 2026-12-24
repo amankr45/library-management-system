@@ -7,7 +7,23 @@ import java.time.LocalDate;
 
 
 @Entity
-@Table(name = "book_issues")
+@Table(
+        name = "book_issues",
+        indexes = {
+                @Index(
+                        name = "idx_book_issues_member_date_id",
+                        columnList = "member_id, issue_date DESC, id DESC"
+                ),
+                @Index(
+                        name = "idx_book_issues_book_date_id",
+                        columnList = "book_id, issue_date DESC, id DESC"
+                ),
+                @Index(
+                        name = "idx_book_issues_date_id",
+                        columnList = "issue_date DESC, id DESC"
+                )
+        }
+)
 public class BookIssue {
 
     @Id

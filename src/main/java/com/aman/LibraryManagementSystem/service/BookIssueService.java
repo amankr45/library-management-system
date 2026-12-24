@@ -2,19 +2,26 @@ package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
-
-import java.util.List;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 
 public interface BookIssueService {
     BookIssueResponse issueBook(BookIssueRequest request);
 
     BookIssueResponse returnBook(Long issueId);
 
-    List<BookIssueResponse> getAllBookIssues();
+    CursorPageResponse<BookIssueResponse> getAllBookIssues(String cursor, Integer limit);
 
     BookIssueResponse getBookIssueById(Long issueId);
 
-    List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId);
+    CursorPageResponse<BookIssueResponse> getBookIssueHistoryByMember(
+            Long memberId,
+            String cursor,
+            Integer limit
+    );
 
-    List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId);
+    CursorPageResponse<BookIssueResponse> getBookIssueHistoryByBook(
+            Long bookId,
+            String cursor,
+            Integer limit
+    );
 }
