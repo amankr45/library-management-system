@@ -18,8 +18,7 @@ public class CirculationPolicyMapper {
                 policy.getLoanDurationDays(),
                 policy.getMaxActiveLoans(),
                 policy.getMaxRenewals(),
-                policy.getRenewalDurationDays()
-        );
+                policy.getRenewalDurationDays());
     }
 
     public void updateEntity(CirculationPolicyRequest request, CirculationPolicy policy) {

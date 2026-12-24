@@ -1,22 +1,20 @@
 package com.aman.LibraryManagementSystem.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class MemberRepositoryTest {
 
-    @Autowired
-    private MemberRepository memberRepository;
+    @Autowired private MemberRepository memberRepository;
 
     // ============================================================
     // SAVE
@@ -25,30 +23,24 @@ class MemberRepositoryTest {
     @Test
     void shouldSaveMemberSuccessfully() {
 
-        Member member = new Member(
-                "Test Member",
-                "test-member-001@test.com",
-                "9876543210",
-                MembershipType.STUDENT
-        );
+        Member member =
+                new Member(
+                        "Test Member",
+                        "test-member-001@test.com",
+                        "9876543210",
+                        MembershipType.STUDENT);
 
-        Member savedMember =
-                memberRepository.save(member);
+        Member savedMember = memberRepository.save(member);
 
-        assertThat(savedMember.getId())
-                .isNotNull();
+        assertThat(savedMember.getId()).isNotNull();
 
-        assertThat(savedMember.getName())
-                .isEqualTo("Test Member");
+        assertThat(savedMember.getName()).isEqualTo("Test Member");
 
-        assertThat(savedMember.getEmail())
-                .isEqualTo("test-member-001@test.com");
+        assertThat(savedMember.getEmail()).isEqualTo("test-member-001@test.com");
 
-        assertThat(savedMember.getPhone())
-                .isEqualTo("9876543210");
+        assertThat(savedMember.getPhone()).isEqualTo("9876543210");
 
-        assertThat(savedMember.getMembershipType())
-                .isEqualTo(MembershipType.STUDENT);
+        assertThat(savedMember.getMembershipType()).isEqualTo(MembershipType.STUDENT);
     }
 
     // ============================================================
@@ -58,26 +50,21 @@ class MemberRepositoryTest {
     @Test
     void shouldFindMemberByIdSuccessfully() {
 
-        Member member = memberRepository.save(
-                new Member(
-                        "Find Member",
-                        "find-member-001@test.com",
-                        "9876543211",
-                        MembershipType.STUDENT
-                )
-        );
+        Member member =
+                memberRepository.save(
+                        new Member(
+                                "Find Member",
+                                "find-member-001@test.com",
+                                "9876543211",
+                                MembershipType.STUDENT));
 
-        Optional<Member> result =
-                memberRepository.findById(member.getId());
+        Optional<Member> result = memberRepository.findById(member.getId());
 
-        assertThat(result)
-                .isPresent();
+        assertThat(result).isPresent();
 
-        assertThat(result.get().getId())
-                .isEqualTo(member.getId());
+        assertThat(result.get().getId()).isEqualTo(member.getId());
 
-        assertThat(result.get().getName())
-                .isEqualTo("Find Member");
+        assertThat(result.get().getName()).isEqualTo("Find Member");
     }
 
     // ============================================================
@@ -92,17 +79,11 @@ class MemberRepositoryTest {
                         "Exists Member",
                         "exists-member-001@test.com",
                         "9876543221",
-                        MembershipType.STUDENT
-                )
-        );
+                        MembershipType.STUDENT));
 
-        boolean exists =
-                memberRepository.existsByEmail(
-                        "exists-member-001@test.com"
-                );
+        boolean exists = memberRepository.existsByEmail("exists-member-001@test.com");
 
-        assertThat(exists)
-                .isTrue();
+        assertThat(exists).isTrue();
     }
 
     // ============================================================
@@ -112,12 +93,8 @@ class MemberRepositoryTest {
     @Test
     void shouldReturnFalseWhenEmailDoesNotExist() {
 
-        boolean exists =
-                memberRepository.existsByEmail(
-                        "does-not-exist@test.com"
-                );
+        boolean exists = memberRepository.existsByEmail("does-not-exist@test.com");
 
-        assertThat(exists)
-                .isFalse();
+        assertThat(exists).isFalse();
     }
 }

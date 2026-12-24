@@ -1,14 +1,13 @@
 package com.aman.LibraryManagementSystem.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import com.aman.LibraryManagementSystem.config.CirculationProperties;
 import com.aman.LibraryManagementSystem.service.FineCalculator.FineCalculationResult;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class FineCalculatorTest {
 
@@ -70,7 +69,10 @@ class FineCalculatorTest {
     @Test
     void shouldEnforceMaximumFineCap() {
         LocalDate dueDate = LocalDate.of(2026, 8, 1);
-        LocalDate returnDate = LocalDate.of(2026, 8, 23); // 22 days late - 2 grace = 20 overdue days -> $50 capped at $20
+        LocalDate returnDate =
+                LocalDate.of(
+                        2026, 8,
+                        23); // 22 days late - 2 grace = 20 overdue days -> $50 capped at $20
 
         FineCalculationResult result = fineCalculator.calculate(dueDate, returnDate);
 
