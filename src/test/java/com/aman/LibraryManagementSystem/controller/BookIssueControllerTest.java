@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.controller;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
+import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
@@ -18,12 +19,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import java.time.LocalDate;
 import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -44,6 +48,14 @@ class BookIssueControllerTest {
 
     @MockitoBean
     private CustomUserDetailsService userDetailsService;
+
+    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(
+            Role role
+    ) {
+        return jwt()
+                .jwt(builder -> builder.claim("role", role.name()))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    }
 
     // ============================================================
     // TEST DATA
@@ -77,7 +89,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         post("/book-issues")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                         {
@@ -124,7 +136,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         put("/book-issues/{issueId}/return", issueId)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
@@ -151,7 +163,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         get("/book-issues")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
@@ -180,7 +192,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         get("/book-issues/{issueId}", issueId)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
@@ -210,7 +222,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         get("/book-issues/member/{memberId}", memberId)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].memberId").value(1))
@@ -238,7 +250,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         get("/book-issues/book/{bookId}", bookId)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].bookId").value(101))
@@ -258,7 +270,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         post("/book-issues")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -275,7 +287,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         post("/book-issues")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -301,7 +313,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         post("/book-issues")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -324,7 +336,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         post("/book-issues")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -349,7 +361,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         post("/book-issues")
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -374,7 +386,7 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         put("/book-issues/{issueId}/return", issueId)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isNotFound());
     }
@@ -394,8 +406,22 @@ class BookIssueControllerTest {
 
         mockMvc.perform(
                         put("/book-issues/{issueId}/return", issueId)
-                                .with(jwt())
+                                .with(jwtWithRole(Role.LIBRARIAN))
                 )
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenJwtHasNoRoleAuthority()
+            throws Exception {
+
+        mockMvc.perform(
+                        get("/book-issues")
+                                .with(jwt())
+                )
+                .andExpect(status().isForbidden());
+
+        verify(bookIssueService, never())
+                .getAllBookIssues();
     }
 }
