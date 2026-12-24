@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -14,6 +15,7 @@ import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.MemberServiceImpl;
+import com.aman.LibraryManagementSystem.util.CursorCodec;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -83,6 +85,40 @@ class MemberServiceImplTest {
 
         verify(memberRepository).findAll(pageable);
         verifyNoInteractions(memberMapper);
+    }
+
+    @Test
+    void shouldGetAllMembersByCursorPaginationSuccessfully() {
+        Member member1 = mock(Member.class);
+        Member member2 = mock(Member.class);
+        Member member3 = mock(Member.class);
+        when(member2.getId()).thenReturn(2L);
+        MemberResponse response1 = mock(MemberResponse.class);
+        MemberResponse response2 = mock(MemberResponse.class);
+
+        when(memberRepository.findFirstPage(PageRequest.of(0, 3)))
+                .thenReturn(List.of(member1, member2, member3));
+        when(memberMapper.toResponse(member1)).thenReturn(response1);
+        when(memberMapper.toResponse(member2)).thenReturn(response2);
+
+        CursorPageResponse<MemberResponse> result = memberService.getAllMembers(null, 2);
+
+        assertEquals(2, result.getSize());
+        assertTrue(result.isHasNext());
+        assertEquals(CursorCodec.encodeMemberCursor(2L), result.getNextCursor());
+        assertSame(response1, result.getContent().getFirst());
+        assertSame(response2, result.getContent().get(1));
+        verify(memberMapper, never()).toResponse(member3);
+    }
+
+    @Test
+    void shouldRejectInvalidMemberCursorAndLimitWithoutQueryingRepository() {
+        assertThrows(InvalidCursorException.class, () -> memberService.getAllMembers("bad!", 10));
+        assertThrows(
+                InvalidPaginationParameterException.class,
+                () -> memberService.getAllMembers(null, 0));
+
+        verifyNoInteractions(memberRepository, memberMapper);
     }
 
     @Test

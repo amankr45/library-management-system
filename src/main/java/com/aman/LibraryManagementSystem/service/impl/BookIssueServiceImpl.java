@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.service.impl;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
+import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
@@ -32,6 +33,7 @@ import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookIssueSpecifications;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import com.aman.LibraryManagementSystem.service.FineCalculator;
+import com.aman.LibraryManagementSystem.util.CursorCodec;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -288,7 +290,24 @@ public class BookIssueServiceImpl implements BookIssueService {
     @Transactional(readOnly = true)
     public PageResponse<BookIssueResponse> getAllBookIssues(Pageable pageable) {
         Page<BookIssue> bookIssues = bookIssueRepository.findAll(pageable);
-        return PageResponse.from(bookIssues, this::toResponseWithOverdueStatus);
+        return toPageResponse(bookIssues);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CursorPageResponse<BookIssueResponse> getAllBookIssues(String cursor, Integer limit) {
+        int effectiveLimit = CursorCodec.resolveLimit(limit);
+        CursorCodec.BookIssueCursor decodedCursor =
+                cursor == null ? null : CursorCodec.decodeBookIssueCursor(cursor);
+
+        Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
+        List<BookIssue> fetched =
+                decodedCursor == null
+                        ? bookIssueRepository.findFirstPage(fetchLimit)
+                        : bookIssueRepository.findNextPage(
+                                decodedCursor.issueDate(), decodedCursor.id(), fetchLimit);
+
+        return buildCursorPageResponse(fetched, effectiveLimit);
     }
 
     @Override
@@ -307,7 +326,7 @@ public class BookIssueServiceImpl implements BookIssueService {
                         BookIssueSpecifications.hasBookId(bookId),
                         BookIssueSpecifications.isOverdueOnly(overdueOnly, today));
         Page<BookIssue> bookIssues = bookIssueRepository.findAll(specification, pageable);
-        return PageResponse.from(bookIssues, this::toResponseWithOverdueStatus);
+        return toPageResponse(bookIssues);
     }
 
     @Override
@@ -372,7 +391,32 @@ public class BookIssueServiceImpl implements BookIssueService {
         Page<BookIssue> bookIssues =
                 bookIssueRepository.findByMemberIdOrderByIssueDateDesc(memberId, pageable);
 
-        return PageResponse.from(bookIssues, this::toResponseWithOverdueStatus);
+        return toPageResponse(bookIssues);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CursorPageResponse<BookIssueResponse> getBookIssueHistoryByMember(
+            Long memberId, String cursor, Integer limit) {
+        int effectiveLimit = CursorCodec.resolveLimit(limit);
+        CursorCodec.BookIssueCursor decodedCursor =
+                cursor == null ? null : CursorCodec.decodeBookIssueCursor(cursor);
+
+        memberRepository
+                .findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
+
+        Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
+        List<BookIssue> fetched =
+                decodedCursor == null
+                        ? bookIssueRepository.findMemberHistoryFirstPage(memberId, fetchLimit)
+                        : bookIssueRepository.findMemberHistoryNextPage(
+                                memberId,
+                                decodedCursor.issueDate(),
+                                decodedCursor.id(),
+                                fetchLimit);
+
+        return buildCursorPageResponse(fetched, effectiveLimit);
     }
 
     @Override
@@ -384,30 +428,112 @@ public class BookIssueServiceImpl implements BookIssueService {
         Page<BookIssue> bookIssues =
                 bookIssueRepository.findByBookIdOrderByIssueDateDesc(bookId, pageable);
 
-        return PageResponse.from(bookIssues, this::toResponseWithOverdueStatus);
+        return toPageResponse(bookIssues);
     }
 
-    private BookIssueResponse toResponseWithOverdueStatus(BookIssue bookIssue) {
-        LocalDate today = LocalDate.now(clock);
+    @Override
+    @Transactional(readOnly = true)
+    public CursorPageResponse<BookIssueResponse> getBookIssueHistoryByBook(
+            Long bookId, String cursor, Integer limit) {
+        int effectiveLimit = CursorCodec.resolveLimit(limit);
+        CursorCodec.BookIssueCursor decodedCursor =
+                cursor == null ? null : CursorCodec.decodeBookIssueCursor(cursor);
+
+        bookRepository.findById(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
+
+        Pageable fetchLimit = PageRequest.of(0, effectiveLimit + 1);
+        List<BookIssue> fetched =
+                decodedCursor == null
+                        ? bookIssueRepository.findBookHistoryFirstPage(bookId, fetchLimit)
+                        : bookIssueRepository.findBookHistoryNextPage(
+                                bookId, decodedCursor.issueDate(), decodedCursor.id(), fetchLimit);
+
+        return buildCursorPageResponse(fetched, effectiveLimit);
+    }
+
+    private PageResponse<BookIssueResponse> toPageResponse(Page<BookIssue> page) {
+        List<BookIssueResponse> content =
+                mapIssuesWithFineDetails(page.getContent(), LocalDate.now(clock));
+        return new PageResponse<>(
+                content,
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages(),
+                page.isFirst(),
+                page.isLast());
+    }
+
+    private CursorPageResponse<BookIssueResponse> buildCursorPageResponse(
+            List<BookIssue> fetched, int limit) {
+        boolean hasNext = fetched.size() > limit;
+        List<BookIssue> pageItems = hasNext ? fetched.subList(0, limit) : fetched;
+        List<BookIssueResponse> content = mapIssuesWithFineDetails(pageItems, LocalDate.now(clock));
+
+        String nextCursor = null;
+        if (hasNext && !pageItems.isEmpty()) {
+            BookIssue lastItem = pageItems.get(pageItems.size() - 1);
+            nextCursor =
+                    CursorCodec.encodeBookIssueCursor(lastItem.getIssueDate(), lastItem.getId());
+        }
+
+        return new CursorPageResponse<>(content, content.size(), hasNext, nextCursor);
+    }
+
+    private List<BookIssueResponse> mapIssuesWithFineDetails(
+            List<BookIssue> issues, LocalDate today) {
+        if (issues.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> returnedIssueIds =
+                issues.stream()
+                        .filter(issue -> issue.getIssueStatus() == IssueStatus.RETURNED)
+                        .map(BookIssue::getId)
+                        .filter(Objects::nonNull)
+                        .toList();
+
+        Map<Long, Fine> finesByIssueId =
+                returnedIssueIds.isEmpty()
+                        ? Map.of()
+                        : fineRepository.findByBookIssueIdIn(returnedIssueIds).stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                fine -> fine.getBookIssue().getId(),
+                                                Function.identity(),
+                                                (first, second) -> first));
+
+        return issues.stream()
+                .map(
+                        issue ->
+                                mapSingleIssue(
+                                        issue,
+                                        issue.getId() != null
+                                                ? finesByIssueId.get(issue.getId())
+                                                : null,
+                                        today))
+                .toList();
+    }
+
+    private BookIssueResponse mapSingleIssue(BookIssue bookIssue, Fine fine, LocalDate today) {
         if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
-            Fine fine =
-                    bookIssue.getId() != null
-                            ? fineRepository.findByBookIssueId(bookIssue.getId()).orElse(null)
-                            : null;
-            if (fine != null) {
-                return bookIssueMapper.toResponse(
-                        bookIssue, fine.getOverdueDays(), fine.getAmount(), fine.getStatus());
-            }
+            long overdueDays = bookIssue.getOverdueDays();
             BigDecimal fineAmount =
-                    bookIssue.getFineAmount() != null ? bookIssue.getFineAmount() : ZERO_AMOUNT;
-            return bookIssueMapper.toResponse(
-                    bookIssue, bookIssue.getOverdueDays(), fineAmount, null);
+                    fine != null
+                            ? fine.getAmount()
+                            : (bookIssue.getFineAmount() != null
+                                    ? bookIssue.getFineAmount()
+                                    : ZERO_AMOUNT);
+            FineStatus fineStatus = fine != null ? fine.getStatus() : null;
+
+            return bookIssueMapper.toResponse(bookIssue, overdueDays, fineAmount, fineStatus);
         }
 
         FineCalculator.FineCalculationResult calculation =
                 fineCalculator.calculate(bookIssue.getDueDate(), today);
         FineStatus fineStatus =
                 calculation.fineAmount().compareTo(BigDecimal.ZERO) > 0 ? FineStatus.UNPAID : null;
+
         return bookIssueMapper.toResponse(
                 bookIssue, calculation.overdueDays(), calculation.fineAmount(), fineStatus);
     }

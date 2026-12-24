@@ -12,11 +12,11 @@ import java.time.LocalDate;
         indexes = {
             @Index(
                     name = "idx_book_issues_member_issue_date",
-                    columnList = "member_id, issue_date DESC"),
+                    columnList = "member_id, issue_date DESC, id DESC"),
             @Index(
                     name = "idx_book_issues_book_issue_date",
-                    columnList = "book_id, issue_date DESC"),
-            @Index(name = "idx_book_issues_issue_date", columnList = "issue_date DESC")
+                    columnList = "book_id, issue_date DESC, id DESC"),
+            @Index(name = "idx_book_issues_issue_date", columnList = "issue_date DESC, id DESC")
         })
 public class BookIssue {
 
