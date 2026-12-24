@@ -123,6 +123,10 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
+                        .requestMatchers(
+                                "/actuator/health"
+                        ).permitAll()
+
                         .anyRequest().authenticated()
                 )
 
