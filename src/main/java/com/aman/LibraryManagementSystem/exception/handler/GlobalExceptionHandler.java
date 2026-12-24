@@ -6,8 +6,12 @@ import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
+import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
+import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
+import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -127,6 +131,70 @@ public class GlobalExceptionHandler {
                 .body(
                         buildErrorResponse(
                                 HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(MemberNotActiveException.class)
+    public ResponseEntity<ErrorResponse> handleMemberNotActive(
+            MemberNotActiveException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(BorrowingLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleBorrowingLimitExceeded(
+            BorrowingLimitExceededException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(RenewalNotAllowedException.class)
+    public ResponseEntity<ErrorResponse> handleRenewalNotAllowed(
+            RenewalNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage(),
+                                request
+                        )
+                );
+    }
+
+    @ExceptionHandler(CirculationPolicyNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCirculationPolicyNotFound(
+            CirculationPolicyNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.NOT_FOUND,
                                 exception.getMessage(),
                                 request
                         )

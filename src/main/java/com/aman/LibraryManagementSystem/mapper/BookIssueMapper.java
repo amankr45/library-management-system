@@ -32,7 +32,8 @@ public class BookIssueMapper {
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
-                bookIssue.getIssueStatus()
+                bookIssue.getIssueStatus(),
+                bookIssue.getRenewalCount()
         );
     }
 }

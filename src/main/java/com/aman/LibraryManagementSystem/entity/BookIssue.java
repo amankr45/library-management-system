@@ -40,6 +40,9 @@ public class BookIssue {
     @Column(nullable = false)
     private IssueStatus issueStatus;
 
+    @Column(name = "renewal_count", nullable = false, columnDefinition = "integer default 0")
+    private int renewalCount = 0;
+
     protected BookIssue(){
     }
 
@@ -57,6 +60,7 @@ public class BookIssue {
         this.dueDate = dueDate;
         this.returnDate = returnDate;
         this.issueStatus = issueStatus;
+        this.renewalCount = 0;
     }
 
     public Long getId() {
@@ -87,11 +91,23 @@ public class BookIssue {
         return issueStatus;
     }
 
+    public int getRenewalCount() {
+        return renewalCount;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
     public void setReturnDate(LocalDate returnDate) {
         this.returnDate = returnDate;
     }
 
     public void setIssueStatus(IssueStatus issueStatus) {
         this.issueStatus = issueStatus;
+    }
+
+    public void setRenewalCount(int renewalCount) {
+        this.renewalCount = renewalCount;
     }
 }
