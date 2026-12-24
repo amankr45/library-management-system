@@ -17,11 +17,10 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.stereotype.Service;
-
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BookIssueServiceImpl implements BookIssueService {
@@ -37,8 +36,7 @@ public class BookIssueServiceImpl implements BookIssueService {
             BookIssueRepository bookIssueRepository,
             BookRepository bookRepository,
             MemberRepository memberRepository,
-            BookIssueMapper bookIssueMapper
-    ){
+            BookIssueMapper bookIssueMapper) {
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
@@ -47,39 +45,28 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional
-    public BookIssueResponse issueBook(BookIssueRequest request){
-        Book book = bookRepository.findById(request.getBookId())
-                .orElseThrow(() ->
-                        new BookNotFoundException(
-                                request.getBookId()
-                        )
-                );
+    public BookIssueResponse issueBook(BookIssueRequest request) {
+        Book book =
+                bookRepository
+                        .findById(request.getBookId())
+                        .orElseThrow(() -> new BookNotFoundException(request.getBookId()));
 
-        Member member = memberRepository.findById(request.getMemberId())
-                .orElseThrow(() ->
-                        new MemberNotFoundException(
-                                request.getMemberId()
-                        )
-                );
+        Member member =
+                memberRepository
+                        .findById(request.getMemberId())
+                        .orElseThrow(() -> new MemberNotFoundException(request.getMemberId()));
 
-        if(book.getStatus() != BookStatus.AVAILABLE){
+        if (book.getStatus() != BookStatus.AVAILABLE) {
             throw new BookAlreadyIssuedException(
-                    "Book cannot be issued because its current status is : "
-                    + book.getStatus()
-            );
+                    "Book cannot be issued because its current status is : " + book.getStatus());
         }
 
         LocalDate issueDate = LocalDate.now();
         LocalDate dueDate = issueDate.plusDays(ISSUE_DURATION_DAYS);
 
-        BookIssue bookIssue = bookIssueMapper.toEntity(
-                request,
-                book,
-                member,
-                issueDate,
-                dueDate,
-                IssueStatus.ISSUED
-        );
+        BookIssue bookIssue =
+                bookIssueMapper.toEntity(
+                        request, book, member, issueDate, dueDate, IssueStatus.ISSUED);
 
         book.setStatus(BookStatus.ISSUED);
 
@@ -90,16 +77,15 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional
-    public BookIssueResponse returnBook(Long issueId){
-        BookIssue bookIssue = bookIssueRepository.findById(issueId)
-                .orElseThrow(() ->
-                        new BookIssueNotFoundException(issueId)
-                );
+    public BookIssueResponse returnBook(Long issueId) {
+        BookIssue bookIssue =
+                bookIssueRepository
+                        .findById(issueId)
+                        .orElseThrow(() -> new BookIssueNotFoundException(issueId));
 
-        if(bookIssue.getIssueStatus() == IssueStatus.RETURNED){
+        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
             throw new BookAlreadyReturnedException(
-                    "Book issue has already been returned with id : " + issueId
-            );
+                    "Book issue has already been returned with id : " + issueId);
         }
 
         LocalDate returnDate = LocalDate.now();
@@ -117,52 +103,41 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getAllBookIssues(){
-        return bookIssueRepository.findAll()
-                .stream()
-                .map(bookIssueMapper :: toResponse)
-                .toList();
+    public List<BookIssueResponse> getAllBookIssues() {
+        return bookIssueRepository.findAll().stream().map(bookIssueMapper::toResponse).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public BookIssueResponse getBookIssueById(Long issueId){
+    public BookIssueResponse getBookIssueById(Long issueId) {
 
-        BookIssue bookIssue = bookIssueRepository.findById(issueId)
-                .orElseThrow(() ->
-                    new BookIssueNotFoundException(issueId)
-                );
+        BookIssue bookIssue =
+                bookIssueRepository
+                        .findById(issueId)
+                        .orElseThrow(() -> new BookIssueNotFoundException(issueId));
 
         return bookIssueMapper.toResponse(bookIssue);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId){
-        memberRepository.findById(memberId)
-                .orElseThrow(() ->
-                    new MemberNotFoundException(memberId)
-                );
+    public List<BookIssueResponse> getBookIssueHistoryByMember(Long memberId) {
+        memberRepository
+                .findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
 
-        return bookIssueRepository
-                .findByMemberIdOrderByIssueDateDesc(memberId)
-                .stream()
-                .map(bookIssueMapper :: toResponse)
+        return bookIssueRepository.findByMemberIdOrderByIssueDateDesc(memberId).stream()
+                .map(bookIssueMapper::toResponse)
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId){
-        bookRepository.findById(bookId)
-                .orElseThrow(() ->
-                    new BookNotFoundException(bookId)
-                );
+    public List<BookIssueResponse> getBookIssueHistoryByBook(Long bookId) {
+        bookRepository.findById(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
 
-        return bookIssueRepository
-                .findByBookIdOrderByIssueDateDesc(bookId)
-                .stream()
-                .map(bookIssueMapper :: toResponse)
+        return bookIssueRepository.findByBookIdOrderByIssueDateDesc(bookId).stream()
+                .map(bookIssueMapper::toResponse)
                 .toList();
     }
 }

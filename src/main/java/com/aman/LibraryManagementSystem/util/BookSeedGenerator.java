@@ -1,7 +1,6 @@
 package com.aman.LibraryManagementSystem.util;
 
 import com.aman.LibraryManagementSystem.enums.BookStatus;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,7 +17,8 @@ public class BookSeedGenerator {
         List<String> lines = Files.readAllLines(csvPath);
         StringBuilder sqlBuilder = new StringBuilder();
 
-        sqlBuilder.append("""
+        sqlBuilder.append(
+                """
         -- ============================================
         -- Library Management System
         -- Auto Generated Seed Data
@@ -34,8 +34,7 @@ public class BookSeedGenerator {
 
             if (parts.length != 3) {
                 throw new IllegalArgumentException(
-                        "Invalid CSV format at line " + (i + 1) + ": " + line
-                );
+                        "Invalid CSV format at line " + (i + 1) + ": " + line);
             }
 
             String title = parts[0].trim();
@@ -47,17 +46,12 @@ public class BookSeedGenerator {
 
             String category = parts[2].trim();
 
-            String isbn = String.format(
-                    "978100000%04d",
-                    i
-            );
+            String isbn = String.format("978100000%04d", i);
 
-            BookStatus status =
-                    BookStatus.values()[
-                            (i - 1) % BookStatus.values().length
-                            ];
+            BookStatus status = BookStatus.values()[(i - 1) % BookStatus.values().length];
 
-            sqlBuilder.append("""
+            sqlBuilder.append(
+                    """
             INSERT INTO books (
                 id,
                 title,
@@ -75,27 +69,14 @@ public class BookSeedGenerator {
                 '%s'
             );
 
-            """.formatted(
-                    title,
-                    author,
-                    isbn,
-                    category,
-                    status
-            ));
+            """
+                            .formatted(title, author, isbn, category, status));
         }
 
-        Files.writeString(
-                outputPath,
-                sqlBuilder.toString(),
-                StandardCharsets.UTF_8
-        );
+        Files.writeString(outputPath, sqlBuilder.toString(), StandardCharsets.UTF_8);
 
-        System.out.println(
-                "Seed file generated successfully!"
-        );
+        System.out.println("Seed file generated successfully!");
 
-        System.out.println(
-                outputPath.toAbsolutePath()
-        );
+        System.out.println(outputPath.toAbsolutePath());
     }
 }

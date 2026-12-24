@@ -1,14 +1,13 @@
 package com.aman.LibraryManagementSystem.repository;
 
 import com.aman.LibraryManagementSystem.entity.Member;
-import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
-import org.springframework.data.jpa.repository.JpaRepository;
-
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface MemberRepository extends JpaRepository<Member,Long> {
+public interface MemberRepository extends JpaRepository<Member, Long> {
 
     Optional<Member> findByEmail(String email);
 

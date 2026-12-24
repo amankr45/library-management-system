@@ -12,12 +12,11 @@ import com.aman.LibraryManagementSystem.mapper.BookMapper;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookSpecifications;
 import com.aman.LibraryManagementSystem.service.BookService;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class BookServiceImpl implements BookService {
@@ -25,10 +24,7 @@ public class BookServiceImpl implements BookService {
     private final BookRepository repository;
     private final BookMapper mapper;
 
-    public BookServiceImpl(
-            BookRepository repository,
-            BookMapper mapper
-    ) {
+    public BookServiceImpl(BookRepository repository, BookMapper mapper) {
         this.repository = repository;
         this.mapper = mapper;
     }
@@ -50,38 +46,24 @@ public class BookServiceImpl implements BookService {
     @Override
     public BookResponse getBookById(Long id) {
 
-        Book book = repository.findById(id)
-                .orElseThrow(() ->
-                        new BookNotFoundException(id)
-                );
+        Book book = repository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
 
         return mapper.toResponse(book);
     }
 
     @Override
     public BookPageResponse getAllBooks(
-            String search,
-            BookCategory category,
-            BookStatus status,
-            Pageable pageable
-    ) {
+            String search, BookCategory category, BookStatus status, Pageable pageable) {
 
         Specification<Book> specification =
                 Specification.allOf(
                         BookSpecifications.search(search),
                         BookSpecifications.hasCategory(category),
-                        BookSpecifications.hasStatus(status)
-                );
+                        BookSpecifications.hasStatus(status));
 
-        Page<Book> books = repository.findAll(
-                specification,
-                pageable
-        );
+        Page<Book> books = repository.findAll(specification, pageable);
 
-        List<BookResponse> content = books.getContent()
-                .stream()
-                .map(mapper::toResponse)
-                .toList();
+        List<BookResponse> content = books.getContent().stream().map(mapper::toResponse).toList();
 
         return new BookPageResponse(
                 content,
@@ -90,20 +72,13 @@ public class BookServiceImpl implements BookService {
                 books.getTotalElements(),
                 books.getTotalPages(),
                 books.isFirst(),
-                books.isLast()
-        );
+                books.isLast());
     }
 
     @Override
-    public BookResponse updateBook(
-            Long id,
-            BookRequest request
-    ) {
+    public BookResponse updateBook(Long id, BookRequest request) {
 
-        Book book = repository.findById(id)
-                .orElseThrow(() ->
-                        new BookNotFoundException(id)
-                );
+        Book book = repository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
 
         mapper.updateEntity(request, book);
 
@@ -115,10 +90,7 @@ public class BookServiceImpl implements BookService {
     @Override
     public void deleteBook(Long id) {
 
-        Book book = repository.findById(id)
-                .orElseThrow(() ->
-                        new BookNotFoundException(id)
-                );
+        Book book = repository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
 
         repository.delete(book);
     }

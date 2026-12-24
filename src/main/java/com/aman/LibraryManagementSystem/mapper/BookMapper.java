@@ -15,8 +15,7 @@ public class BookMapper {
                 InputSanitizer.sanitize(request.getTitle()),
                 InputSanitizer.sanitize(request.getAuthor()),
                 InputSanitizer.normalizeIsbn(request.getIsbn()),
-                request.getCategory()
-        );
+                request.getCategory());
     }
 
     public BookResponse toResponse(Book book) {
@@ -35,20 +34,12 @@ public class BookMapper {
 
     public void updateEntity(BookRequest request, Book book) {
 
-        book.setTitle(
-                InputSanitizer.sanitize(request.getTitle())
-        );
+        book.setTitle(InputSanitizer.sanitize(request.getTitle()));
 
-        book.setAuthor(
-                InputSanitizer.sanitize(request.getAuthor())
-        );
+        book.setAuthor(InputSanitizer.sanitize(request.getAuthor()));
 
-        book.setIsbn(
-                InputSanitizer.normalizeIsbn(request.getIsbn())
-        );
+        book.setIsbn(InputSanitizer.normalizeIsbn(request.getIsbn()));
 
-        book.setCategory(
-                request.getCategory()
-        );
+        book.setCategory(request.getCategory());
     }
 }

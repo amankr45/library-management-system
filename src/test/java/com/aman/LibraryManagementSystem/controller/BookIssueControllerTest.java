@@ -1,5 +1,16 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
@@ -8,42 +19,27 @@ import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedExcepti
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
+import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import com.aman.LibraryManagementSystem.config.SecurityConfig;
-import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
-import org.springframework.context.annotation.Import;
-
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-
-import java.time.LocalDate;
-import java.util.List;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(BookIssueController.class)
 @Import(SecurityConfig.class)
 class BookIssueControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @MockitoBean
-    private BookIssueService bookIssueService;
+    @MockitoBean private BookIssueService bookIssueService;
 
-    @MockitoBean
-    private CustomUserDetailsService userDetailsService;
+    @MockitoBean private CustomUserDetailsService userDetailsService;
 
     // ============================================================
     // TEST DATA
@@ -58,8 +54,7 @@ class BookIssueControllerTest {
                 LocalDate.of(2026, 8, 13),
                 LocalDate.of(2026, 8, 27),
                 null,
-                IssueStatus.ISSUED
-        );
+                IssueStatus.ISSUED);
     }
 
     // ============================================================
@@ -69,23 +64,21 @@ class BookIssueControllerTest {
     @Test
     void shouldIssueBookSuccessfully() throws Exception {
 
-        BookIssueResponse response =
-                createIssuedBookIssueResponse();
+        BookIssueResponse response = createIssuedBookIssueResponse();
 
-        when(bookIssueService.issueBook(any(BookIssueRequest.class)))
-                .thenReturn(response);
+        when(bookIssueService.issueBook(any(BookIssueRequest.class))).thenReturn(response);
 
         mockMvc.perform(
                         post("/book-issues")
                                 .with(jwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                         {
                             "bookId": 101,
                             "memberId": 1
                         }
-                        """)
-                )
+                        """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.bookId").value(101))
@@ -95,8 +88,7 @@ class BookIssueControllerTest {
                 .andExpect(jsonPath("$.returnDate").doesNotExist())
                 .andExpect(jsonPath("$.issueStatus").value("ISSUED"));
 
-        verify(bookIssueService)
-                .issueBook(any(BookIssueRequest.class));
+        verify(bookIssueService).issueBook(any(BookIssueRequest.class));
     }
 
     // ============================================================
@@ -116,24 +108,18 @@ class BookIssueControllerTest {
                         LocalDate.of(2026, 8, 13),
                         LocalDate.of(2026, 8, 27),
                         LocalDate.of(2026, 8, 13),
-                        IssueStatus.RETURNED
-                );
+                        IssueStatus.RETURNED);
 
-        when(bookIssueService.returnBook(issueId))
-                .thenReturn(response);
+        when(bookIssueService.returnBook(issueId)).thenReturn(response);
 
-        mockMvc.perform(
-                        put("/book-issues/{issueId}/return", issueId)
-                                .with(jwt())
-                )
+        mockMvc.perform(put("/book-issues/{issueId}/return", issueId).with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.bookId").value(101))
                 .andExpect(jsonPath("$.memberId").value(1))
                 .andExpect(jsonPath("$.issueStatus").value("RETURNED"));
 
-        verify(bookIssueService)
-                .returnBook(issueId);
+        verify(bookIssueService).returnBook(issueId);
     }
 
     // ============================================================
@@ -143,24 +129,18 @@ class BookIssueControllerTest {
     @Test
     void shouldGetAllBookIssuesSuccessfully() throws Exception {
 
-        BookIssueResponse response =
-                createIssuedBookIssueResponse();
+        BookIssueResponse response = createIssuedBookIssueResponse();
 
-        when(bookIssueService.getAllBookIssues())
-                .thenReturn(List.of(response));
+        when(bookIssueService.getAllBookIssues()).thenReturn(List.of(response));
 
-        mockMvc.perform(
-                        get("/book-issues")
-                                .with(jwt())
-                )
+        mockMvc.perform(get("/book-issues").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].bookId").value(101))
                 .andExpect(jsonPath("$[0].memberId").value(1))
                 .andExpect(jsonPath("$[0].issueStatus").value("ISSUED"));
 
-        verify(bookIssueService)
-                .getAllBookIssues();
+        verify(bookIssueService).getAllBookIssues();
     }
 
     // ============================================================
@@ -172,24 +152,18 @@ class BookIssueControllerTest {
 
         Long issueId = 1L;
 
-        BookIssueResponse response =
-                createIssuedBookIssueResponse();
+        BookIssueResponse response = createIssuedBookIssueResponse();
 
-        when(bookIssueService.getBookIssueById(issueId))
-                .thenReturn(response);
+        when(bookIssueService.getBookIssueById(issueId)).thenReturn(response);
 
-        mockMvc.perform(
-                        get("/book-issues/{issueId}", issueId)
-                                .with(jwt())
-                )
+        mockMvc.perform(get("/book-issues/{issueId}", issueId).with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.bookId").value(101))
                 .andExpect(jsonPath("$.memberId").value(1))
                 .andExpect(jsonPath("$.issueStatus").value("ISSUED"));
 
-        verify(bookIssueService)
-                .getBookIssueById(issueId);
+        verify(bookIssueService).getBookIssueById(issueId);
     }
 
     // ============================================================
@@ -197,27 +171,20 @@ class BookIssueControllerTest {
     // ============================================================
 
     @Test
-    void shouldGetBookIssueHistoryByMemberSuccessfully()
-            throws Exception {
+    void shouldGetBookIssueHistoryByMemberSuccessfully() throws Exception {
 
         Long memberId = 1L;
 
-        BookIssueResponse response =
-                createIssuedBookIssueResponse();
+        BookIssueResponse response = createIssuedBookIssueResponse();
 
-        when(bookIssueService.getBookIssueHistoryByMember(memberId))
-                .thenReturn(List.of(response));
+        when(bookIssueService.getBookIssueHistoryByMember(memberId)).thenReturn(List.of(response));
 
-        mockMvc.perform(
-                        get("/book-issues/member/{memberId}", memberId)
-                                .with(jwt())
-                )
+        mockMvc.perform(get("/book-issues/member/{memberId}", memberId).with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].memberId").value(1))
                 .andExpect(jsonPath("$[0].bookId").value(101));
 
-        verify(bookIssueService)
-                .getBookIssueHistoryByMember(memberId);
+        verify(bookIssueService).getBookIssueHistoryByMember(memberId);
     }
 
     // ============================================================
@@ -225,27 +192,20 @@ class BookIssueControllerTest {
     // ============================================================
 
     @Test
-    void shouldGetBookIssueHistoryByBookSuccessfully()
-            throws Exception {
+    void shouldGetBookIssueHistoryByBookSuccessfully() throws Exception {
 
         Long bookId = 101L;
 
-        BookIssueResponse response =
-                createIssuedBookIssueResponse();
+        BookIssueResponse response = createIssuedBookIssueResponse();
 
-        when(bookIssueService.getBookIssueHistoryByBook(bookId))
-                .thenReturn(List.of(response));
+        when(bookIssueService.getBookIssueHistoryByBook(bookId)).thenReturn(List.of(response));
 
-        mockMvc.perform(
-                        get("/book-issues/book/{bookId}", bookId)
-                                .with(jwt())
-                )
+        mockMvc.perform(get("/book-issues/book/{bookId}", bookId).with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].bookId").value(101))
                 .andExpect(jsonPath("$[0].memberId").value(1));
 
-        verify(bookIssueService)
-                .getBookIssueHistoryByBook(bookId);
+        verify(bookIssueService).getBookIssueHistoryByBook(bookId);
     }
 
     // ============================================================
@@ -253,36 +213,34 @@ class BookIssueControllerTest {
     // ============================================================
 
     @Test
-    void shouldReturnBadRequestWhenBookIdIsMissing()
-            throws Exception {
+    void shouldReturnBadRequestWhenBookIdIsMissing() throws Exception {
 
         mockMvc.perform(
                         post("/book-issues")
                                 .with(jwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         {
                                             "memberId": 1
                                         }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void shouldReturnBadRequestWhenMemberIdIsMissing()
-            throws Exception {
+    void shouldReturnBadRequestWhenMemberIdIsMissing() throws Exception {
 
         mockMvc.perform(
                         post("/book-issues")
                                 .with(jwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         {
                                             "bookId": 101
                                         }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isBadRequest());
     }
 
@@ -291,111 +249,87 @@ class BookIssueControllerTest {
     // ============================================================
 
     @Test
-    void shouldPropagateBookNotFoundException()
-            throws Exception {
+    void shouldPropagateBookNotFoundException() throws Exception {
 
         when(bookIssueService.issueBook(any(BookIssueRequest.class)))
-                .thenThrow(
-                        new BookNotFoundException(999L)
-                );
+                .thenThrow(new BookNotFoundException(999L));
 
         mockMvc.perform(
                         post("/book-issues")
                                 .with(jwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         {
                                             "bookId": 999,
                                             "memberId": 1
                                         }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void shouldPropagateMemberNotFoundException()
-            throws Exception {
+    void shouldPropagateMemberNotFoundException() throws Exception {
 
         when(bookIssueService.issueBook(any(BookIssueRequest.class)))
-                .thenThrow(
-                        new MemberNotFoundException(999L)
-                );
+                .thenThrow(new MemberNotFoundException(999L));
 
         mockMvc.perform(
                         post("/book-issues")
                                 .with(jwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         {
                                             "bookId": 101,
                                             "memberId": 999
                                         }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void shouldPropagateBookAlreadyIssuedException()
-            throws Exception {
+    void shouldPropagateBookAlreadyIssuedException() throws Exception {
 
         when(bookIssueService.issueBook(any(BookIssueRequest.class)))
-                .thenThrow(
-                        new BookAlreadyIssuedException(
-                                "Book is already issued"
-                        )
-                );
+                .thenThrow(new BookAlreadyIssuedException("Book is already issued"));
 
         mockMvc.perform(
                         post("/book-issues")
                                 .with(jwt())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                                .content(
+                                        """
                                         {
                                             "bookId": 101,
                                             "memberId": 1
                                         }
-                                        """)
-                )
+                                        """))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void shouldPropagateBookIssueNotFoundException()
-            throws Exception {
+    void shouldPropagateBookIssueNotFoundException() throws Exception {
 
         Long issueId = 999L;
 
         when(bookIssueService.returnBook(issueId))
-                .thenThrow(
-                        new BookIssueNotFoundException(issueId)
-                );
+                .thenThrow(new BookIssueNotFoundException(issueId));
 
-        mockMvc.perform(
-                        put("/book-issues/{issueId}/return", issueId)
-                                .with(jwt())
-                )
+        mockMvc.perform(put("/book-issues/{issueId}/return", issueId).with(jwt()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void shouldPropagateBookAlreadyReturnedException()
-            throws Exception {
+    void shouldPropagateBookAlreadyReturnedException() throws Exception {
 
         Long issueId = 1L;
 
         when(bookIssueService.returnBook(issueId))
                 .thenThrow(
-                        new BookAlreadyReturnedException(
-                                "Book issue has already been returned"
-                        )
-                );
+                        new BookAlreadyReturnedException("Book issue has already been returned"));
 
-        mockMvc.perform(
-                        put("/book-issues/{issueId}/return", issueId)
-                                .with(jwt())
-                )
+        mockMvc.perform(put("/book-issues/{issueId}/return", issueId).with(jwt()))
                 .andExpect(status().isConflict());
     }
 }

@@ -7,15 +7,9 @@ public class GoogleUserResponse {
     private String name;
     private String picture;
 
-    public GoogleUserResponse() {
-    }
+    public GoogleUserResponse() {}
 
-    public GoogleUserResponse(
-            String googleId,
-            String email,
-            String name,
-            String picture
-    ) {
+    public GoogleUserResponse(String googleId, String email, String name, String picture) {
         this.googleId = googleId;
         this.email = email;
         this.name = name;

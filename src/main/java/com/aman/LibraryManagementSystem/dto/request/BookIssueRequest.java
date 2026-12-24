@@ -10,10 +10,9 @@ public class BookIssueRequest {
     @NotNull(message = "Member ID is required")
     private Long memberId;
 
-    public BookIssueRequest(){
-    }
+    public BookIssueRequest() {}
 
-    public BookIssueRequest(Long bookId,Long memberId){
+    public BookIssueRequest(Long bookId, Long memberId) {
         this.bookId = bookId;
         this.memberId = memberId;
     }

@@ -1,10 +1,9 @@
 package com.aman.LibraryManagementSystem.config;
 
+import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
+import java.util.Base64;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import java.util.Base64;
-
-import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,9 +31,7 @@ public class SecurityConfig {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
-    public SecurityConfig(
-            CustomUserDetailsService userDetailsService
-    ) {
+    public SecurityConfig(CustomUserDetailsService userDetailsService) {
         this.userDetailsService = userDetailsService;
     }
 
@@ -46,30 +43,19 @@ public class SecurityConfig {
     @Bean
     public SecretKey jwtSecretKey() {
 
-        byte[] decodedSecret =
-                Base64.getDecoder().decode(jwtSecret);
+        byte[] decodedSecret = Base64.getDecoder().decode(jwtSecret);
 
-        return new SecretKeySpec(
-                decodedSecret,
-                "HmacSHA256"
-        );
+        return new SecretKeySpec(decodedSecret, "HmacSHA256");
     }
 
     @Bean
-    public JwtEncoder jwtEncoder(
-            SecretKey jwtSecretKey
-    ) {
-        return NimbusJwtEncoder.withSecretKey(
-                jwtSecretKey
-        ).build();
+    public JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
+        return NimbusJwtEncoder.withSecretKey(jwtSecretKey).build();
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(
-            SecretKey jwtSecretKey
-    ) {
-        return NimbusJwtDecoder
-                .withSecretKey(jwtSecretKey)
+    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey) {
+        return NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
     }
@@ -77,14 +63,9 @@ public class SecurityConfig {
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
 
-        DaoAuthenticationProvider provider =
-                new DaoAuthenticationProvider(
-                        userDetailsService
-                );
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
 
-        provider.setPasswordEncoder(
-                passwordEncoder()
-        );
+        provider.setPasswordEncoder(passwordEncoder());
 
         return provider;
     }
@@ -93,42 +74,27 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager() {
 
         return new org.springframework.security.authentication.ProviderManager(
-                authenticationProvider()
-        );
+                authenticationProvider());
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
-    ) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-        http
-                .csrf(AbstractHttpConfigurer::disable)
-
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
-                        )
-                )
-
-                .authorizeHttpRequests(auth -> auth
-
-                        .requestMatchers(
-                                "/api/auth/**"
-                        ).permitAll()
-
-                        .requestMatchers(
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/v3/api-docs/**"
-                        ).permitAll()
-
-                        .anyRequest().authenticated()
-                )
-
-                .oauth2ResourceServer(oauth2 ->
-                        oauth2.jwt(jwt -> {})
-                );
+        http.csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(
+                        auth ->
+                                auth.requestMatchers("/api/auth/**")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                "/swagger-ui/**",
+                                                "/swagger-ui.html",
+                                                "/v3/api-docs/**")
+                                        .permitAll()
+                                        .anyRequest()
+                                        .authenticated())
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {}));
 
         return http.build();
     }

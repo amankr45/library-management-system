@@ -1,5 +1,8 @@
 package com.aman.LibraryManagementSystem.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
@@ -17,36 +20,27 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookIssueServiceImpl;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class BookIssueServiceImplTest {
 
-    @Mock
-    private BookIssueRepository bookIssueRepository;
+    @Mock private BookIssueRepository bookIssueRepository;
 
-    @Mock
-    private BookRepository bookRepository;
+    @Mock private BookRepository bookRepository;
 
-    @Mock
-    private MemberRepository memberRepository;
+    @Mock private MemberRepository memberRepository;
 
-    @Mock
-    private BookIssueMapper bookIssueMapper;
+    @Mock private BookIssueMapper bookIssueMapper;
 
-    @InjectMocks
-    private BookIssueServiceImpl bookIssueService;
+    @InjectMocks private BookIssueServiceImpl bookIssueService;
 
     // ============================================================
     // ISSUE BOOK TESTS
@@ -59,57 +53,43 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
         Member member = mock(Member.class);
         BookIssue bookIssue = mock(BookIssue.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(book.getStatus())
-                .thenReturn(BookStatus.AVAILABLE);
+        when(book.getStatus()).thenReturn(BookStatus.AVAILABLE);
 
-        when(
-                bookIssueMapper.toEntity(
+        when(bookIssueMapper.toEntity(
                         eq(request),
                         eq(book),
                         eq(member),
                         any(LocalDate.class),
                         any(LocalDate.class),
-                        eq(IssueStatus.ISSUED)
-                )
-        ).thenReturn(bookIssue);
-
-        when(bookIssueRepository.save(bookIssue))
+                        eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(bookIssue))
-                .thenReturn(response);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(response);
 
         // Act
-        BookIssueResponse result =
-                bookIssueService.issueBook(request);
+        BookIssueResponse result = bookIssueService.issueBook(request);
 
         // Assert
         assertSame(response, result);
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verify(book)
-                .setStatus(BookStatus.ISSUED);
+        verify(book).setStatus(BookStatus.ISSUED);
 
         verify(bookIssueMapper)
                 .toEntity(
@@ -118,14 +98,11 @@ class BookIssueServiceImplTest {
                         eq(member),
                         any(LocalDate.class),
                         any(LocalDate.class),
-                        eq(IssueStatus.ISSUED)
-                );
+                        eq(IssueStatus.ISSUED));
 
-        verify(bookIssueRepository)
-                .save(bookIssue);
+        verify(bookIssueRepository).save(bookIssue);
 
-        verify(bookIssueMapper)
-                .toResponse(bookIssue);
+        verify(bookIssueMapper).toResponse(bookIssue);
     }
 
     @Test
@@ -135,28 +112,16 @@ class BookIssueServiceImplTest {
         Long bookId = 999L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.empty());
+        when(bookRepository.findById(bookId)).thenReturn(Optional.empty());
 
         // Act & Assert
-        assertThrows(
-                BookNotFoundException.class,
-                () -> bookIssueService.issueBook(request)
-        );
+        assertThrows(BookNotFoundException.class, () -> bookIssueService.issueBook(request));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verifyNoInteractions(
-                memberRepository,
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(memberRepository, bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -166,35 +131,22 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 999L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.empty());
+        when(memberRepository.findById(memberId)).thenReturn(Optional.empty());
 
         // Act & Assert
-        assertThrows(
-                MemberNotFoundException.class,
-                () -> bookIssueService.issueBook(request)
-        );
+        assertThrows(MemberNotFoundException.class, () -> bookIssueService.issueBook(request));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -203,41 +155,26 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
         Member member = mock(Member.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(book.getStatus())
-                .thenReturn(BookStatus.ISSUED);
+        when(book.getStatus()).thenReturn(BookStatus.ISSUED);
 
-        assertThrows(
-                BookAlreadyIssuedException.class,
-                () -> bookIssueService.issueBook(request)
-        );
+        assertThrows(BookAlreadyIssuedException.class, () -> bookIssueService.issueBook(request));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verify(book, times(2))
-                .getStatus();
+        verify(book, times(2)).getStatus();
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     // ============================================================
@@ -254,51 +191,37 @@ class BookIssueServiceImplTest {
         Book book = mock(Book.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssue.getIssueStatus())
-                .thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
 
-        when(bookIssue.getBook())
-                .thenReturn(book);
+        when(bookIssue.getBook()).thenReturn(book);
 
-        when(bookIssueRepository.save(bookIssue))
-                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(bookIssue))
-                .thenReturn(response);
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(response);
 
         // Act
-        BookIssueResponse result =
-                bookIssueService.returnBook(issueId);
+        BookIssueResponse result = bookIssueService.returnBook(issueId);
 
         // Assert
         assertSame(response, result);
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verify(bookIssue)
-                .getIssueStatus();
+        verify(bookIssue).getIssueStatus();
 
-        verify(bookIssue)
-                .setReturnDate(any(LocalDate.class));
+        verify(bookIssue).setReturnDate(any(LocalDate.class));
 
-        verify(bookIssue)
-                .setIssueStatus(IssueStatus.RETURNED);
+        verify(bookIssue).setIssueStatus(IssueStatus.RETURNED);
 
-        verify(bookIssue)
-                .getBook();
+        verify(bookIssue).getBook();
 
-        verify(book)
-                .setStatus(BookStatus.AVAILABLE);
+        verify(book).setStatus(BookStatus.AVAILABLE);
 
-        verify(bookIssueRepository)
-                .save(bookIssue);
+        verify(bookIssueRepository).save(bookIssue);
 
-        verify(bookIssueMapper)
-                .toResponse(bookIssue);
+        verify(bookIssueMapper).toResponse(bookIssue);
     }
 
     @Test
@@ -307,21 +230,14 @@ class BookIssueServiceImplTest {
         // Arrange
         Long issueId = 999L;
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.empty());
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.empty());
 
         // Act & Assert
-        assertThrows(
-                BookIssueNotFoundException.class,
-                () -> bookIssueService.returnBook(issueId)
-        );
+        assertThrows(BookIssueNotFoundException.class, () -> bookIssueService.returnBook(issueId));
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -330,21 +246,15 @@ class BookIssueServiceImplTest {
         // Arrange
         Long issueId = 999L;
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.empty());
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
-                BookIssueNotFoundException.class,
-                () -> bookIssueService.getBookIssueById(issueId)
-        );
+                BookIssueNotFoundException.class, () -> bookIssueService.getBookIssueById(issueId));
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -355,29 +265,21 @@ class BookIssueServiceImplTest {
 
         BookIssue bookIssue = mock(BookIssue.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssue.getIssueStatus())
-                .thenReturn(IssueStatus.RETURNED);
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.RETURNED);
 
         // Act & Assert
         assertThrows(
-                BookAlreadyReturnedException.class,
-                () -> bookIssueService.returnBook(issueId)
-        );
+                BookAlreadyReturnedException.class, () -> bookIssueService.returnBook(issueId));
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verify(bookIssue)
-                .getIssueStatus();
+        verify(bookIssue).getIssueStatus();
 
         verifyNoMoreInteractions(bookIssue);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     // ============================================================
@@ -394,32 +296,25 @@ class BookIssueServiceImplTest {
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
-        when(bookIssueRepository.findAll())
-                .thenReturn(List.of(issue1, issue2));
+        when(bookIssueRepository.findAll()).thenReturn(List.of(issue1, issue2));
 
-        when(bookIssueMapper.toResponse(issue1))
-                .thenReturn(response1);
+        when(bookIssueMapper.toResponse(issue1)).thenReturn(response1);
 
-        when(bookIssueMapper.toResponse(issue2))
-                .thenReturn(response2);
+        when(bookIssueMapper.toResponse(issue2)).thenReturn(response2);
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getAllBookIssues();
+        List<BookIssueResponse> result = bookIssueService.getAllBookIssues();
 
         // Assert
         assertEquals(2, result.size());
         assertSame(response1, result.get(0));
         assertSame(response2, result.get(1));
 
-        verify(bookIssueRepository)
-                .findAll();
+        verify(bookIssueRepository).findAll();
 
-        verify(bookIssueMapper)
-                .toResponse(issue1);
+        verify(bookIssueMapper).toResponse(issue1);
 
-        verify(bookIssueMapper)
-                .toResponse(issue2);
+        verify(bookIssueMapper).toResponse(issue2);
     }
 
     @Test
@@ -431,24 +326,19 @@ class BookIssueServiceImplTest {
         BookIssue bookIssue = mock(BookIssue.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssueMapper.toResponse(bookIssue))
-                .thenReturn(response);
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(response);
 
         // Act
-        BookIssueResponse result =
-                bookIssueService.getBookIssueById(issueId);
+        BookIssueResponse result = bookIssueService.getBookIssueById(issueId);
 
         // Assert
         assertSame(response, result);
 
-        verify(bookIssueRepository)
-                .findById(issueId);
+        verify(bookIssueRepository).findById(issueId);
 
-        verify(bookIssueMapper)
-                .toResponse(bookIssue);
+        verify(bookIssueMapper).toResponse(bookIssue);
     }
 
     @Test
@@ -464,40 +354,30 @@ class BookIssueServiceImplTest {
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(
-                bookIssueRepository
-                        .findByMemberIdOrderByIssueDateDesc(memberId)
-        ).thenReturn(List.of(issue1, issue2));
+        when(bookIssueRepository.findByMemberIdOrderByIssueDateDesc(memberId))
+                .thenReturn(List.of(issue1, issue2));
 
-        when(bookIssueMapper.toResponse(issue1))
-                .thenReturn(response1);
+        when(bookIssueMapper.toResponse(issue1)).thenReturn(response1);
 
-        when(bookIssueMapper.toResponse(issue2))
-                .thenReturn(response2);
+        when(bookIssueMapper.toResponse(issue2)).thenReturn(response2);
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByMember(memberId);
+        List<BookIssueResponse> result = bookIssueService.getBookIssueHistoryByMember(memberId);
 
         // Assert
         assertEquals(2, result.size());
         assertSame(response1, result.get(0));
         assertSame(response2, result.get(1));
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verify(bookIssueRepository)
-                .findByMemberIdOrderByIssueDateDesc(memberId);
+        verify(bookIssueRepository).findByMemberIdOrderByIssueDateDesc(memberId);
 
-        verify(bookIssueMapper)
-                .toResponse(issue1);
+        verify(bookIssueMapper).toResponse(issue1);
 
-        verify(bookIssueMapper)
-                .toResponse(issue2);
+        verify(bookIssueMapper).toResponse(issue2);
     }
 
     @Test
@@ -513,40 +393,30 @@ class BookIssueServiceImplTest {
         BookIssueResponse response1 = mock(BookIssueResponse.class);
         BookIssueResponse response2 = mock(BookIssueResponse.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(
-                bookIssueRepository
-                        .findByBookIdOrderByIssueDateDesc(bookId)
-        ).thenReturn(List.of(issue1, issue2));
+        when(bookIssueRepository.findByBookIdOrderByIssueDateDesc(bookId))
+                .thenReturn(List.of(issue1, issue2));
 
-        when(bookIssueMapper.toResponse(issue1))
-                .thenReturn(response1);
+        when(bookIssueMapper.toResponse(issue1)).thenReturn(response1);
 
-        when(bookIssueMapper.toResponse(issue2))
-                .thenReturn(response2);
+        when(bookIssueMapper.toResponse(issue2)).thenReturn(response2);
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByBook(bookId);
+        List<BookIssueResponse> result = bookIssueService.getBookIssueHistoryByBook(bookId);
 
         // Assert
         assertEquals(2, result.size());
         assertSame(response1, result.get(0));
         assertSame(response2, result.get(1));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(bookIssueRepository)
-                .findByBookIdOrderByIssueDateDesc(bookId);
+        verify(bookIssueRepository).findByBookIdOrderByIssueDateDesc(bookId);
 
-        verify(bookIssueMapper)
-                .toResponse(issue1);
+        verify(bookIssueMapper).toResponse(issue1);
 
-        verify(bookIssueMapper)
-                .toResponse(issue2);
+        verify(bookIssueMapper).toResponse(issue2);
     }
 
     @Test
@@ -555,22 +425,16 @@ class BookIssueServiceImplTest {
         // Arrange
         Long memberId = 999L;
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.empty());
+        when(memberRepository.findById(memberId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 MemberNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(memberId)
-        );
+                () -> bookIssueService.getBookIssueHistoryByMember(memberId));
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -579,45 +443,34 @@ class BookIssueServiceImplTest {
         // Arrange
         Long bookId = 999L;
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.empty());
+        when(bookRepository.findById(bookId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 BookNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(bookId)
-        );
+                () -> bookIssueService.getBookIssueHistoryByBook(bookId));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
     void shouldReturnEmptyListWhenNoBookIssuesExist() {
 
         // Arrange
-        when(bookIssueRepository.findAll())
-                .thenReturn(List.of());
+        when(bookIssueRepository.findAll()).thenReturn(List.of());
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getAllBookIssues();
+        List<BookIssueResponse> result = bookIssueService.getAllBookIssues();
 
         // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
-        verify(bookIssueRepository)
-                .findAll();
+        verify(bookIssueRepository).findAll();
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -628,31 +481,23 @@ class BookIssueServiceImplTest {
 
         Member member = mock(Member.class);
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(
-                bookIssueRepository
-                        .findByMemberIdOrderByIssueDateDesc(memberId)
-        ).thenReturn(List.of());
+        when(bookIssueRepository.findByMemberIdOrderByIssueDateDesc(memberId))
+                .thenReturn(List.of());
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByMember(memberId);
+        List<BookIssueResponse> result = bookIssueService.getBookIssueHistoryByMember(memberId);
 
         // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verify(bookIssueRepository)
-                .findByMemberIdOrderByIssueDateDesc(memberId);
+        verify(bookIssueRepository).findByMemberIdOrderByIssueDateDesc(memberId);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -663,31 +508,22 @@ class BookIssueServiceImplTest {
 
         Book book = mock(Book.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(
-                bookIssueRepository
-                        .findByBookIdOrderByIssueDateDesc(bookId)
-        ).thenReturn(List.of());
+        when(bookIssueRepository.findByBookIdOrderByIssueDateDesc(bookId)).thenReturn(List.of());
 
         // Act
-        List<BookIssueResponse> result =
-                bookIssueService.getBookIssueHistoryByBook(bookId);
+        List<BookIssueResponse> result = bookIssueService.getBookIssueHistoryByBook(bookId);
 
         // Assert
         assertNotNull(result);
         assertTrue(result.isEmpty());
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verify(bookIssueRepository)
-                .findByBookIdOrderByIssueDateDesc(bookId);
+        verify(bookIssueRepository).findByBookIdOrderByIssueDateDesc(bookId);
 
-        verifyNoInteractions(
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueMapper);
     }
 
     @Test
@@ -696,22 +532,16 @@ class BookIssueServiceImplTest {
         // Arrange
         Long memberId = 999L;
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.empty());
+        when(memberRepository.findById(memberId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 MemberNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByMember(memberId)
-        );
+                () -> bookIssueService.getBookIssueHistoryByMember(memberId));
 
-        verify(memberRepository)
-                .findById(memberId);
+        verify(memberRepository).findById(memberId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -720,22 +550,16 @@ class BookIssueServiceImplTest {
         // Arrange
         Long bookId = 999L;
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.empty());
+        when(bookRepository.findById(bookId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(
                 BookNotFoundException.class,
-                () -> bookIssueService.getBookIssueHistoryByBook(bookId)
-        );
+                () -> bookIssueService.getBookIssueHistoryByBook(bookId));
 
-        verify(bookRepository)
-                .findById(bookId);
+        verify(bookRepository).findById(bookId);
 
-        verifyNoInteractions(
-                bookIssueRepository,
-                bookIssueMapper
-        );
+        verifyNoInteractions(bookIssueRepository, bookIssueMapper);
     }
 
     @Test
@@ -745,54 +569,44 @@ class BookIssueServiceImplTest {
         Long bookId = 101L;
         Long memberId = 1L;
 
-        BookIssueRequest request = new BookIssueRequest(
-                bookId,
-                memberId
-        );
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
 
         Book book = mock(Book.class);
         Member member = mock(Member.class);
         BookIssue bookIssue = mock(BookIssue.class);
         BookIssueResponse response = mock(BookIssueResponse.class);
 
-        when(bookRepository.findById(bookId))
-                .thenReturn(Optional.of(book));
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
 
-        when(memberRepository.findById(memberId))
-                .thenReturn(Optional.of(member));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
 
-        when(book.getStatus())
-                .thenReturn(BookStatus.AVAILABLE);
+        when(book.getStatus()).thenReturn(BookStatus.AVAILABLE);
 
-        when(
-                bookIssueMapper.toEntity(
+        when(bookIssueMapper.toEntity(
                         eq(request),
                         eq(book),
                         eq(member),
                         any(LocalDate.class),
                         any(LocalDate.class),
-                        eq(IssueStatus.ISSUED)
-                )
-        ).thenReturn(bookIssue);
-
-        when(bookIssueRepository.save(bookIssue))
+                        eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(bookIssue))
-                .thenReturn(response);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(response);
 
         // Act
         bookIssueService.issueBook(request);
 
         // Assert
-        verify(bookIssueMapper).toEntity(
-                eq(request),
-                eq(book),
-                eq(member),
-                eq(LocalDate.now()),
-                eq(LocalDate.now().plusDays(14)),
-                eq(IssueStatus.ISSUED)
-        );
+        verify(bookIssueMapper)
+                .toEntity(
+                        eq(request),
+                        eq(book),
+                        eq(member),
+                        eq(LocalDate.now()),
+                        eq(LocalDate.now().plusDays(14)),
+                        eq(IssueStatus.ISSUED));
     }
 
     @Test
@@ -804,35 +618,26 @@ class BookIssueServiceImplTest {
         BookIssue bookIssue = mock(BookIssue.class);
         Book book = mock(Book.class);
 
-        when(bookIssueRepository.findById(issueId))
-                .thenReturn(Optional.of(bookIssue));
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
 
-        when(bookIssue.getIssueStatus())
-                .thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
 
-        when(bookIssue.getBook())
-                .thenReturn(book);
+        when(bookIssue.getBook()).thenReturn(book);
 
-        when(bookIssueRepository.save(bookIssue))
-                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
 
-        when(bookIssueMapper.toResponse(bookIssue))
-                .thenReturn(mock(BookIssueResponse.class));
+        when(bookIssueMapper.toResponse(bookIssue)).thenReturn(mock(BookIssueResponse.class));
 
         // Act
         bookIssueService.returnBook(issueId);
 
         // Assert
-        verify(bookIssue)
-                .setReturnDate(LocalDate.now());
+        verify(bookIssue).setReturnDate(LocalDate.now());
 
-        verify(bookIssue)
-                .setIssueStatus(IssueStatus.RETURNED);
+        verify(bookIssue).setIssueStatus(IssueStatus.RETURNED);
 
-        verify(book)
-                .setStatus(BookStatus.AVAILABLE);
+        verify(book).setStatus(BookStatus.AVAILABLE);
 
-        verify(bookIssueRepository)
-                .save(bookIssue);
+        verify(bookIssueRepository).save(bookIssue);
     }
 }

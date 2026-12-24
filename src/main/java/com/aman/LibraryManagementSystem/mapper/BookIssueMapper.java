@@ -6,9 +6,8 @@ import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDate;
+import org.springframework.stereotype.Component;
 
 @Component
 public class BookIssueMapper {
@@ -19,12 +18,11 @@ public class BookIssueMapper {
             Member member,
             LocalDate issueDate,
             LocalDate dueDate,
-            IssueStatus issueStatus
-    ){
-        return new BookIssue(book,member,issueDate,dueDate,null,issueStatus);
+            IssueStatus issueStatus) {
+        return new BookIssue(book, member, issueDate, dueDate, null, issueStatus);
     }
 
-    public BookIssueResponse toResponse(BookIssue bookIssue){
+    public BookIssueResponse toResponse(BookIssue bookIssue) {
         return new BookIssueResponse(
                 bookIssue.getId(),
                 bookIssue.getBook().getId(),
@@ -32,7 +30,6 @@ public class BookIssueMapper {
                 bookIssue.getIssueDate(),
                 bookIssue.getDueDate(),
                 bookIssue.getReturnDate(),
-                bookIssue.getIssueStatus()
-        );
+                bookIssue.getIssueStatus());
     }
 }

@@ -1,7 +1,6 @@
 package com.aman.LibraryManagementSystem.dto.response;
 
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
-
 import java.time.LocalDate;
 
 public class BookIssueResponse {
@@ -14,14 +13,13 @@ public class BookIssueResponse {
     private IssueStatus issueStatus;
 
     public BookIssueResponse(
-        Long id,
-        Long bookId,
-        Long memberId,
-        LocalDate issueDate,
-        LocalDate dueDate,
-        LocalDate returnDate,
-        IssueStatus issueStatus
-    ){
+            Long id,
+            Long bookId,
+            Long memberId,
+            LocalDate issueDate,
+            LocalDate dueDate,
+            LocalDate returnDate,
+            IssueStatus issueStatus) {
         this.id = id;
         this.bookId = bookId;
         this.memberId = memberId;

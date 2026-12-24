@@ -9,9 +9,8 @@ import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.MemberService;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 @Service
 public class MemberServiceImpl implements MemberService {
@@ -19,13 +18,13 @@ public class MemberServiceImpl implements MemberService {
     private final MemberRepository memberRepository;
     private final MemberMapper memberMapper;
 
-    public MemberServiceImpl(MemberRepository memberRepository,MemberMapper memberMapper){
+    public MemberServiceImpl(MemberRepository memberRepository, MemberMapper memberMapper) {
         this.memberRepository = memberRepository;
         this.memberMapper = memberMapper;
     }
 
     @Override
-    public MemberResponse createMember(MemberRequest request){
+    public MemberResponse createMember(MemberRequest request) {
         if (memberRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateMemberException(request.getEmail());
         }
@@ -39,22 +38,20 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public MemberResponse getMemberById(Long id) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
         return memberMapper.toResponse(member);
     }
 
     @Override
     public List<MemberResponse> getAllMembers() {
-        return memberRepository.findAll()
-                .stream()
-                .map(memberMapper :: toResponse).toList();
+        return memberRepository.findAll().stream().map(memberMapper::toResponse).toList();
     }
 
     @Override
     public MemberResponse updateMember(Long id, MemberRequest request) {
-        Member member = memberRepository.findById(id)
-                .orElseThrow(() -> new MemberNotFoundException(id));
+        Member member =
+                memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
 
         if (!member.getEmail().equals(request.getEmail())
                 && memberRepository.existsByEmail(request.getEmail())) {
@@ -69,7 +66,7 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public void deleteMember(Long id) {
-        if(!memberRepository.existsById(id)){
+        if (!memberRepository.existsById(id)) {
             throw new MemberNotFoundException(id);
         }
         memberRepository.deleteById(id);

@@ -9,181 +9,98 @@ import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundExcepti
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.util.HashMap;
-import java.util.Map;
-
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BookNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleBookNotFoundException(
-            BookNotFoundException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.NOT_FOUND,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            BookNotFoundException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
     }
 
     @ExceptionHandler(DuplicateBookException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateBookException(
-            DuplicateBookException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            DuplicateBookException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
     }
 
     @ExceptionHandler(DuplicateMemberException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateMemberException(
-            DuplicateMemberException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            DuplicateMemberException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
     }
 
     @ExceptionHandler(MemberNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleMemberNotFoundException(
-            MemberNotFoundException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.NOT_FOUND,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            MemberNotFoundException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
     }
 
     @ExceptionHandler(BookIssueNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleBookIssueNotFound(
-            BookIssueNotFoundException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.NOT_FOUND,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            BookIssueNotFoundException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
     }
 
     @ExceptionHandler(BookAlreadyIssuedException.class)
     public ResponseEntity<ErrorResponse> handleBookAlreadyIssued(
-            BookAlreadyIssuedException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            BookAlreadyIssuedException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
     }
 
     @ExceptionHandler(BookAlreadyReturnedException.class)
     public ResponseEntity<ErrorResponse> handleBookAlreadyReturned(
-            BookAlreadyReturnedException exception,
-            HttpServletRequest request
-    ) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        buildErrorResponse(
-                                HttpStatus.CONFLICT,
-                                exception.getMessage(),
-                                request
-                        )
-                );
+            BookAlreadyReturnedException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
     }
-
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(
-            MethodArgumentNotValidException exception,
-            HttpServletRequest request
-    ) {
+            MethodArgumentNotValidException exception, HttpServletRequest request) {
         Map<String, String> fieldErrors = new HashMap<>();
 
-        exception.getBindingResult()
+        exception
+                .getBindingResult()
                 .getFieldErrors()
-                .forEach(error -> {
+                .forEach(
+                        error -> {
+                            String field = error.getField();
+                            String errorCode = error.getCode();
 
-                    String field = error.getField();
-                    String errorCode = error.getCode();
+                            String existingError = fieldErrors.get(field);
 
-                    String existingError =
-                            fieldErrors.get(field);
+                            if (existingError == null || "NotBlank".equals(errorCode)) {
 
-                    if (existingError == null
-                            || "NotBlank".equals(errorCode)) {
+                                fieldErrors.put(field, error.getDefaultMessage());
+                            }
+                        });
 
-                        fieldErrors.put(
-                                field,
-                                error.getDefaultMessage()
-                        );
-                    }
-                });
-
-        ErrorResponse response = buildErrorResponse(
-                HttpStatus.BAD_REQUEST,
-                "Validation failed",
-                request
-        );
+        ErrorResponse response =
+                buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed", request);
 
         response.setFieldErrors(fieldErrors);
 
-        return ResponseEntity
-                .badRequest()
-                .body(response);
+        return ResponseEntity.badRequest().body(response);
     }
 
     private ErrorResponse buildErrorResponse(
-            HttpStatus status,
-            String message,
-            HttpServletRequest request
-    ) {
+            HttpStatus status, String message, HttpServletRequest request) {
         return new ErrorResponse(
-                status.value(),
-                status.getReasonPhrase(),
-                message,
-                request.getRequestURI()
-        );
+                status.value(), status.getReasonPhrase(), message, request.getRequestURI());
     }
 }

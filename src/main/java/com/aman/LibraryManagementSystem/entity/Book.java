@@ -3,7 +3,6 @@ package com.aman.LibraryManagementSystem.entity;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import jakarta.persistence.*;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,68 +11,33 @@ import java.util.List;
 public class Book {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.SEQUENCE,
-            generator = "bookSeqGen"
-    )
-    @SequenceGenerator(
-            name = "bookSeqGen",
-            sequenceName = "book_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "bookSeqGen")
+    @SequenceGenerator(name = "bookSeqGen", sequenceName = "book_seq", allocationSize = 1)
     private Long id;
 
-    @Column(
-            name = "title",
-            nullable = false,
-            length = 200
-    )
+    @Column(name = "title", nullable = false, length = 200)
     private String title;
 
-    @Column(
-            name = "author",
-            nullable = false,
-            length = 100
-    )
+    @Column(name = "author", nullable = false, length = 100)
     private String author;
 
-    @Column(
-            name = "isbn",
-            nullable = false,
-            unique = true,
-            length = 20
-    )
+    @Column(name = "isbn", nullable = false, unique = true, length = 20)
     private String isbn;
 
     @Enumerated(EnumType.STRING)
-    @Column(
-            name = "category",
-            nullable = false
-    )
+    @Column(name = "category", nullable = false)
     private BookCategory category;
 
     @Enumerated(EnumType.STRING)
-    @Column(
-            name = "status",
-            nullable = false
-    )
+    @Column(name = "status", nullable = false)
     private BookStatus status;
 
-    @OneToMany(
-            mappedBy = "book",
-            fetch = FetchType.LAZY
-    )
+    @OneToMany(mappedBy = "book", fetch = FetchType.LAZY)
     private List<BookIssue> bookIssues = new ArrayList<>();
 
-    protected Book() {
-    }
+    protected Book() {}
 
-    public Book(
-            String title,
-            String author,
-            String isbn,
-            BookCategory category
-    ) {
+    public Book(String title, String author, String isbn, BookCategory category) {
         this.title = title;
         this.author = author;
         this.isbn = isbn;
@@ -89,9 +53,7 @@ public class Book {
         return title;
     }
 
-    public void setTitle(
-            String title
-    ) {
+    public void setTitle(String title) {
         this.title = title;
     }
 
@@ -99,9 +61,7 @@ public class Book {
         return author;
     }
 
-    public void setAuthor(
-            String author
-    ) {
+    public void setAuthor(String author) {
         this.author = author;
     }
 
@@ -109,9 +69,7 @@ public class Book {
         return isbn;
     }
 
-    public void setIsbn(
-            String isbn
-    ) {
+    public void setIsbn(String isbn) {
         this.isbn = isbn;
     }
 
@@ -119,9 +77,7 @@ public class Book {
         return category;
     }
 
-    public void setCategory(
-            BookCategory category
-    ) {
+    public void setCategory(BookCategory category) {
         this.category = category;
     }
 
@@ -129,30 +85,37 @@ public class Book {
         return status;
     }
 
-    public void setStatus(
-            BookStatus status
-    ) {
+    public void setStatus(BookStatus status) {
         this.status = status;
     }
 
-    public List<BookIssue> getBookIssues(){
+    public List<BookIssue> getBookIssues() {
         return bookIssues;
     }
 
     // Relationship helper method
-    public void addBookIssue(BookIssue bookIssue){
+    public void addBookIssue(BookIssue bookIssue) {
         bookIssues.add(bookIssue);
     }
 
     @Override
     public String toString() {
-        return "Book{" +
-                "id=" + id +
-                ", title='" + title + '\'' +
-                ", author='" + author + '\'' +
-                ", isbn='" + isbn + '\'' +
-                ", category=" + category +
-                ", status=" + status +
-                '}';
+        return "Book{"
+                + "id="
+                + id
+                + ", title='"
+                + title
+                + '\''
+                + ", author='"
+                + author
+                + '\''
+                + ", isbn='"
+                + isbn
+                + '\''
+                + ", category="
+                + category
+                + ", status="
+                + status
+                + '}';
     }
 }

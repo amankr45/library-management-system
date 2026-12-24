@@ -1,24 +1,22 @@
 package com.aman.LibraryManagementSystem.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class MemberRepositoryTest {
 
-    @Autowired
-    private MemberRepository memberRepository;
+    @Autowired private MemberRepository memberRepository;
 
     // ============================================================
     // SAVE
@@ -27,30 +25,24 @@ class MemberRepositoryTest {
     @Test
     void shouldSaveMemberSuccessfully() {
 
-        Member member = new Member(
-                "Test Member",
-                "test-member-001@test.com",
-                "9876543210",
-                MembershipType.STUDENT
-        );
+        Member member =
+                new Member(
+                        "Test Member",
+                        "test-member-001@test.com",
+                        "9876543210",
+                        MembershipType.STUDENT);
 
-        Member savedMember =
-                memberRepository.save(member);
+        Member savedMember = memberRepository.save(member);
 
-        assertThat(savedMember.getId())
-                .isNotNull();
+        assertThat(savedMember.getId()).isNotNull();
 
-        assertThat(savedMember.getName())
-                .isEqualTo("Test Member");
+        assertThat(savedMember.getName()).isEqualTo("Test Member");
 
-        assertThat(savedMember.getEmail())
-                .isEqualTo("test-member-001@test.com");
+        assertThat(savedMember.getEmail()).isEqualTo("test-member-001@test.com");
 
-        assertThat(savedMember.getPhone())
-                .isEqualTo("9876543210");
+        assertThat(savedMember.getPhone()).isEqualTo("9876543210");
 
-        assertThat(savedMember.getMembershipType())
-                .isEqualTo(MembershipType.STUDENT);
+        assertThat(savedMember.getMembershipType()).isEqualTo(MembershipType.STUDENT);
     }
 
     // ============================================================
@@ -60,26 +52,21 @@ class MemberRepositoryTest {
     @Test
     void shouldFindMemberByIdSuccessfully() {
 
-        Member member = memberRepository.save(
-                new Member(
-                        "Find Member",
-                        "find-member-001@test.com",
-                        "9876543211",
-                        MembershipType.STUDENT
-                )
-        );
+        Member member =
+                memberRepository.save(
+                        new Member(
+                                "Find Member",
+                                "find-member-001@test.com",
+                                "9876543211",
+                                MembershipType.STUDENT));
 
-        Optional<Member> result =
-                memberRepository.findById(member.getId());
+        Optional<Member> result = memberRepository.findById(member.getId());
 
-        assertThat(result)
-                .isPresent();
+        assertThat(result).isPresent();
 
-        assertThat(result.get().getId())
-                .isEqualTo(member.getId());
+        assertThat(result.get().getId()).isEqualTo(member.getId());
 
-        assertThat(result.get().getName())
-                .isEqualTo("Find Member");
+        assertThat(result.get().getName()).isEqualTo("Find Member");
     }
 
     // ============================================================
@@ -89,28 +76,21 @@ class MemberRepositoryTest {
     @Test
     void shouldFindMemberByEmailSuccessfully() {
 
-        Member member = memberRepository.save(
-                new Member(
-                        "Email Member",
-                        "email-member-001@test.com",
-                        "9876543212",
-                        MembershipType.STUDENT
-                )
-        );
+        Member member =
+                memberRepository.save(
+                        new Member(
+                                "Email Member",
+                                "email-member-001@test.com",
+                                "9876543212",
+                                MembershipType.STUDENT));
 
-        Optional<Member> result =
-                memberRepository.findByEmail(
-                        "email-member-001@test.com"
-                );
+        Optional<Member> result = memberRepository.findByEmail("email-member-001@test.com");
 
-        assertThat(result)
-                .isPresent();
+        assertThat(result).isPresent();
 
-        assertThat(result.get().getId())
-                .isEqualTo(member.getId());
+        assertThat(result.get().getId()).isEqualTo(member.getId());
 
-        assertThat(result.get().getEmail())
-                .isEqualTo("email-member-001@test.com");
+        assertThat(result.get().getEmail()).isEqualTo("email-member-001@test.com");
     }
 
     // ============================================================
@@ -120,13 +100,9 @@ class MemberRepositoryTest {
     @Test
     void shouldReturnEmptyWhenEmailDoesNotExist() {
 
-        Optional<Member> result =
-                memberRepository.findByEmail(
-                        "non-existing@test.com"
-                );
+        Optional<Member> result = memberRepository.findByEmail("non-existing@test.com");
 
-        assertThat(result)
-                .isEmpty();
+        assertThat(result).isEmpty();
     }
 
     // ============================================================
@@ -141,42 +117,27 @@ class MemberRepositoryTest {
                         "Aman Kumar",
                         "name-member-001@test.com",
                         "9876543213",
-                        MembershipType.STUDENT
-                )
-        );
+                        MembershipType.STUDENT));
 
         memberRepository.save(
                 new Member(
                         "AMIT KUMAR",
                         "name-member-002@test.com",
                         "9876543214",
-                        MembershipType.FACULTY
-                )
-        );
+                        MembershipType.FACULTY));
 
         memberRepository.save(
                 new Member(
                         "Rahul Sharma",
                         "name-member-003@test.com",
                         "9876543215",
-                        MembershipType.STUDENT
-                )
-        );
+                        MembershipType.STUDENT));
 
-        List<Member> members =
-                memberRepository.findByNameContainingIgnoreCase(
-                        "kumar"
-                );
+        List<Member> members = memberRepository.findByNameContainingIgnoreCase("kumar");
 
-        assertThat(members)
-                .hasSize(2);
+        assertThat(members).hasSize(2);
 
-        assertThat(members)
-                .allMatch(member ->
-                        member.getName()
-                                .toLowerCase()
-                                .contains("kumar")
-                );
+        assertThat(members).allMatch(member -> member.getName().toLowerCase().contains("kumar"));
     }
 
     // ============================================================
@@ -186,47 +147,36 @@ class MemberRepositoryTest {
     @Test
     void shouldFindMembersByMembershipType() {
 
-        Member student1 = memberRepository.save(
-                new Member(
-                        "Student One",
-                        "type-member-001@test.com",
-                        "9876543216",
-                        MembershipType.STUDENT
-                )
-        );
+        Member student1 =
+                memberRepository.save(
+                        new Member(
+                                "Student One",
+                                "type-member-001@test.com",
+                                "9876543216",
+                                MembershipType.STUDENT));
 
-        Member student2 = memberRepository.save(
-                new Member(
-                        "Student Two",
-                        "type-member-002@test.com",
-                        "9876543217",
-                        MembershipType.STUDENT
-                )
-        );
+        Member student2 =
+                memberRepository.save(
+                        new Member(
+                                "Student Two",
+                                "type-member-002@test.com",
+                                "9876543217",
+                                MembershipType.STUDENT));
 
         memberRepository.save(
                 new Member(
                         "Faculty One",
                         "type-member-003@test.com",
                         "9876543218",
-                        MembershipType.FACULTY
-                )
-        );
+                        MembershipType.FACULTY));
 
-        List<Member> students =
-                memberRepository.findByMembershipType(
-                        MembershipType.STUDENT
-                );
+        List<Member> students = memberRepository.findByMembershipType(MembershipType.STUDENT);
 
-        assertThat(students)
-                .hasSize(2);
+        assertThat(students).hasSize(2);
 
         assertThat(students)
                 .extracting(Member::getId)
-                .containsExactlyInAnyOrder(
-                        student1.getId(),
-                        student2.getId()
-                );
+                .containsExactlyInAnyOrder(student1.getId(), student2.getId());
     }
 
     // ============================================================
@@ -236,23 +186,21 @@ class MemberRepositoryTest {
     @Test
     void shouldFindMembersByStatus() {
 
-        Member activeMember = memberRepository.save(
-                new Member(
-                        "Active Member",
-                        "status-member-001@test.com",
-                        "9876543219",
-                        MembershipType.STUDENT
-                )
-        );
+        Member activeMember =
+                memberRepository.save(
+                        new Member(
+                                "Active Member",
+                                "status-member-001@test.com",
+                                "9876543219",
+                                MembershipType.STUDENT));
 
-        Member inactiveMember = memberRepository.save(
-                new Member(
-                        "Inactive Member",
-                        "status-member-002@test.com",
-                        "9876543220",
-                        MembershipType.STUDENT
-                )
-        );
+        Member inactiveMember =
+                memberRepository.save(
+                        new Member(
+                                "Inactive Member",
+                                "status-member-002@test.com",
+                                "9876543220",
+                                MembershipType.STUDENT));
 
         activeMember.setStatus(MemberStatus.ACTIVE);
         inactiveMember.setStatus(MemberStatus.INACTIVE);
@@ -260,27 +208,17 @@ class MemberRepositoryTest {
         memberRepository.save(activeMember);
         memberRepository.save(inactiveMember);
 
-        List<Member> activeMembers =
-                memberRepository.findByStatus(
-                        MemberStatus.ACTIVE
-                );
+        List<Member> activeMembers = memberRepository.findByStatus(MemberStatus.ACTIVE);
 
-        List<Member> inactiveMembers =
-                memberRepository.findByStatus(
-                        MemberStatus.INACTIVE
-                );
+        List<Member> inactiveMembers = memberRepository.findByStatus(MemberStatus.INACTIVE);
 
-        assertThat(activeMembers)
-                .hasSize(1);
+        assertThat(activeMembers).hasSize(1);
 
-        assertThat(activeMembers.getFirst().getId())
-                .isEqualTo(activeMember.getId());
+        assertThat(activeMembers.getFirst().getId()).isEqualTo(activeMember.getId());
 
-        assertThat(inactiveMembers)
-                .hasSize(1);
+        assertThat(inactiveMembers).hasSize(1);
 
-        assertThat(inactiveMembers.getFirst().getId())
-                .isEqualTo(inactiveMember.getId());
+        assertThat(inactiveMembers.getFirst().getId()).isEqualTo(inactiveMember.getId());
     }
 
     // ============================================================
@@ -295,17 +233,11 @@ class MemberRepositoryTest {
                         "Exists Member",
                         "exists-member-001@test.com",
                         "9876543221",
-                        MembershipType.STUDENT
-                )
-        );
+                        MembershipType.STUDENT));
 
-        boolean exists =
-                memberRepository.existsByEmail(
-                        "exists-member-001@test.com"
-                );
+        boolean exists = memberRepository.existsByEmail("exists-member-001@test.com");
 
-        assertThat(exists)
-                .isTrue();
+        assertThat(exists).isTrue();
     }
 
     // ============================================================
@@ -315,13 +247,9 @@ class MemberRepositoryTest {
     @Test
     void shouldReturnFalseWhenEmailDoesNotExist() {
 
-        boolean exists =
-                memberRepository.existsByEmail(
-                        "does-not-exist@test.com"
-                );
+        boolean exists = memberRepository.existsByEmail("does-not-exist@test.com");
 
-        assertThat(exists)
-                .isFalse();
+        assertThat(exists).isFalse();
     }
 
     // ============================================================
@@ -331,13 +259,9 @@ class MemberRepositoryTest {
     @Test
     void shouldReturnEmptyListWhenNameDoesNotExist() {
 
-        List<Member> members =
-                memberRepository.findByNameContainingIgnoreCase(
-                        "Non Existing Name"
-                );
+        List<Member> members = memberRepository.findByNameContainingIgnoreCase("Non Existing Name");
 
-        assertThat(members)
-                .isEmpty();
+        assertThat(members).isEmpty();
     }
 
     // ============================================================
@@ -347,13 +271,9 @@ class MemberRepositoryTest {
     @Test
     void shouldReturnEmptyListWhenMembershipTypeHasNoMembers() {
 
-        List<Member> members =
-                memberRepository.findByMembershipType(
-                        MembershipType.STAFF
-                );
+        List<Member> members = memberRepository.findByMembershipType(MembershipType.STAFF);
 
-        assertThat(members)
-                .isEmpty();
+        assertThat(members).isEmpty();
     }
 
     // ============================================================
@@ -363,12 +283,8 @@ class MemberRepositoryTest {
     @Test
     void shouldReturnEmptyListWhenStatusHasNoMembers() {
 
-        List<Member> members =
-                memberRepository.findByStatus(
-                        MemberStatus.SUSPENDED
-                );
+        List<Member> members = memberRepository.findByStatus(MemberStatus.SUSPENDED);
 
-        assertThat(members)
-                .isEmpty();
+        assertThat(members).isEmpty();
     }
 }

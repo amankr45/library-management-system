@@ -14,16 +14,9 @@ public interface BookService {
     BookResponse getBookById(Long id);
 
     BookPageResponse getAllBooks(
-            String search,
-            BookCategory category,
-            BookStatus status,
-            Pageable pageable
-    );
+            String search, BookCategory category, BookStatus status, Pageable pageable);
 
-    BookResponse updateBook(
-            Long id,
-            BookRequest request
-    );
+    BookResponse updateBook(Long id, BookRequest request);
 
     void deleteBook(Long id);
 }

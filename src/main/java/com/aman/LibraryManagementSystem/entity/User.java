@@ -6,64 +6,33 @@ import jakarta.persistence.*;
 @Entity
 @Table(
         name = "users",
-        uniqueConstraints = {
-                @UniqueConstraint(name = "uk_users_email", columnNames = "email")
-        }
-)
+        uniqueConstraints = {@UniqueConstraint(name = "uk_users_email", columnNames = "email")})
 public class User {
 
     @Id
-    @GeneratedValue(
-            strategy = GenerationType.SEQUENCE,
-            generator = "userSeqGen"
-    )
-    @SequenceGenerator(
-            name = "userSeqGen",
-            sequenceName = "user_id_seq",
-            allocationSize = 1
-    )
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "userSeqGen")
+    @SequenceGenerator(name = "userSeqGen", sequenceName = "user_id_seq", allocationSize = 1)
     private Long id;
 
-    @Column(
-            nullable = false,
-            length = 100
-    )
+    @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(
-            nullable = false,
-            unique = true,
-            length = 150
-    )
+    @Column(nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(
-            nullable = false,
-            length = 255
-    )
+    @Column(nullable = false, length = 255)
     private String password;
 
     @Enumerated(EnumType.STRING)
-    @Column(
-            nullable = false,
-            length = 30
-    )
+    @Column(nullable = false, length = 30)
     private Role role;
 
-    @Column(
-            nullable = false
-    )
+    @Column(nullable = false)
     private boolean enabled = true;
 
-    protected User() {
-    }
+    protected User() {}
 
-    public User(
-            String name,
-            String email,
-            String password,
-            Role role
-    ) {
+    public User(String name, String email, String password, Role role) {
         this.name = name;
         this.email = email;
         this.password = password;

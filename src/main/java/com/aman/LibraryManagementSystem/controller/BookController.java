@@ -15,10 +15,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-@Tag(
-        name = "Books",
-        description = "Endpoints for managing library books"
-)
+@Tag(name = "Books", description = "Endpoints for managing library books")
 @RestController
 @RequestMapping("/books")
 public class BookController {
@@ -29,87 +26,48 @@ public class BookController {
         this.bookService = bookService;
     }
 
-    @Operation(
-            summary = "Create a book",
-            description = "Adds a new book to the library catalogue."
-    )
+    @Operation(summary = "Create a book", description = "Adds a new book to the library catalogue.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BookResponse createBook(
-            @Valid
-            @RequestBody
-            BookRequest request
-    ) {
+    public BookResponse createBook(@Valid @RequestBody BookRequest request) {
         return bookService.createBook(request);
     }
 
     @Operation(
             summary = "Get a book by ID",
-            description = "Retrieves one book using its unique identifier."
-    )
+            description = "Retrieves one book using its unique identifier.")
     @GetMapping("/{id}")
-    public BookResponse getBookById(
-            @PathVariable Long id
-    ) {
+    public BookResponse getBookById(@PathVariable Long id) {
         return bookService.getBookById(id);
     }
 
     @Operation(
             summary = "Get all books",
-            description = """
+            description =
+                    """
                     Retrieves a paginated list of books with optional
                     search, category, and status filtering.
-                    """
-    )
+                    """)
     @GetMapping
     public BookPageResponse getAllBooks(
-
-            @RequestParam(required = false)
-            String search,
-
-            @RequestParam(required = false)
-            BookCategory category,
-
-            @RequestParam(required = false)
-            BookStatus status,
-
-            @PageableDefault(
-                    size = 12,
-                    sort = "id",
-                    direction = Sort.Direction.ASC
-            )
-            Pageable pageable
-    ) {
-        return bookService.getAllBooks(
-                search,
-                category,
-                status,
-                pageable
-        );
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) BookCategory category,
+            @RequestParam(required = false) BookStatus status,
+            @PageableDefault(size = 12, sort = "id", direction = Sort.Direction.ASC)
+                    Pageable pageable) {
+        return bookService.getAllBooks(search, category, status, pageable);
     }
 
-    @Operation(
-            summary = "Update a book",
-            description = "Updates the details of an existing book."
-    )
+    @Operation(summary = "Update a book", description = "Updates the details of an existing book.")
     @PutMapping("/{id}")
-    public BookResponse updateBook(
-            @PathVariable Long id,
-            @Valid
-            @RequestBody BookRequest request
-    ) {
+    public BookResponse updateBook(@PathVariable Long id, @Valid @RequestBody BookRequest request) {
         return bookService.updateBook(id, request);
     }
 
-    @Operation(
-            summary = "Delete a book",
-            description = "Deletes an existing book using its ID."
-    )
+    @Operation(summary = "Delete a book", description = "Deletes an existing book using its ID.")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteBook(
-            @PathVariable Long id
-    ) {
+    public void deleteBook(@PathVariable Long id) {
         bookService.deleteBook(id);
     }
 }
