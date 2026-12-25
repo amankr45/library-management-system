@@ -1,7 +1,6 @@
 package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
-import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
@@ -149,10 +148,10 @@ public class BookIssueController {
                             + " ascending.")
     @GetMapping("/overdue")
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
-    public ResponseEntity<BookIssuePageResponse> getOverdueBookIssues(
+    public ResponseEntity<PageResponse<BookIssueResponse>> getOverdueBookIssues(
             @PageableDefault(size = 20, sort = "dueDate", direction = Sort.Direction.ASC)
                     Pageable pageable) {
-        BookIssuePageResponse response = bookIssueService.getOverdueBookIssues(pageable);
+        PageResponse<BookIssueResponse> response = bookIssueService.getOverdueBookIssues(pageable);
 
         return ResponseEntity.ok(response);
     }

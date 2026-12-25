@@ -1,7 +1,7 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
-import com.aman.LibraryManagementSystem.dto.response.FinePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.FineResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
@@ -12,7 +12,6 @@ import com.aman.LibraryManagementSystem.repository.specification.FineSpecificati
 import com.aman.LibraryManagementSystem.service.FineService;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -34,7 +33,8 @@ public class FineServiceImpl implements FineService {
 
     @Override
     @Transactional(readOnly = true)
-    public FinePageResponse getFines(Long memberId, FineStatus status, Pageable pageable) {
+    public PageResponse<FineResponse> getFines(
+            Long memberId, FineStatus status, Pageable pageable) {
         Specification<Fine> specification =
                 Specification.allOf(
                         FineSpecifications.hasMemberId(memberId),
@@ -42,17 +42,7 @@ public class FineServiceImpl implements FineService {
 
         Page<Fine> fines = fineRepository.findAll(specification, pageable);
 
-        List<FineResponse> content =
-                fines.getContent().stream().map(fineMapper::toResponse).toList();
-
-        return new FinePageResponse(
-                content,
-                fines.getNumber(),
-                fines.getSize(),
-                fines.getTotalElements(),
-                fines.getTotalPages(),
-                fines.isFirst(),
-                fines.isLast());
+        return PageResponse.from(fines, fineMapper::toResponse);
     }
 
     @Override

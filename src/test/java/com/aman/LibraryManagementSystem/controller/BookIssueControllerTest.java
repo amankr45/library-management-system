@@ -17,7 +17,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
-import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
@@ -293,8 +292,8 @@ class BookIssueControllerTest {
                         new BigDecimal("4.00"),
                         FineStatus.UNPAID);
 
-        BookIssuePageResponse pageResponse =
-                new BookIssuePageResponse(List.of(overdueResponse), 0, 20, 1L, 1, true, true);
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(List.of(overdueResponse), 0, 20, 1L, 1, true, true);
 
         when(bookIssueService.getOverdueBookIssues(any(Pageable.class))).thenReturn(pageResponse);
 
@@ -736,8 +735,8 @@ class BookIssueControllerTest {
                         new BigDecimal("20.00"),
                         false);
 
-        BookIssuePageResponse pageResponse =
-                new BookIssuePageResponse(List.of(overdueResponse), 0, 20, 1, 1, true, true);
+        PageResponse<BookIssueResponse> pageResponse =
+                new PageResponse<>(List.of(overdueResponse), 0, 20, 1, 1, true, true);
 
         when(bookIssueService.getOverdueBookIssues(any(Pageable.class))).thenReturn(pageResponse);
 

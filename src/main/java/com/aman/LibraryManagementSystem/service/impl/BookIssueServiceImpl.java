@@ -1,7 +1,6 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
-import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
@@ -331,7 +330,7 @@ public class BookIssueServiceImpl implements BookIssueService {
 
     @Override
     @Transactional(readOnly = true)
-    public BookIssuePageResponse getOverdueBookIssues(Pageable pageable) {
+    public PageResponse<BookIssueResponse> getOverdueBookIssues(Pageable pageable) {
         LocalDate today = LocalDate.now(clock);
         Pageable effectivePageable =
                 pageable.getSort().isSorted()
@@ -352,14 +351,7 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         List<BookIssueResponse> content = mapIssuesWithFineDetails(overduePage.getContent(), today);
 
-        return new BookIssuePageResponse(
-                content,
-                overduePage.getNumber(),
-                overduePage.getSize(),
-                overduePage.getTotalElements(),
-                overduePage.getTotalPages(),
-                overduePage.isFirst(),
-                overduePage.isLast());
+        return PageResponse.from(overduePage, content);
     }
 
     @Override
@@ -454,14 +446,7 @@ public class BookIssueServiceImpl implements BookIssueService {
     private PageResponse<BookIssueResponse> toPageResponse(Page<BookIssue> page) {
         List<BookIssueResponse> content =
                 mapIssuesWithFineDetails(page.getContent(), LocalDate.now(clock));
-        return new PageResponse<>(
-                content,
-                page.getNumber(),
-                page.getSize(),
-                page.getTotalElements(),
-                page.getTotalPages(),
-                page.isFirst(),
-                page.isLast());
+        return PageResponse.from(page, content);
     }
 
     private CursorPageResponse<BookIssueResponse> buildCursorPageResponse(

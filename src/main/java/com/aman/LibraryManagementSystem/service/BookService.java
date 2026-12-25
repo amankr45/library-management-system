@@ -6,8 +6,8 @@ import com.aman.LibraryManagementSystem.dto.request.CreateBookCopiesRequest;
 import com.aman.LibraryManagementSystem.dto.request.UpdateBookCopyStatusRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookBatchImportResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookCopyResponse;
-import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import java.util.List;
@@ -20,7 +20,7 @@ public interface BookService {
 
     BookResponse getBookById(Long id);
 
-    BookPageResponse getAllBooks(
+    PageResponse<BookResponse> getAllBooks(
             String search, BookCategory category, BookStatus status, Pageable pageable);
 
     BookResponse updateBook(Long id, BookRequest request);

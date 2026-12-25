@@ -7,8 +7,8 @@ import com.aman.LibraryManagementSystem.dto.request.UpdateBookCopyStatusRequest;
 import com.aman.LibraryManagementSystem.dto.response.BatchImportRowError;
 import com.aman.LibraryManagementSystem.dto.response.BookBatchImportResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookCopyResponse;
-import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
@@ -110,7 +110,7 @@ public class BookServiceImpl implements BookService {
 
     @Override
     @Transactional(readOnly = true)
-    public BookPageResponse getAllBooks(
+    public PageResponse<BookResponse> getAllBooks(
             String search, BookCategory category, BookStatus status, Pageable pageable) {
 
         Page<Book> books;
@@ -143,14 +143,7 @@ public class BookServiceImpl implements BookService {
                                                         book.getId(), List.of())))
                         .toList();
 
-        return new BookPageResponse(
-                content,
-                books.getNumber(),
-                books.getSize(),
-                books.getTotalElements(),
-                books.getTotalPages(),
-                books.isFirst(),
-                books.isLast());
+        return PageResponse.from(books, content);
     }
 
     @Override

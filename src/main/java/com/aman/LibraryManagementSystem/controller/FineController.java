@@ -1,8 +1,8 @@
 package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.WaiveFineRequest;
-import com.aman.LibraryManagementSystem.dto.response.FinePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.FineResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.service.FineService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,12 +32,12 @@ public class FineController {
                     "Retrieves a paginated list of fines with optional memberId and status filtering.")
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
-    public ResponseEntity<FinePageResponse> getFines(
+    public ResponseEntity<PageResponse<FineResponse>> getFines(
             @RequestParam(required = false) Long memberId,
             @RequestParam(required = false) FineStatus status,
             @PageableDefault(size = 20, sort = "assessedDate", direction = Sort.Direction.DESC)
                     Pageable pageable) {
-        FinePageResponse response = fineService.getFines(memberId, status, pageable);
+        PageResponse<FineResponse> response = fineService.getFines(memberId, status, pageable);
         return ResponseEntity.ok(response);
     }
 
