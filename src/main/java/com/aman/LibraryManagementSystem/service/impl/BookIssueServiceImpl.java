@@ -472,7 +472,7 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         String nextCursor = null;
         if (hasNext && !pageItems.isEmpty()) {
-            BookIssue lastItem = pageItems.get(pageItems.size() - 1);
+            BookIssue lastItem = pageItems.getLast();
             nextCursor =
                     CursorCodec.encodeBookIssueCursor(lastItem.getIssueDate(), lastItem.getId());
         }

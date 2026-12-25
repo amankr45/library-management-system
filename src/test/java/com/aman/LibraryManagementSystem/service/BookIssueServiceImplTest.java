@@ -428,7 +428,7 @@ class BookIssueServiceImplTest {
         assertEquals(2, result.getSize());
         assertFalse(result.isHasNext());
         assertNull(result.getNextCursor());
-        assertSame(response1, result.getContent().get(0));
+        assertSame(response1, result.getContent().getFirst());
         assertSame(response2, result.getContent().get(1));
 
         verify(bookIssueRepository).findFirstPage(PageRequest.of(0, CursorCodec.DEFAULT_LIMIT + 1));

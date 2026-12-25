@@ -82,7 +82,7 @@ public class MemberServiceImpl implements MemberService {
 
         String nextCursor = null;
         if (hasNext && !pageItems.isEmpty()) {
-            Member lastItem = pageItems.get(pageItems.size() - 1);
+            Member lastItem = pageItems.getLast();
             nextCursor = CursorCodec.encodeMemberCursor(lastItem.getId());
         }
 

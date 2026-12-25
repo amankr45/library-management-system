@@ -362,7 +362,7 @@ class BookIssueRepositoryTest {
             if (!hasNext) {
                 break;
             }
-            BookIssue last = slice.get(slice.size() - 1);
+            BookIssue last = slice.getLast();
             batch =
                     bookIssueRepository.findNextPage(
                             last.getIssueDate(), last.getId(), PageRequest.of(0, pageSize + 1));
@@ -432,7 +432,7 @@ class BookIssueRepositoryTest {
         List<BookIssue> bookPage1 =
                 bookIssueRepository.findBookHistoryFirstPage(bookA.getId(), PageRequest.of(0, 2));
         assertThat(bookPage1).hasSize(2);
-        BookIssue bookCursor = bookPage1.get(0);
+        BookIssue bookCursor = bookPage1.getFirst();
         List<BookIssue> bookPage2 =
                 bookIssueRepository.findBookHistoryNextPage(
                         bookA.getId(),

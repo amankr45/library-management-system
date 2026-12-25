@@ -83,7 +83,7 @@ class BookSearchIntegrationTest {
                 """,
                         String.class);
         assertThat(newIndexes).hasSize(2);
-        assertThat(newIndexes.get(0))
+        assertThat(newIndexes.getFirst())
                 .containsIgnoringCase("USING btree")
                 .containsIgnoringCase("lower((isbn)::text) text_pattern_ops");
         assertThat(newIndexes.get(1))

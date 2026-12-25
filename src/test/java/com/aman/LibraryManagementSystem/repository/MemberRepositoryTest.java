@@ -141,7 +141,7 @@ class MemberRepositoryTest {
             if (!hasNext) {
                 break;
             }
-            Long lastId = slice.get(slice.size() - 1).getId();
+            Long lastId = slice.getLast().getId();
             batch = memberRepository.findNextPage(lastId, PageRequest.of(0, pageSize + 1));
         }
 
