@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.aman.LibraryManagementSystem.config.CirculationProperties;
+import com.aman.LibraryManagementSystem.config.FineProperties;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
@@ -24,6 +25,7 @@ import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedExcepti
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
+import com.aman.LibraryManagementSystem.exception.issue.CirculationBlockedException;
 import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
@@ -73,6 +75,7 @@ class BookIssueServiceImplTest {
     @Mock private BookIssueMapper bookIssueMapper;
 
     private CirculationProperties circulationProperties;
+    private FineProperties fineProperties;
     private FineCalculator fineCalculator;
     private Clock fixedClock;
     private BookIssueServiceImpl bookIssueService;
@@ -83,6 +86,8 @@ class BookIssueServiceImplTest {
         circulationProperties.getFine().setDailyRate(new BigDecimal("1.00"));
         circulationProperties.getFine().setGracePeriodDays(0);
         circulationProperties.getFine().setMaxCap(new BigDecimal("50.00"));
+        fineProperties = new FineProperties();
+        fineProperties.setMaxUnpaidBalance(new BigDecimal("10.00"));
         fineCalculator = new FineCalculator(circulationProperties);
         fixedClock = Clock.fixed(Instant.parse("2026-08-20T12:00:00Z"), ZoneId.of("UTC"));
         bookIssueService =
@@ -94,6 +99,7 @@ class BookIssueServiceImplTest {
                         fineRepository,
                         bookIssueMapper,
                         fineCalculator,
+                        fineProperties,
                         fixedClock);
     }
 
@@ -1405,6 +1411,157 @@ class BookIssueServiceImplTest {
         when(bookIssue.getRenewalCount()).thenReturn(2);
 
         assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldBlockIssueWhenUnpaidFineBalanceExceedsThreshold() {
+        Long bookId = 101L;
+        Long memberId = 1L;
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(fineRepository.sumUnpaidAmountByMemberId(memberId))
+                .thenReturn(new BigDecimal("10.01"));
+
+        CirculationBlockedException ex =
+                assertThrows(
+                        CirculationBlockedException.class,
+                        () -> bookIssueService.issueBook(request));
+
+        assertTrue(ex.getMessage().contains("10.01"));
+        assertTrue(ex.getMessage().contains("10.00"));
+        verify(bookIssueRepository, never()).save(any());
+        verify(bookCopyRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldAllowIssueWhenUnpaidFineBalanceEqualsThreshold() {
+        Long bookId = 101L;
+        Long memberId = 1L;
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(fineRepository.sumUnpaidAmountByMemberId(memberId))
+                .thenReturn(new BigDecimal("10.00"));
+        when(bookIssueRepository.countOverdueByMemberId(memberId, LocalDate.now(fixedClock)))
+                .thenReturn(0L);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(memberId), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(0L);
+        when(book.getId()).thenReturn(bookId);
+        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(bookIssueMapper.toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        any(LocalDate.class),
+                        any(LocalDate.class),
+                        eq(IssueStatus.ISSUED)))
+                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        BookIssueResponse result = bookIssueService.issueBook(request);
+
+        assertSame(response, result);
+        verify(bookIssueRepository).save(bookIssue);
+    }
+
+    @Test
+    void shouldBlockIssueWhenMemberHasActiveOverdueLoan() {
+        Long bookId = 101L;
+        Long memberId = 1L;
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId);
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByBookIdAndStatusForUpdate(
+                        eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
+                .thenReturn(List.of(copy));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(fineRepository.sumUnpaidAmountByMemberId(memberId)).thenReturn(new BigDecimal("0.00"));
+        when(bookIssueRepository.countOverdueByMemberId(memberId, LocalDate.now(fixedClock)))
+                .thenReturn(2L);
+
+        CirculationBlockedException ex =
+                assertThrows(
+                        CirculationBlockedException.class,
+                        () -> bookIssueService.issueBook(request));
+
+        assertTrue(ex.getMessage().contains("overdue"));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldBlockRenewalWhenUnpaidFineBalanceExceedsThreshold() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now(fixedClock).plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getId()).thenReturn(15L);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(fineRepository.sumUnpaidAmountByMemberId(15L)).thenReturn(new BigDecimal("12.50"));
+
+        CirculationBlockedException ex =
+                assertThrows(
+                        CirculationBlockedException.class, () -> bookIssueService.renewBook(1L));
+
+        assertTrue(ex.getMessage().contains("12.50"));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldBlockRenewalWhenMemberHasAnotherOverdueLoan() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now(fixedClock).plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(member.getId()).thenReturn(15L);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(fineRepository.sumUnpaidAmountByMemberId(15L)).thenReturn(new BigDecimal("5.00"));
+        when(bookIssueRepository.countOverdueByMemberId(15L, LocalDate.now(fixedClock)))
+                .thenReturn(1L);
+
+        CirculationBlockedException ex =
+                assertThrows(
+                        CirculationBlockedException.class, () -> bookIssueService.renewBook(1L));
+
+        assertTrue(ex.getMessage().contains("overdue"));
         verify(bookIssueRepository, never()).save(any());
     }
 }

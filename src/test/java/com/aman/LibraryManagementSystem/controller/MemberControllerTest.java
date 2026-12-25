@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.MemberBalanceResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
@@ -32,6 +33,7 @@ import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorExcept
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.MemberService;
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -458,5 +460,34 @@ class MemberControllerTest {
                                 .value("An unexpected error occurred. Please try again later."))
                 .andExpect(jsonPath("$.message", not(containsString("Database connection pool"))))
                 .andExpect(jsonPath("$.path").value("/members/1"));
+    }
+
+    @Test
+    void shouldGetMemberBalanceSuccessfully() throws Exception {
+        MemberBalanceResponse balance =
+                new MemberBalanceResponse(
+                        1L, new BigDecimal("12.50"), 2L, 1L, new BigDecimal("10.00"), true);
+
+        when(memberService.getMemberBalance(1L)).thenReturn(balance);
+
+        mockMvc.perform(get("/members/{id}/balance", 1L).with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberId").value(1))
+                .andExpect(jsonPath("$.unpaidBalance").value(12.50))
+                .andExpect(jsonPath("$.unpaidFineCount").value(2))
+                .andExpect(jsonPath("$.overdueLoanCount").value(1))
+                .andExpect(jsonPath("$.maxUnpaidBalance").value(10.00))
+                .andExpect(jsonPath("$.checkoutBlocked").value(true));
+
+        verify(memberService).getMemberBalance(1L);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenGettingBalanceForUnknownMember() throws Exception {
+        when(memberService.getMemberBalance(999L)).thenThrow(new MemberNotFoundException(999L));
+
+        mockMvc.perform(get("/members/{id}/balance", 999L).with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 }

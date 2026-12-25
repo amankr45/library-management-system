@@ -508,4 +508,82 @@ class BookIssueRepositoryTest {
                 .extracting(BookIssue::getId)
                 .containsExactly(oldestOverdue.getId(), recentOverdue.getId());
     }
+
+    @Test
+    void shouldCountActiveOverdueLoansByMemberId() {
+        Book book =
+                bookRepository.save(
+                        new Book(
+                                "Refactoring",
+                                "Martin Fowler",
+                                "ISSUE-BOOK-006",
+                                BookCategory.PROGRAMMING));
+
+        Member member =
+                memberRepository.save(
+                        new Member(
+                                "Overdue Count Member",
+                                "overdue-count-member@test.com",
+                                "9876543219",
+                                MembershipType.STUDENT));
+
+        Member otherMember =
+                memberRepository.save(
+                        new Member(
+                                "Other Member",
+                                "other-overdue-member@test.com",
+                                "9876543220",
+                                MembershipType.STUDENT));
+
+        LocalDate today = LocalDate.of(2026, 9, 10);
+
+        // Overdue by due date (ISSUED)
+        bookIssueRepository.save(
+                new BookIssue(
+                        book,
+                        member,
+                        LocalDate.of(2026, 8, 1),
+                        LocalDate.of(2026, 8, 20),
+                        null,
+                        IssueStatus.ISSUED));
+
+        // Overdue by status (OVERDUE)
+        bookIssueRepository.save(
+                new BookIssue(
+                        book,
+                        member,
+                        LocalDate.of(2026, 9, 1),
+                        LocalDate.of(2026, 9, 15),
+                        null,
+                        IssueStatus.OVERDUE));
+
+        // Active not overdue (due today)
+        bookIssueRepository.save(
+                new BookIssue(
+                        book, member, LocalDate.of(2026, 8, 27), today, null, IssueStatus.ISSUED));
+
+        // Returned past-due loan (should NOT count)
+        bookIssueRepository.save(
+                new BookIssue(
+                        book,
+                        member,
+                        LocalDate.of(2026, 7, 1),
+                        LocalDate.of(2026, 7, 15),
+                        LocalDate.of(2026, 7, 25),
+                        IssueStatus.RETURNED));
+
+        // Another member's overdue loan (should NOT count for member)
+        bookIssueRepository.save(
+                new BookIssue(
+                        book,
+                        otherMember,
+                        LocalDate.of(2026, 8, 1),
+                        LocalDate.of(2026, 8, 10),
+                        null,
+                        IssueStatus.ISSUED));
+
+        assertThat(bookIssueRepository.countOverdueByMemberId(member.getId(), today)).isEqualTo(2L);
+        assertThat(bookIssueRepository.countOverdueByMemberId(otherMember.getId(), today))
+                .isEqualTo(1L);
+    }
 }

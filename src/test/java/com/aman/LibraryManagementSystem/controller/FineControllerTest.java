@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,6 +19,7 @@ import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
 import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
+import com.aman.LibraryManagementSystem.exception.fine.InvalidFinePaymentException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.FineService;
 import java.math.BigDecimal;
@@ -191,5 +193,91 @@ class FineControllerTest {
 
         verify(fineService, never()).getFines(any(), any(), any());
         verify(fineService, never()).payFine(any());
+    }
+
+    @Test
+    void shouldRecordPartialPaymentSuccessfully() throws Exception {
+        FineResponse partialResponse =
+                new FineResponse(
+                        10L,
+                        1L,
+                        2L,
+                        5L,
+                        new BigDecimal("15.00"),
+                        new BigDecimal("5.00"),
+                        new BigDecimal("10.00"),
+                        FineStatus.UNPAID,
+                        LocalDate.of(2026, 9, 1),
+                        null,
+                        null);
+
+        when(fineService.recordPayment(10L, new BigDecimal("5.00"))).thenReturn(partialResponse);
+
+        mockMvc.perform(
+                        post("/fines/{fineId}/payments", 10L)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "amount": 5.00
+                                        }
+                                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.amount").value(15.00))
+                .andExpect(jsonPath("$.amountPaid").value(5.00))
+                .andExpect(jsonPath("$.remainingAmount").value(10.00))
+                .andExpect(jsonPath("$.status").value("UNPAID"));
+
+        verify(fineService).recordPayment(10L, new BigDecimal("5.00"));
+    }
+
+    @Test
+    void shouldReturnBadRequestForInvalidOrOverpayingFinePayment() throws Exception {
+        mockMvc.perform(
+                        post("/fines/{fineId}/payments", 10L)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "amount": 0.00
+                                        }
+                                        """))
+                .andExpect(status().isBadRequest());
+
+        when(fineService.recordPayment(10L, new BigDecimal("25.00")))
+                .thenThrow(new InvalidFinePaymentException("Exceeds remaining balance"));
+
+        mockMvc.perform(
+                        post("/fines/{fineId}/payments", 10L)
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "amount": 25.00
+                                        }
+                                        """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldRequireAuthAndRoleForFinePaymentEndpoint() throws Exception {
+        mockMvc.perform(
+                        post("/fines/{fineId}/payments", 10L)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"amount\": 5.00}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(
+                        post("/fines/{fineId}/payments", 10L)
+                                .with(jwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"amount\": 5.00}"))
+                .andExpect(status().isForbidden());
+
+        verify(fineService, never()).recordPayment(any(), any());
     }
 }

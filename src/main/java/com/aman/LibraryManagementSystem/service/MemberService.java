@@ -2,6 +2,7 @@ package com.aman.LibraryManagementSystem.service;
 
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.MemberBalanceResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
@@ -11,6 +12,8 @@ public interface MemberService {
     MemberResponse createMember(MemberRequest request);
 
     MemberResponse getMemberById(Long id);
+
+    MemberBalanceResponse getMemberBalance(Long id);
 
     PageResponse<MemberResponse> getAllMembers(Pageable pageable);
 

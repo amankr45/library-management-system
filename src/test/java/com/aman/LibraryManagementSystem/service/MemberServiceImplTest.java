@@ -3,23 +3,32 @@ package com.aman.LibraryManagementSystem.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.aman.LibraryManagementSystem.config.FineProperties;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.MemberBalanceResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
+import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.impl.MemberServiceImpl;
 import com.aman.LibraryManagementSystem.util.CursorCodec;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -34,9 +43,28 @@ class MemberServiceImplTest {
 
     @Mock private BookIssueRepository bookIssueRepository;
 
+    @Mock private FineRepository fineRepository;
+
     @Mock private MemberMapper memberMapper;
 
-    @InjectMocks private MemberServiceImpl memberService;
+    private FineProperties fineProperties;
+    private Clock fixedClock;
+    private MemberServiceImpl memberService;
+
+    @BeforeEach
+    void setUp() {
+        fineProperties = new FineProperties();
+        fineProperties.setMaxUnpaidBalance(new BigDecimal("10.00"));
+        fixedClock = Clock.fixed(Instant.parse("2026-09-05T10:00:00Z"), ZoneId.of("UTC"));
+        memberService =
+                new MemberServiceImpl(
+                        memberRepository,
+                        bookIssueRepository,
+                        fineRepository,
+                        fineProperties,
+                        memberMapper,
+                        fixedClock);
+    }
 
     @Test
     void shouldGetAllMembersPaginatedSuccessfully() {
@@ -157,5 +185,52 @@ class MemberServiceImplTest {
 
         verifyNoInteractions(bookIssueRepository);
         verify(memberRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void shouldReturnUnblockedMemberBalanceWhenWithinThresholdAndNoOverdueLoans() {
+        Long memberId = 5L;
+        when(memberRepository.existsById(memberId)).thenReturn(true);
+        when(fineRepository.sumUnpaidAmountByMemberId(memberId))
+                .thenReturn(new BigDecimal("10.00"));
+        when(fineRepository.countByMemberIdAndStatus(memberId, FineStatus.UNPAID)).thenReturn(1L);
+        when(bookIssueRepository.countOverdueByMemberId(memberId, LocalDate.of(2026, 9, 5)))
+                .thenReturn(0L);
+
+        MemberBalanceResponse balance = memberService.getMemberBalance(memberId);
+
+        assertEquals(memberId, balance.getMemberId());
+        assertEquals(new BigDecimal("10.00"), balance.getUnpaidBalance());
+        assertEquals(1L, balance.getUnpaidFineCount());
+        assertEquals(0L, balance.getOverdueLoanCount());
+        assertEquals(new BigDecimal("10.00"), balance.getMaxUnpaidBalance());
+        assertFalse(balance.isCheckoutBlocked());
+    }
+
+    @Test
+    void shouldReturnBlockedMemberBalanceWhenBalanceExceedsThresholdOrHasOverdueLoan() {
+        Long memberId = 6L;
+        when(memberRepository.existsById(memberId)).thenReturn(true);
+        when(fineRepository.sumUnpaidAmountByMemberId(memberId))
+                .thenReturn(new BigDecimal("12.50"));
+        when(fineRepository.countByMemberIdAndStatus(memberId, FineStatus.UNPAID)).thenReturn(2L);
+        when(bookIssueRepository.countOverdueByMemberId(memberId, LocalDate.of(2026, 9, 5)))
+                .thenReturn(1L);
+
+        MemberBalanceResponse balance = memberService.getMemberBalance(memberId);
+
+        assertEquals(new BigDecimal("12.50"), balance.getUnpaidBalance());
+        assertEquals(2L, balance.getUnpaidFineCount());
+        assertEquals(1L, balance.getOverdueLoanCount());
+        assertTrue(balance.isCheckoutBlocked());
+    }
+
+    @Test
+    void shouldThrowMemberNotFoundWhenGettingBalanceForUnknownMember() {
+        when(memberRepository.existsById(999L)).thenReturn(false);
+
+        assertThrows(MemberNotFoundException.class, () -> memberService.getMemberBalance(999L));
+
+        verifyNoInteractions(fineRepository, bookIssueRepository);
     }
 }

@@ -1,5 +1,6 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
+import com.aman.LibraryManagementSystem.config.FineProperties;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
@@ -21,6 +22,7 @@ import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedExcepti
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookIssueNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BorrowingLimitExceededException;
+import com.aman.LibraryManagementSystem.exception.issue.CirculationBlockedException;
 import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
@@ -65,6 +67,7 @@ public class BookIssueServiceImpl implements BookIssueService {
     private final FineRepository fineRepository;
     private final BookIssueMapper bookIssueMapper;
     private final FineCalculator fineCalculator;
+    private final FineProperties fineProperties;
     private final Clock clock;
 
     public BookIssueServiceImpl(
@@ -75,6 +78,7 @@ public class BookIssueServiceImpl implements BookIssueService {
             FineRepository fineRepository,
             BookIssueMapper bookIssueMapper,
             FineCalculator fineCalculator,
+            FineProperties fineProperties,
             Clock clock) {
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
@@ -83,6 +87,7 @@ public class BookIssueServiceImpl implements BookIssueService {
         this.fineRepository = fineRepository;
         this.bookIssueMapper = bookIssueMapper;
         this.fineCalculator = fineCalculator;
+        this.fineProperties = fineProperties;
         this.clock = clock;
     }
 
@@ -129,6 +134,9 @@ public class BookIssueServiceImpl implements BookIssueService {
             throw new MemberNotActiveException(request.getMemberId(), member.getStatus());
         }
 
+        LocalDate issueDate = LocalDate.now(clock);
+        validateMemberCirculationStanding(request.getMemberId(), issueDate);
+
         MembershipType membershipType = member.getMembershipType();
 
         long activeLoanCount =
@@ -143,7 +151,6 @@ public class BookIssueServiceImpl implements BookIssueService {
                             + membershipType.getMaxActiveLoans());
         }
 
-        LocalDate issueDate = LocalDate.now(clock);
         LocalDate dueDate = issueDate.plusDays(membershipType.getLoanDurationDays());
 
         BookIssue bookIssue =
@@ -224,6 +231,37 @@ public class BookIssueServiceImpl implements BookIssueService {
                 savedBookIssue, calculation.overdueDays(), calculation.fineAmount(), fineStatus);
     }
 
+    private void validateMemberCirculationStanding(Long memberId, LocalDate today) {
+        BigDecimal rawUnpaidBalance = fineRepository.sumUnpaidAmountByMemberId(memberId);
+        BigDecimal unpaidBalance =
+                rawUnpaidBalance != null
+                        ? rawUnpaidBalance.setScale(2, RoundingMode.HALF_UP)
+                        : ZERO_AMOUNT;
+        BigDecimal rawThreshold = fineProperties.getMaxUnpaidBalance();
+        BigDecimal maxUnpaidBalance =
+                rawThreshold != null ? rawThreshold.setScale(2, RoundingMode.HALF_UP) : ZERO_AMOUNT;
+
+        if (unpaidBalance.compareTo(maxUnpaidBalance) > 0) {
+            throw new CirculationBlockedException(
+                    "Member with id : "
+                            + memberId
+                            + " is blocked from circulation due to unpaid fine balance of "
+                            + unpaidBalance
+                            + " exceeding the maximum allowed threshold of "
+                            + maxUnpaidBalance);
+        }
+
+        long overdueLoanCount = bookIssueRepository.countOverdueByMemberId(memberId, today);
+        if (overdueLoanCount > 0) {
+            throw new CirculationBlockedException(
+                    "Member with id : "
+                            + memberId
+                            + " is blocked from circulation due to "
+                            + overdueLoanCount
+                            + " active overdue loan(s)");
+        }
+    }
+
     private void syncBookDerivedStatus(Book book) {
         List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
         book.setStatus(Book.deriveStatus(copies, book.getStatus()));
@@ -265,6 +303,8 @@ public class BookIssueServiceImpl implements BookIssueService {
         if (member.getStatus() != MemberStatus.ACTIVE) {
             throw new MemberNotActiveException(member.getId(), member.getStatus());
         }
+
+        validateMemberCirculationStanding(member.getId(), today);
 
         MembershipType membershipType = member.getMembershipType();
 

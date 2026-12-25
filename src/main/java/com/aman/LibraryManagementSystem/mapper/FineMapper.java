@@ -14,6 +14,8 @@ public class FineMapper {
                 fine.getMember().getId(),
                 fine.getOverdueDays(),
                 fine.getAmount(),
+                fine.getAmountPaid(),
+                fine.getRemainingAmount(),
                 fine.getStatus(),
                 fine.getAssessedDate(),
                 fine.getSettledDate(),

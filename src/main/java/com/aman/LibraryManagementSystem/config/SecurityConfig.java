@@ -247,7 +247,8 @@ public class SecurityConfig {
                                             "/books/**",
                                             "/members/**",
                                             "/book-issues/**",
-                                            "/issues/**")
+                                            "/issues/**",
+                                            "/fines/**")
                                     .hasAnyRole(Role.ADMIN.name(), Role.LIBRARIAN.name())
                                     .requestMatchers(
                                             HttpMethod.PUT,
