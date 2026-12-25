@@ -115,4 +115,16 @@ public interface BookIssueRepository
             IssueStatus issueStatus, LocalDate today);
 
     List<BookIssue> findByIssueStatus(IssueStatus issueStatus);
+
+    @Query(
+            """
+            SELECT COUNT(bi)
+            FROM BookIssue bi
+            WHERE bi.member.id = :memberId
+              AND bi.returnDate IS NULL
+              AND bi.issueStatus <> com.aman.LibraryManagementSystem.enums.IssueStatus.RETURNED
+              AND (bi.issueStatus = com.aman.LibraryManagementSystem.enums.IssueStatus.OVERDUE
+                   OR bi.dueDate < :today)
+            """)
+    long countOverdueByMemberId(@Param("memberId") Long memberId, @Param("today") LocalDate today);
 }

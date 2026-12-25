@@ -6,10 +6,13 @@ import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
 import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
+import com.aman.LibraryManagementSystem.exception.fine.InvalidFinePaymentException;
 import com.aman.LibraryManagementSystem.mapper.FineMapper;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.specification.FineSpecifications;
 import com.aman.LibraryManagementSystem.service.FineService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -82,8 +85,62 @@ public class FineServiceImpl implements FineService {
                             + fine.getStatus());
         }
 
+        fine.setAmountPaid(fine.getAmount().setScale(2, RoundingMode.HALF_UP));
         fine.setStatus(FineStatus.PAID);
         fine.setSettledDate(LocalDate.now(clock));
+        if (fine.getBookIssue() != null) {
+            fine.getBookIssue().setFinePaid(true);
+        }
+
+        Fine savedFine = fineRepository.save(fine);
+        return fineMapper.toResponse(savedFine);
+    }
+
+    @Override
+    @Transactional
+    public FineResponse recordPayment(Long fineId, BigDecimal amount) {
+        Fine fine =
+                fineRepository
+                        .findById(fineId)
+                        .orElseThrow(() -> new FineNotFoundException(fineId));
+
+        if (fine.getStatus() != FineStatus.UNPAID) {
+            throw new FineAlreadySettledException(
+                    "Fine with id "
+                            + fineId
+                            + " has already been settled with status : "
+                            + fine.getStatus());
+        }
+
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidFinePaymentException("Payment amount must be greater than zero.");
+        }
+
+        BigDecimal normalizedPayment = amount.setScale(2, RoundingMode.HALF_UP);
+        if (normalizedPayment.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidFinePaymentException("Payment amount must be greater than zero.");
+        }
+
+        BigDecimal remainingAmount = fine.getRemainingAmount();
+        if (normalizedPayment.compareTo(remainingAmount) > 0) {
+            throw new InvalidFinePaymentException(
+                    "Payment amount "
+                            + normalizedPayment
+                            + " exceeds remaining fine balance of "
+                            + remainingAmount);
+        }
+
+        BigDecimal updatedAmountPaid =
+                fine.getAmountPaid().add(normalizedPayment).setScale(2, RoundingMode.HALF_UP);
+        fine.setAmountPaid(updatedAmountPaid);
+
+        if (updatedAmountPaid.compareTo(fine.getAmount().setScale(2, RoundingMode.HALF_UP)) == 0) {
+            fine.setStatus(FineStatus.PAID);
+            fine.setSettledDate(LocalDate.now(clock));
+            if (fine.getBookIssue() != null) {
+                fine.getBookIssue().setFinePaid(true);
+            }
+        }
 
         Fine savedFine = fineRepository.save(fine);
         return fineMapper.toResponse(savedFine);

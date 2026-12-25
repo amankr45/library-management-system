@@ -1,19 +1,27 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
+import com.aman.LibraryManagementSystem.config.FineProperties;
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.MemberBalanceResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
+import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import com.aman.LibraryManagementSystem.util.CursorCodec;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -24,17 +32,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MemberServiceImpl implements MemberService {
 
+    private static final BigDecimal ZERO_AMOUNT = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
     private final MemberRepository memberRepository;
     private final BookIssueRepository bookIssueRepository;
+    private final FineRepository fineRepository;
+    private final FineProperties fineProperties;
     private final MemberMapper memberMapper;
+    private final Clock clock;
 
     public MemberServiceImpl(
             MemberRepository memberRepository,
             BookIssueRepository bookIssueRepository,
-            MemberMapper memberMapper) {
+            FineRepository fineRepository,
+            FineProperties fineProperties,
+            MemberMapper memberMapper,
+            Clock clock) {
         this.memberRepository = memberRepository;
         this.bookIssueRepository = bookIssueRepository;
+        this.fineRepository = fineRepository;
+        this.fineProperties = fineProperties;
         this.memberMapper = memberMapper;
+        this.clock = clock;
     }
 
     @Override
@@ -55,6 +74,38 @@ public class MemberServiceImpl implements MemberService {
         Member member =
                 memberRepository.findById(id).orElseThrow(() -> new MemberNotFoundException(id));
         return memberMapper.toResponse(member);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MemberBalanceResponse getMemberBalance(Long id) {
+        if (!memberRepository.existsById(id)) {
+            throw new MemberNotFoundException(id);
+        }
+
+        BigDecimal rawUnpaidBalance = fineRepository.sumUnpaidAmountByMemberId(id);
+        BigDecimal unpaidBalance =
+                rawUnpaidBalance != null
+                        ? rawUnpaidBalance.setScale(2, RoundingMode.HALF_UP)
+                        : ZERO_AMOUNT;
+        long unpaidFineCount = fineRepository.countByMemberIdAndStatus(id, FineStatus.UNPAID);
+        long overdueLoanCount =
+                bookIssueRepository.countOverdueByMemberId(id, LocalDate.now(clock));
+
+        BigDecimal rawThreshold = fineProperties.getMaxUnpaidBalance();
+        BigDecimal maxUnpaidBalance =
+                rawThreshold != null ? rawThreshold.setScale(2, RoundingMode.HALF_UP) : ZERO_AMOUNT;
+
+        boolean checkoutBlocked =
+                unpaidBalance.compareTo(maxUnpaidBalance) > 0 || overdueLoanCount > 0;
+
+        return new MemberBalanceResponse(
+                id,
+                unpaidBalance,
+                unpaidFineCount,
+                overdueLoanCount,
+                maxUnpaidBalance,
+                checkoutBlocked);
     }
 
     @Override

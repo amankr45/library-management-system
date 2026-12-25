@@ -1,5 +1,6 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import com.aman.LibraryManagementSystem.dto.request.FinePaymentRequest;
 import com.aman.LibraryManagementSystem.dto.request.WaiveFineRequest;
 import com.aman.LibraryManagementSystem.dto.response.FinePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.FineResponse;
@@ -58,6 +59,19 @@ public class FineController {
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<FineResponse> payFine(@PathVariable Long fineId) {
         FineResponse response = fineService.payFine(fineId);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Record a payment toward a fine",
+            description =
+                    "Applies a partial or full payment to an unpaid fine and settles it when the"
+                            + " remaining balance reaches zero.")
+    @PostMapping("/{fineId}/payments")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<FineResponse> recordPayment(
+            @PathVariable Long fineId, @Valid @RequestBody FinePaymentRequest request) {
+        FineResponse response = fineService.recordPayment(fineId, request.getAmount());
         return ResponseEntity.ok(response);
     }
 

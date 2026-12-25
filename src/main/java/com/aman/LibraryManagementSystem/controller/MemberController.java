@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.controller;
 import com.aman.LibraryManagementSystem.dto.request.MemberRequest;
 import com.aman.LibraryManagementSystem.dto.request.MemberStatusUpdateRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.MemberBalanceResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.service.MemberService;
@@ -42,6 +43,17 @@ public class MemberController {
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public MemberResponse getMemberById(@PathVariable Long id) {
         return memberService.getMemberById(id);
+    }
+
+    @Operation(
+            summary = "Get member balance summary",
+            description =
+                    "Retrieves unpaid fine balance, unpaid fine count, overdue loan count,"
+                            + " blocking threshold, and checkout eligibility status for a member.")
+    @GetMapping("/{id}/balance")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public MemberBalanceResponse getMemberBalance(@PathVariable Long id) {
+        return memberService.getMemberBalance(id);
     }
 
     @Operation(
