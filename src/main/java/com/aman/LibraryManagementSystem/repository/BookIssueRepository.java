@@ -7,6 +7,8 @@ import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -18,8 +20,18 @@ import org.springframework.stereotype.Repository;
 public interface BookIssueRepository
         extends JpaRepository<BookIssue, Long>, JpaSpecificationExecutor<BookIssue> {
 
+    @Override
+    @EntityGraph(attributePaths = "bookCopy")
+    Page<BookIssue> findAll(Pageable pageable);
+
+    @Override
+    @EntityGraph(attributePaths = "bookCopy")
+    Page<BookIssue> findAll(Specification<BookIssue> spec, Pageable pageable);
+
+    @EntityGraph(attributePaths = "bookCopy")
     Page<BookIssue> findByBookIdOrderByIssueDateDesc(Long bookId, Pageable pageable);
 
+    @EntityGraph(attributePaths = "bookCopy")
     Page<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId, Pageable pageable);
 
     List<BookIssue> findByMemberIdOrderByIssueDateDesc(Long memberId);
@@ -37,6 +49,7 @@ public interface BookIssueRepository
     @Query(
             """
             SELECT bi FROM BookIssue bi
+            LEFT JOIN FETCH bi.bookCopy
             ORDER BY bi.issueDate DESC, bi.id DESC
             """)
     List<BookIssue> findFirstPage(Pageable pageable);
@@ -44,6 +57,7 @@ public interface BookIssueRepository
     @Query(
             """
             SELECT bi FROM BookIssue bi
+            LEFT JOIN FETCH bi.bookCopy
             WHERE (bi.issueDate, bi.id) < (:cursorDate, :cursorId)
             ORDER BY bi.issueDate DESC, bi.id DESC
             """)
@@ -55,6 +69,7 @@ public interface BookIssueRepository
     @Query(
             """
             SELECT bi FROM BookIssue bi
+            LEFT JOIN FETCH bi.bookCopy
             WHERE bi.member.id = :memberId
             ORDER BY bi.issueDate DESC, bi.id DESC
             """)
@@ -63,6 +78,7 @@ public interface BookIssueRepository
     @Query(
             """
             SELECT bi FROM BookIssue bi
+            LEFT JOIN FETCH bi.bookCopy
             WHERE bi.member.id = :memberId
               AND (bi.issueDate, bi.id) < (:cursorDate, :cursorId)
             ORDER BY bi.issueDate DESC, bi.id DESC
@@ -76,6 +92,7 @@ public interface BookIssueRepository
     @Query(
             """
             SELECT bi FROM BookIssue bi
+            LEFT JOIN FETCH bi.bookCopy
             WHERE bi.book.id = :bookId
             ORDER BY bi.issueDate DESC, bi.id DESC
             """)
@@ -84,6 +101,7 @@ public interface BookIssueRepository
     @Query(
             """
             SELECT bi FROM BookIssue bi
+            LEFT JOIN FETCH bi.bookCopy
             WHERE bi.book.id = :bookId
               AND (bi.issueDate, bi.id) < (:cursorDate, :cursorId)
             ORDER BY bi.issueDate DESC, bi.id DESC
@@ -107,6 +125,7 @@ public interface BookIssueRepository
             @Param("overdueStatus") IssueStatus overdueStatus,
             @Param("currentDate") LocalDate currentDate);
 
+    @EntityGraph(attributePaths = "bookCopy")
     Page<BookIssue> findByReturnDateIsNullAndDueDateBefore(LocalDate today, Pageable pageable);
 
     List<BookIssue> findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(LocalDate today);
