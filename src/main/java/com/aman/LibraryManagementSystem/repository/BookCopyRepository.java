@@ -6,6 +6,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -29,6 +30,12 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
     boolean existsByBookId(Long bookId);
 
     boolean existsByBarcode(String barcode);
+
+    @Query("SELECT c.barcode FROM BookCopy c WHERE c.barcode IN :barcodes")
+    Set<String> findExistingBarcodes(@Param("barcodes") Collection<String> barcodes);
+
+    @Query("SELECT c.barcode FROM BookCopy c WHERE c.barcode LIKE CONCAT(:prefix, '%')")
+    Set<String> findBarcodesByPrefix(@Param("prefix") String prefix);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
