@@ -2,12 +2,6 @@ package com.aman.LibraryManagementSystem.exception.handler;
 
 import com.aman.LibraryManagementSystem.dto.error.ErrorResponse;
 import com.aman.LibraryManagementSystem.exception.DomainException;
-import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
-import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
-import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
-import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
-import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
-import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -42,34 +36,6 @@ public class GlobalExceptionHandler {
                 .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
-    @ExceptionHandler(BookCopyNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleBookCopyNotFoundException(
-            BookCopyNotFoundException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(DuplicateBarcodeException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateBarcodeException(
-            DuplicateBarcodeException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildErrorResponse(HttpStatus.CONFLICT, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(InvalidBookCopyStatusException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidBookCopyStatusException(
-            InvalidBookCopyStatusException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(InvalidBatchImportException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidBatchImportException(
-            InvalidBatchImportException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
-    }
-
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceededException(
             MaxUploadSizeExceededException exception, HttpServletRequest request) {
@@ -79,20 +45,6 @@ public class GlobalExceptionHandler {
                                 HttpStatus.CONTENT_TOO_LARGE,
                                 "Uploaded file exceeds maximum allowed size of 5 MB",
                                 request));
-    }
-
-    @ExceptionHandler(InvalidCursorException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidCursorException(
-            InvalidCursorException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
-    }
-
-    @ExceptionHandler(InvalidPaginationParameterException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidPaginationParameterException(
-            InvalidPaginationParameterException exception, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
