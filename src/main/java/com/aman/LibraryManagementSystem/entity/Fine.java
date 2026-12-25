@@ -6,7 +6,17 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "fines")
+@Table(
+        name = "fines",
+        indexes = {
+            @Index(
+                    name = "idx_fines_member_status_assessed_date",
+                    columnList = "member_id, status, assessed_date DESC, id DESC"),
+            @Index(
+                    name = "idx_fines_status_assessed_date",
+                    columnList = "status, assessed_date DESC, id DESC"),
+            @Index(name = "idx_fines_assessed_date", columnList = "assessed_date DESC, id DESC")
+        })
 public class Fine {
 
     @Id

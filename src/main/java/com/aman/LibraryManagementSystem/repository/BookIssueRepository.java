@@ -100,6 +100,7 @@ public interface BookIssueRepository
             UPDATE BookIssue bi
             SET bi.issueStatus = :overdueStatus
             WHERE bi.issueStatus = :issuedStatus
+              AND bi.returnDate IS NULL
               AND bi.dueDate < :currentDate
             """)
     int markOverdueIssues(
