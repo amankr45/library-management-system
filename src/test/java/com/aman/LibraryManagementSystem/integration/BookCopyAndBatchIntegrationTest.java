@@ -21,12 +21,16 @@ import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
+import com.aman.LibraryManagementSystem.repository.BookCopyStatusCount;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
+import jakarta.persistence.EntityManagerFactory;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,12 +41,14 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("h2")
+@TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 class BookCopyAndBatchIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
@@ -56,6 +62,8 @@ class BookCopyAndBatchIntegrationTest {
     @Autowired private MemberRepository memberRepository;
 
     @Autowired private BookCopyMigrationRunner migrationRunner;
+
+    @Autowired private EntityManagerFactory entityManagerFactory;
 
     private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor librarianJwt() {
         return jwt().jwt(builder -> builder.claim("role", Role.LIBRARIAN.name()))
@@ -477,6 +485,138 @@ class BookCopyAndBatchIntegrationTest {
                 .andExpect(
                         jsonPath("$.message")
                                 .value("CSV import exceeds maximum allowed row limit of 1000"));
+    }
+
+    @Test
+    void shouldReturnAccurateCountsAndDerivedStatusAcrossCatalogUpdateAndBatchUpsert()
+            throws Exception {
+        mockMvc.perform(
+                        post("/books")
+                                .with(librarianJwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "title": "Domain Driven Design",
+                                          "author": "Eric Evans",
+                                          "isbn": "9780321125217",
+                                          "category": "PROGRAMMING",
+                                          "copies": 2
+                                        }
+                                        """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.totalCopies").value(2))
+                .andExpect(jsonPath("$.availableCopies").value(2))
+                .andExpect(jsonPath("$.status").value("AVAILABLE"));
+
+        Book book = bookRepository.findByIsbn("9780321125217").orElseThrow();
+        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
+
+        // Mark both copies as DAMAGED and LOST -> book derived status becomes DAMAGED
+        mockMvc.perform(
+                        patch("/books/{id}/copies/{copyId}", book.getId(), copies.get(0).getId())
+                                .with(librarianJwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"DAMAGED\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(
+                        patch("/books/{id}/copies/{copyId}", book.getId(), copies.get(1).getId())
+                                .with(librarianJwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"LOST\"}"))
+                .andExpect(status().isOk());
+
+        // PUT /books/{id} returns updated metadata plus exact counts and derived DAMAGED status
+        mockMvc.perform(
+                        put("/books/{id}", book.getId())
+                                .with(librarianJwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "title": "Domain-Driven Design",
+                                          "author": "Eric Evans",
+                                          "isbn": "9780321125217",
+                                          "category": "PROGRAMMING"
+                                        }
+                                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Domain-Driven Design"))
+                .andExpect(jsonPath("$.totalCopies").value(2))
+                .andExpect(jsonPath("$.availableCopies").value(0))
+                .andExpect(jsonPath("$.status").value("DAMAGED"));
+
+        // GET /books catalog reflects the exact same counts and status
+        mockMvc.perform(get("/books").with(librarianJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].totalCopies").value(2))
+                .andExpect(jsonPath("$.content[0].availableCopies").value(0))
+                .andExpect(jsonPath("$.content[0].status").value("DAMAGED"));
+
+        // Batch import matching existing ISBN adds 1 AVAILABLE copy -> derived status flips to
+        // AVAILABLE
+        mockMvc.perform(
+                        post("/books/batch")
+                                .with(librarianJwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        [
+                                          {
+                                            "title": "Domain-Driven Design",
+                                            "author": "Eric Evans",
+                                            "isbn": "9780321125217",
+                                            "category": "PROGRAMMING",
+                                            "copies": 1
+                                          }
+                                        ]
+                                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.existingTitlesMatched").value(1))
+                .andExpect(jsonPath("$.copiesCreated").value(1));
+
+        mockMvc.perform(get("/books/{id}", book.getId()).with(librarianJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCopies").value(3))
+                .andExpect(jsonPath("$.availableCopies").value(1))
+                .andExpect(jsonPath("$.status").value("AVAILABLE"));
+
+        assertThat(bookRepository.findById(book.getId()).orElseThrow().getStatus())
+                .isEqualTo(BookStatus.AVAILABLE);
+    }
+
+    @Test
+    void shouldAvoidHydratingBookCopyEntitiesDuringCatalogReadAndCapGroupedRows() throws Exception {
+        Book book =
+                bookRepository.save(
+                        new Book(
+                                "Refactoring",
+                                "Martin Fowler",
+                                "9780134757599",
+                                BookCategory.PROGRAMMING));
+        BookStatus[] allStatuses = BookStatus.values();
+        for (int i = 0; i < 30; i++) {
+            bookCopyRepository.save(
+                    new BookCopy(book, "REF-" + i, allStatuses[i % allStatuses.length]));
+        }
+        bookCopyRepository.flush();
+
+        List<BookCopyStatusCount> groupedRows =
+                bookCopyRepository.countStatusByBookId(book.getId());
+        assertThat(groupedRows).hasSizeLessThanOrEqualTo(5);
+
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        mockMvc.perform(get("/books?size=20").with(librarianJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].totalCopies").value(30))
+                .andExpect(jsonPath("$.content[0].availableCopies").value(6))
+                .andExpect(jsonPath("$.content[0].status").value("AVAILABLE"));
+
+        assertThat(statistics.getEntityStatistics(BookCopy.class.getName()).getLoadCount())
+                .isZero();
     }
 
     private static String generateValidIsbn13(long twelveDigitPrefix) {
