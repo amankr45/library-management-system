@@ -5,6 +5,8 @@ import com.aman.LibraryManagementSystem.dto.request.MemberStatusUpdateRequest;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
+import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -50,15 +52,20 @@ public class MemberController {
                     """
                     Retrieves a paginated list of registered library members
                     wrapped in a PageResponse envelope (content, page, size,
-                    totalElements, totalPages, first, last). Supports standard
-                    page, size (default 20, max 100), and sort query parameters.
+                    totalElements, totalPages, first, last) with optional
+                    search (matches name, email, or phone), status, and
+                    membershipType filtering. Supports standard page, size
+                    (default 20, max 100), and sort query parameters.
                     """)
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public PageResponse<MemberResponse> getAllMembers(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) MemberStatus status,
+            @RequestParam(required = false) MembershipType membershipType,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC)
                     Pageable pageable) {
-        return memberService.getAllMembers(pageable);
+        return memberService.getAllMembers(search, status, membershipType, pageable);
     }
 
     @Operation(

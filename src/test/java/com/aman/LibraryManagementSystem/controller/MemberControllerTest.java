@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -119,7 +120,8 @@ class MemberControllerTest {
         PageResponse<MemberResponse> pageResponse =
                 new PageResponse<>(List.of(createMemberResponse()), 0, 20, 1, 1, true, true);
 
-        when(memberService.getAllMembers(any(Pageable.class))).thenReturn(pageResponse);
+        when(memberService.getAllMembers(eq(null), eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(get("/members").with(jwtWithRole(Role.LIBRARIAN)))
                 .andExpect(status().isOk())
@@ -134,7 +136,7 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$.last").value(true));
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(memberService).getAllMembers(pageableCaptor.capture());
+        verify(memberService).getAllMembers(eq(null), eq(null), eq(null), pageableCaptor.capture());
 
         Pageable captured = pageableCaptor.getValue();
         assertThat(captured.getPageNumber()).isEqualTo(0);
@@ -145,12 +147,137 @@ class MemberControllerTest {
     }
 
     @Test
+    void shouldSearchMembersSuccessfully() throws Exception {
+        PageResponse<MemberResponse> pageResponse =
+                new PageResponse<>(List.of(createMemberResponse()), 0, 20, 1, 1, true, true);
+
+        when(memberService.getAllMembers(eq("aman"), eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(get("/members").with(jwtWithRole(Role.LIBRARIAN)).param("search", "aman"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("Aman Kumar"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        verify(memberService).getAllMembers(eq("aman"), eq(null), eq(null), any(Pageable.class));
+    }
+
+    @Test
+    void shouldFilterMembersByStatusSuccessfully() throws Exception {
+        PageResponse<MemberResponse> pageResponse =
+                new PageResponse<>(List.of(createMemberResponse()), 0, 20, 1, 1, true, true);
+
+        when(memberService.getAllMembers(
+                        eq(null), eq(MemberStatus.ACTIVE), eq(null), any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(get("/members").with(jwtWithRole(Role.LIBRARIAN)).param("status", "ACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].memberStatus").value("ACTIVE"));
+
+        verify(memberService)
+                .getAllMembers(eq(null), eq(MemberStatus.ACTIVE), eq(null), any(Pageable.class));
+    }
+
+    @Test
+    void shouldFilterMembersByMembershipTypeSuccessfully() throws Exception {
+        PageResponse<MemberResponse> pageResponse =
+                new PageResponse<>(List.of(createMemberResponse()), 0, 20, 1, 1, true, true);
+
+        when(memberService.getAllMembers(
+                        eq(null), eq(null), eq(MembershipType.STUDENT), any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/members")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("membershipType", "STUDENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].membershipType").value("STUDENT"));
+
+        verify(memberService)
+                .getAllMembers(eq(null), eq(null), eq(MembershipType.STUDENT), any(Pageable.class));
+    }
+
+    @Test
+    void shouldFilterMembersBySearchStatusAndMembershipType() throws Exception {
+        PageResponse<MemberResponse> pageResponse =
+                new PageResponse<>(List.of(createMemberResponse()), 0, 10, 1, 1, true, true);
+
+        when(memberService.getAllMembers(
+                        eq("aman"),
+                        eq(MemberStatus.ACTIVE),
+                        eq(MembershipType.STUDENT),
+                        any(Pageable.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/members")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("search", "aman")
+                                .param("status", "ACTIVE")
+                                .param("membershipType", "STUDENT")
+                                .param("page", "0")
+                                .param("size", "10")
+                                .param("sort", "name,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("Aman Kumar"))
+                .andExpect(jsonPath("$.content[0].memberStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$.content[0].membershipType").value("STUDENT"));
+
+        verify(memberService)
+                .getAllMembers(
+                        eq("aman"),
+                        eq(MemberStatus.ACTIVE),
+                        eq(MembershipType.STUDENT),
+                        any(Pageable.class));
+    }
+
+    @Test
+    void shouldReturnBadRequestForInvalidStatusQueryParameter() throws Exception {
+        mockMvc.perform(
+                        get("/members")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("status", "INVALID_STATUS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(
+                        jsonPath(
+                                "$.message",
+                                containsString(
+                                        "Invalid value 'INVALID_STATUS' for parameter 'status'")))
+                .andExpect(jsonPath("$.message", containsString("ACTIVE")))
+                .andExpect(jsonPath("$.path").value("/members"));
+    }
+
+    @Test
+    void shouldReturnBadRequestForInvalidMembershipTypeQueryParameter() throws Exception {
+        mockMvc.perform(
+                        get("/members")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .param("membershipType", "INVALID_TYPE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(
+                        jsonPath(
+                                "$.message",
+                                containsString(
+                                        "Invalid value 'INVALID_TYPE' for parameter"
+                                                + " 'membershipType'")))
+                .andExpect(jsonPath("$.message", containsString("STUDENT")))
+                .andExpect(jsonPath("$.path").value("/members"));
+    }
+
+    @Test
     void shouldClampOversizedPageRequestToMaxPageSize() throws Exception {
 
         PageResponse<MemberResponse> pageResponse =
                 new PageResponse<>(List.of(createMemberResponse()), 0, 100, 1, 1, true, true);
 
-        when(memberService.getAllMembers(any(Pageable.class))).thenReturn(pageResponse);
+        when(memberService.getAllMembers(eq(null), eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(pageResponse);
 
         mockMvc.perform(
                         get("/members")
@@ -161,7 +288,7 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$.size").value(100));
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(memberService).getAllMembers(pageableCaptor.capture());
+        verify(memberService).getAllMembers(eq(null), eq(null), eq(null), pageableCaptor.capture());
 
         assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
     }
