@@ -13,7 +13,7 @@ public class Book {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "bookSeqGen")
-    @SequenceGenerator(name = "bookSeqGen", sequenceName = "book_seq", allocationSize = 1)
+    @SequenceGenerator(name = "bookSeqGen", sequenceName = "book_seq", allocationSize = 50)
     private Long id;
 
     @Column(name = "title", nullable = false, length = 200)

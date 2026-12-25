@@ -479,6 +479,102 @@ class BookCopyAndBatchIntegrationTest {
                                 .value("CSV import exceeds maximum allowed row limit of 1000"));
     }
 
+    @Test
+    void shouldRejectDuplicateCustomBarcodesWithoutRollingBackValidRows() throws Exception {
+        Book existingBook =
+                bookRepository.save(
+                        new Book(
+                                "Existing Book",
+                                "Existing Author",
+                                "9780132350884",
+                                BookCategory.PROGRAMMING));
+        bookCopyRepository.save(new BookCopy(existingBook, "CUSTOM-DB-01", BookStatus.AVAILABLE));
+
+        String csvContent =
+                """
+                title,author,isbn,category,copies,barcode
+                New Book A,Author One,9780134685991,PROGRAMMING,1,CUSTOM-BATCH-01
+                New Book B,Author Two,9780134494166,PROGRAMMING,1,CUSTOM-DB-01
+                Invalid Row,Author Three,bad-isbn,PROGRAMMING,1,
+                New Book C,Author Four,9780201633610,PROGRAMMING,1,CUSTOM-BATCH-01
+                New Book B,Author Two,9780134494166,PROGRAMMING,2,
+                """;
+
+        MockMultipartFile file =
+                new MockMultipartFile(
+                        "file",
+                        "duplicate-barcodes.csv",
+                        "text/csv",
+                        csvContent.getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/books/import").file(file).with(librarianJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalRows").value(5))
+                .andExpect(jsonPath("$.succeededRows").value(2))
+                .andExpect(jsonPath("$.failedRows").value(3))
+                .andExpect(jsonPath("$.titlesCreated").value(2))
+                .andExpect(jsonPath("$.existingTitlesMatched").value(0))
+                .andExpect(jsonPath("$.copiesCreated").value(3))
+                .andExpect(jsonPath("$.errors.length()").value(3))
+                .andExpect(jsonPath("$.errors[0].lineNumber").value(3))
+                .andExpect(
+                        jsonPath("$.errors[0].message")
+                                .value("Book copy barcode already exists : CUSTOM-DB-01"))
+                .andExpect(jsonPath("$.errors[1].lineNumber").value(4))
+                .andExpect(jsonPath("$.errors[1].message").value("Invalid ISBN"))
+                .andExpect(jsonPath("$.errors[2].lineNumber").value(5))
+                .andExpect(
+                        jsonPath("$.errors[2].message")
+                                .value("Book copy barcode already exists : CUSTOM-BATCH-01"));
+
+        assertThat(bookRepository.findByIsbn("9780134685991")).isPresent();
+        assertThat(bookRepository.findByIsbn("9780201633610")).isEmpty();
+        Book bookB = bookRepository.findByIsbn("9780134494166").orElseThrow();
+        assertThat(bookCopyRepository.countByBookId(bookB.getId())).isEqualTo(2);
+    }
+
+    @Test
+    void shouldSkipExistingSequentialBarcodesAndRestoreBookStatusToAvailable() throws Exception {
+        Book existing =
+                new Book("Refactoring", "Martin Fowler", "9780134757599", BookCategory.PROGRAMMING);
+        existing.setStatus(BookStatus.DAMAGED);
+        existing = bookRepository.save(existing);
+        bookCopyRepository.save(new BookCopy(existing, "9780134757599-002", BookStatus.DAMAGED));
+
+        String jsonBody =
+                """
+                [
+                  {
+                    "title": "Refactoring",
+                    "author": "Martin Fowler",
+                    "isbn": "9780134757599",
+                    "category": "PROGRAMMING",
+                    "copies": 2
+                  }
+                ]
+                """;
+
+        mockMvc.perform(
+                        post("/books/batch")
+                                .with(librarianJwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(jsonBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.succeededRows").value(1))
+                .andExpect(jsonPath("$.existingTitlesMatched").value(1))
+                .andExpect(jsonPath("$.copiesCreated").value(2));
+
+        Book updated = bookRepository.findById(existing.getId()).orElseThrow();
+        assertThat(updated.getStatus()).isEqualTo(BookStatus.AVAILABLE);
+
+        List<String> barcodes =
+                bookCopyRepository.findByBookIdOrderByIdAsc(existing.getId()).stream()
+                        .map(BookCopy::getBarcode)
+                        .toList();
+        assertThat(barcodes)
+                .containsExactly("9780134757599-002", "9780134757599-003", "9780134757599-004");
+    }
+
     private static String generateValidIsbn13(long twelveDigitPrefix) {
         String prefix = String.format("%012d", twelveDigitPrefix);
         int sum = 0;
