@@ -220,13 +220,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(
             Exception exception, HttpServletRequest request) {
-        if (exception instanceof AuthenticationException authException) {
-            throw authException;
-        }
-        if (exception instanceof AccessDeniedException accessDeniedException) {
-            throw accessDeniedException;
-        }
-
         LOG.error("Unexpected error on {}", request.getRequestURI(), exception);
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

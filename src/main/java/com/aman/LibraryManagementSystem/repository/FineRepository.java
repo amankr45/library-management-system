@@ -13,7 +13,5 @@ public interface FineRepository extends JpaRepository<Fine, Long>, JpaSpecificat
 
     Optional<Fine> findByBookIssueId(Long bookIssueId);
 
-    boolean existsByBookIssueId(Long bookIssueId);
-
     List<Fine> findByBookIssueIdIn(Collection<Long> bookIssueIds);
 }

@@ -17,15 +17,6 @@ public class BookIssueMapper {
 
     public BookIssue toEntity(
             Book book,
-            Member member,
-            LocalDate issueDate,
-            LocalDate dueDate,
-            IssueStatus issueStatus) {
-        return new BookIssue(book, null, member, issueDate, dueDate, null, issueStatus);
-    }
-
-    public BookIssue toEntity(
-            Book book,
             BookCopy bookCopy,
             Member member,
             LocalDate issueDate,
@@ -53,29 +44,6 @@ public class BookIssueMapper {
                 bookIssue.getIssueStatus(),
                 bookIssue.getOverdueDays(),
                 fineAmount,
-                bookIssue.isFinePaid(),
-                null,
-                bookIssue.getRenewalCount());
-    }
-
-    public BookIssueResponse toResponse(
-            BookIssue bookIssue,
-            IssueStatus effectiveStatus,
-            int effectiveOverdueDays,
-            BigDecimal effectiveFineAmount) {
-        BookCopy copy = bookIssue.getBookCopy();
-        return new BookIssueResponse(
-                bookIssue.getId(),
-                bookIssue.getBook().getId(),
-                copy != null ? copy.getId() : null,
-                copy != null ? copy.getBarcode() : null,
-                bookIssue.getMember().getId(),
-                bookIssue.getIssueDate(),
-                bookIssue.getDueDate(),
-                bookIssue.getReturnDate(),
-                effectiveStatus,
-                effectiveOverdueDays,
-                effectiveFineAmount,
                 bookIssue.isFinePaid(),
                 null,
                 bookIssue.getRenewalCount());

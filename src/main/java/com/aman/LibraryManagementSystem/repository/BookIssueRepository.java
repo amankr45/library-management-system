@@ -28,8 +28,6 @@ public interface BookIssueRepository
 
     List<BookIssue> findByBookCopyIsNull();
 
-    List<BookIssue> findByBookCopyIdOrderByIssueDateDesc(Long bookCopyId);
-
     boolean existsByBookId(Long bookId);
 
     boolean existsByMemberId(Long memberId);
@@ -108,11 +106,4 @@ public interface BookIssueRepository
             @Param("currentDate") LocalDate currentDate);
 
     Page<BookIssue> findByReturnDateIsNullAndDueDateBefore(LocalDate today, Pageable pageable);
-
-    List<BookIssue> findByReturnDateIsNullAndDueDateBeforeOrderByDueDateAsc(LocalDate today);
-
-    List<BookIssue> findByIssueStatusAndReturnDateIsNullAndDueDateGreaterThanEqual(
-            IssueStatus issueStatus, LocalDate today);
-
-    List<BookIssue> findByIssueStatus(IssueStatus issueStatus);
 }
