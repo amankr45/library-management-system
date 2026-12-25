@@ -22,6 +22,7 @@ import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportExcepti
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.mapper.BookMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
+import com.aman.LibraryManagementSystem.repository.BookCopyStatusCount;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookSpecifications;
@@ -31,6 +32,7 @@ import com.aman.LibraryManagementSystem.util.InputSanitizer;
 import com.aman.LibraryManagementSystem.validation.IsbnValidator;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -38,7 +40,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -103,9 +104,10 @@ public class BookServiceImpl implements BookService {
 
         Book book = repository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
 
-        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(id);
+        Map<BookStatus, Long> statusCounts =
+                toStatusCountMap(bookCopyRepository.countStatusByBookId(id));
 
-        return mapper.toResponse(book, copies);
+        return mapper.toResponse(book, statusCounts);
     }
 
     @Override
@@ -127,11 +129,11 @@ public class BookServiceImpl implements BookService {
 
         List<Long> bookIds = books.getContent().stream().map(Book::getId).toList();
 
-        Map<Long, List<BookCopy>> copiesByBookId =
+        Map<Long, Map<BookStatus, Long>> statusCountsByBookId =
                 bookIds.isEmpty()
                         ? Map.of()
-                        : bookCopyRepository.findByBookIdIn(bookIds).stream()
-                                .collect(Collectors.groupingBy(copy -> copy.getBook().getId()));
+                        : toStatusCountMapByBookId(
+                                bookCopyRepository.countStatusByBookIdIn(bookIds));
 
         List<BookResponse> content =
                 books.getContent().stream()
@@ -139,8 +141,8 @@ public class BookServiceImpl implements BookService {
                                 book ->
                                         mapper.toResponse(
                                                 book,
-                                                copiesByBookId.getOrDefault(
-                                                        book.getId(), List.of())))
+                                                statusCountsByBookId.getOrDefault(
+                                                        book.getId(), Map.of())))
                         .toList();
 
         return new BookPageResponse(
@@ -168,9 +170,10 @@ public class BookServiceImpl implements BookService {
         mapper.updateEntity(request, book);
 
         Book updatedBook = repository.save(book);
-        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(id);
+        Map<BookStatus, Long> statusCounts =
+                toStatusCountMap(bookCopyRepository.countStatusByBookId(id));
 
-        return mapper.toResponse(updatedBook, copies);
+        return mapper.toResponse(updatedBook, statusCounts);
     }
 
     @Override
@@ -542,9 +545,40 @@ public class BookServiceImpl implements BookService {
     }
 
     private void syncBookDerivedStatus(Book book) {
-        List<BookCopy> allCopies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
-        book.setStatus(Book.deriveStatus(allCopies, book.getStatus()));
+        bookCopyRepository.flush();
+        Map<BookStatus, Long> statusCounts =
+                toStatusCountMap(bookCopyRepository.countStatusByBookId(book.getId()));
+        book.setStatus(Book.deriveStatus(statusCounts, book.getStatus()));
         repository.save(book);
+    }
+
+    private Map<BookStatus, Long> toStatusCountMap(List<BookCopyStatusCount> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<BookStatus, Long> counts = new EnumMap<>(BookStatus.class);
+        for (BookCopyStatusCount row : rows) {
+            if (row.status() != null && row.copyCount() > 0) {
+                counts.merge(row.status(), row.copyCount(), Long::sum);
+            }
+        }
+        return counts;
+    }
+
+    private Map<Long, Map<BookStatus, Long>> toStatusCountMapByBookId(
+            List<BookCopyStatusCount> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<BookStatus, Long>> countsByBookId = new HashMap<>();
+        for (BookCopyStatusCount row : rows) {
+            if (row.bookId() != null && row.status() != null && row.copyCount() > 0) {
+                countsByBookId
+                        .computeIfAbsent(row.bookId(), ignored -> new EnumMap<>(BookStatus.class))
+                        .merge(row.status(), row.copyCount(), Long::sum);
+            }
+        }
+        return countsByBookId;
     }
 
     private Map<String, Integer> parseHeaderIndex(List<String> headers) {

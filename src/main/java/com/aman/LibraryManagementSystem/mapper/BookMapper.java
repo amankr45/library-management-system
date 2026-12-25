@@ -8,6 +8,7 @@ import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.util.InputSanitizer;
 import java.util.Collection;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -47,6 +48,37 @@ public class BookMapper {
         response.setTotalCopies(totalCopies);
         response.setAvailableCopies(availableCopies);
         response.setStatus(Book.deriveStatus(copies, book.getStatus()));
+
+        return response;
+    }
+
+    public BookResponse toResponse(Book book, Map<BookStatus, Long> statusCounts) {
+
+        BookResponse response = new BookResponse();
+
+        response.setId(book.getId());
+        response.setTitle(book.getTitle());
+        response.setAuthor(book.getAuthor());
+        response.setIsbn(book.getIsbn());
+        response.setCategory(book.getCategory());
+
+        long totalCopies = 0;
+        long availableCopies = 0;
+        if (statusCounts != null) {
+            for (Map.Entry<BookStatus, Long> entry : statusCounts.entrySet()) {
+                long count = entry.getValue() != null ? entry.getValue() : 0;
+                if (count > 0) {
+                    totalCopies += count;
+                    if (entry.getKey() == BookStatus.AVAILABLE) {
+                        availableCopies += count;
+                    }
+                }
+            }
+        }
+
+        response.setTotalCopies(totalCopies);
+        response.setAvailableCopies(availableCopies);
+        response.setStatus(Book.deriveStatus(statusCounts, book.getStatus()));
 
         return response;
     }

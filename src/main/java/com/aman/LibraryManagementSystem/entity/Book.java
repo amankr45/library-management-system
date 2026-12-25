@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 @Entity
 @Table(name = "books")
@@ -141,6 +142,34 @@ public class Book {
             return BookStatus.LOST;
         }
         return fallbackStatus != null ? fallbackStatus : BookStatus.AVAILABLE;
+    }
+
+    public static BookStatus deriveStatus(
+            Map<BookStatus, Long> statusCounts, BookStatus fallbackStatus) {
+        if (statusCounts == null || statusCounts.isEmpty()) {
+            return fallbackStatus != null ? fallbackStatus : BookStatus.AVAILABLE;
+        }
+        if (hasPositiveCount(statusCounts, BookStatus.AVAILABLE)) {
+            return BookStatus.AVAILABLE;
+        }
+        if (hasPositiveCount(statusCounts, BookStatus.ISSUED)) {
+            return BookStatus.ISSUED;
+        }
+        if (hasPositiveCount(statusCounts, BookStatus.RESERVED)) {
+            return BookStatus.RESERVED;
+        }
+        if (hasPositiveCount(statusCounts, BookStatus.DAMAGED)) {
+            return BookStatus.DAMAGED;
+        }
+        if (hasPositiveCount(statusCounts, BookStatus.LOST)) {
+            return BookStatus.LOST;
+        }
+        return fallbackStatus != null ? fallbackStatus : BookStatus.AVAILABLE;
+    }
+
+    private static boolean hasPositiveCount(Map<BookStatus, Long> statusCounts, BookStatus status) {
+        Long count = statusCounts.get(status);
+        return count != null && count > 0;
     }
 
     @Override

@@ -31,6 +31,7 @@ import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorExcept
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
+import com.aman.LibraryManagementSystem.repository.BookCopyStatusCount;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
@@ -125,8 +126,8 @@ class BookIssueServiceImplTest {
                 .thenReturn(List.of(copy));
 
         when(book.getId()).thenReturn(bookId);
-        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(bookCopyRepository.countStatusByBookId(bookId))
+                .thenReturn(List.of(new BookCopyStatusCount(bookId, BookStatus.ISSUED, 1L)));
 
         when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
 
@@ -164,6 +165,12 @@ class BookIssueServiceImplTest {
         verify(copy).setStatus(BookStatus.ISSUED);
 
         verify(bookCopyRepository).save(copy);
+
+        verify(bookCopyRepository).flush();
+
+        verify(bookCopyRepository).countStatusByBookId(bookId);
+
+        verify(bookCopyRepository, never()).findByBookIdOrderByIdAsc(any());
 
         verify(book).setStatus(BookStatus.ISSUED);
 
@@ -787,8 +794,8 @@ class BookIssueServiceImplTest {
                 .thenReturn(List.of(copy));
 
         when(book.getId()).thenReturn(bookId);
-        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(bookCopyRepository.countStatusByBookId(bookId))
+                .thenReturn(List.of(new BookCopyStatusCount(bookId, BookStatus.ISSUED, 1L)));
 
         when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
 
@@ -1015,7 +1022,8 @@ class BookIssueServiceImplTest {
                         eq(memberId), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
                 .thenReturn(0L);
         when(book.getId()).thenReturn(bookId);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(bookCopyRepository.countStatusByBookId(bookId))
+                .thenReturn(List.of(new BookCopyStatusCount(bookId, BookStatus.ISSUED, 1L)));
         when(bookIssueMapper.toEntity(
                         eq(book), eq(copy), eq(member), any(), any(), eq(IssueStatus.ISSUED)))
                 .thenReturn(bookIssue);
@@ -1049,8 +1057,8 @@ class BookIssueServiceImplTest {
                         eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
                 .thenReturn(List.of(copy));
         when(book.getId()).thenReturn(bookId);
-        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(bookCopyRepository.countStatusByBookId(bookId))
+                .thenReturn(List.of(new BookCopyStatusCount(bookId, BookStatus.ISSUED, 1L)));
         when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
         when(member.getMembershipType()).thenReturn(MembershipType.FACULTY);
         when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
@@ -1100,8 +1108,8 @@ class BookIssueServiceImplTest {
                         eq(bookId), eq(BookStatus.AVAILABLE), any(Pageable.class)))
                 .thenReturn(List.of(copy));
         when(book.getId()).thenReturn(bookId);
-        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(copy));
+        when(bookCopyRepository.countStatusByBookId(bookId))
+                .thenReturn(List.of(new BookCopyStatusCount(bookId, BookStatus.ISSUED, 1L)));
         when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
         when(member.getMembershipType()).thenReturn(MembershipType.STAFF);
         when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
@@ -1245,10 +1253,11 @@ class BookIssueServiceImplTest {
         when(bookIssue.getBook()).thenReturn(book);
         when(bookIssue.getBookCopy()).thenReturn(issuedCopy);
         when(book.getId()).thenReturn(bookId);
-        when(issuedCopy.getStatus()).thenReturn(BookStatus.AVAILABLE);
-        when(damagedCopy.getStatus()).thenReturn(BookStatus.DAMAGED);
-        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId))
-                .thenReturn(List.of(damagedCopy, issuedCopy));
+        when(bookCopyRepository.countStatusByBookId(bookId))
+                .thenReturn(
+                        List.of(
+                                new BookCopyStatusCount(bookId, BookStatus.DAMAGED, 1L),
+                                new BookCopyStatusCount(bookId, BookStatus.AVAILABLE, 1L)));
         when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
         when(bookIssueMapper.toResponse(
                         eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
@@ -1259,6 +1268,9 @@ class BookIssueServiceImplTest {
         assertSame(response, result);
         verify(issuedCopy).setStatus(BookStatus.AVAILABLE);
         verify(bookCopyRepository).save(issuedCopy);
+        verify(bookCopyRepository).flush();
+        verify(bookCopyRepository).countStatusByBookId(bookId);
+        verify(bookCopyRepository, never()).findByBookIdOrderByIdAsc(any());
         verify(damagedCopy, never()).setStatus(any());
         verify(book).setStatus(BookStatus.AVAILABLE);
     }

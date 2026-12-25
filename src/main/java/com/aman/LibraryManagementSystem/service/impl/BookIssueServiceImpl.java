@@ -26,6 +26,7 @@ import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveExceptio
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.BookIssueMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
+import com.aman.LibraryManagementSystem.repository.BookCopyStatusCount;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
@@ -38,6 +39,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -225,8 +227,23 @@ public class BookIssueServiceImpl implements BookIssueService {
     }
 
     private void syncBookDerivedStatus(Book book) {
-        List<BookCopy> copies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
-        book.setStatus(Book.deriveStatus(copies, book.getStatus()));
+        bookCopyRepository.flush();
+        Map<BookStatus, Long> statusCounts =
+                toStatusCountMap(bookCopyRepository.countStatusByBookId(book.getId()));
+        book.setStatus(Book.deriveStatus(statusCounts, book.getStatus()));
+    }
+
+    private Map<BookStatus, Long> toStatusCountMap(List<BookCopyStatusCount> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<BookStatus, Long> counts = new EnumMap<>(BookStatus.class);
+        for (BookCopyStatusCount row : rows) {
+            if (row.status() != null && row.copyCount() > 0) {
+                counts.merge(row.status(), row.copyCount(), Long::sum);
+            }
+        }
+        return counts;
     }
 
     @Override

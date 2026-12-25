@@ -30,6 +30,22 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
 
     boolean existsByBarcode(String barcode);
 
+    @Query(
+            "SELECT new com.aman.LibraryManagementSystem.repository.BookCopyStatusCount("
+                    + "c.book.id, c.status, COUNT(c)) "
+                    + "FROM BookCopy c "
+                    + "WHERE c.book.id = :bookId "
+                    + "GROUP BY c.book.id, c.status")
+    List<BookCopyStatusCount> countStatusByBookId(@Param("bookId") Long bookId);
+
+    @Query(
+            "SELECT new com.aman.LibraryManagementSystem.repository.BookCopyStatusCount("
+                    + "c.book.id, c.status, COUNT(c)) "
+                    + "FROM BookCopy c "
+                    + "WHERE c.book.id IN :bookIds "
+                    + "GROUP BY c.book.id, c.status")
+    List<BookCopyStatusCount> countStatusByBookIdIn(@Param("bookIds") Collection<Long> bookIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
             "SELECT c FROM BookCopy c WHERE c.book.id = :bookId AND c.status = :status ORDER BY c.id ASC")
