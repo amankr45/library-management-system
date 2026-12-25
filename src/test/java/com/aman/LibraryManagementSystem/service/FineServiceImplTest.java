@@ -5,8 +5,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.aman.LibraryManagementSystem.dto.response.FinePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.FineResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -71,7 +71,7 @@ class FineServiceImplTest {
         when(fineRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
         when(fineMapper.toResponse(fine)).thenReturn(fineResponse);
 
-        FinePageResponse result = fineService.getFines(2L, FineStatus.UNPAID, pageable);
+        PageResponse<FineResponse> result = fineService.getFines(2L, FineStatus.UNPAID, pageable);
 
         assertEquals(1, result.getContent().size());
         assertEquals(10L, result.getContent().get(0).getId());

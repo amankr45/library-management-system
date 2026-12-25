@@ -48,17 +48,21 @@ public class PageResponse<T> {
         this.last = last;
     }
 
-    public static <E, T> PageResponse<T> from(Page<E> page, Function<E, T> mapper) {
-        List<T> mappedContent = page.getContent().stream().map(mapper).toList();
-
+    public static <T> PageResponse<T> from(Page<?> page, List<T> content) {
         return new PageResponse<>(
-                mappedContent,
+                content,
                 page.getNumber(),
                 page.getSize(),
                 page.getTotalElements(),
                 page.getTotalPages(),
                 page.isFirst(),
                 page.isLast());
+    }
+
+    public static <E, T> PageResponse<T> from(Page<E> page, Function<E, T> mapper) {
+        List<T> mappedContent = page.getContent().stream().map(mapper).toList();
+
+        return from(page, mappedContent);
     }
 
     public List<T> getContent() {

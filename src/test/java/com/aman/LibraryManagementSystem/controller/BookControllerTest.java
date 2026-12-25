@@ -19,8 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.dto.request.BookRequest;
-import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.Role;
@@ -118,8 +118,8 @@ class BookControllerTest {
 
         BookResponse bookResponse = createBookResponse();
 
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 10, 1, 1, true, true);
+        PageResponse<BookResponse> pageResponse =
+                new PageResponse<>(List.of(bookResponse), 0, 10, 1, 1, true, true);
 
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(pageResponse);
@@ -149,8 +149,8 @@ class BookControllerTest {
 
         BookResponse bookResponse = createBookResponse();
 
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        PageResponse<BookResponse> pageResponse =
+                new PageResponse<>(List.of(bookResponse), 0, 12, 1, 1, true, true);
 
         when(bookService.getAllBooks(eq("clean"), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(pageResponse);
@@ -173,8 +173,8 @@ class BookControllerTest {
 
         BookResponse bookResponse = createBookResponse();
 
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        PageResponse<BookResponse> pageResponse =
+                new PageResponse<>(List.of(bookResponse), 0, 12, 1, 1, true, true);
 
         when(bookService.getAllBooks(
                         eq(null), eq(BookCategory.PROGRAMMING), eq(null), any(Pageable.class)))
@@ -198,8 +198,8 @@ class BookControllerTest {
 
         BookResponse bookResponse = createBookResponse();
 
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        PageResponse<BookResponse> pageResponse =
+                new PageResponse<>(List.of(bookResponse), 0, 12, 1, 1, true, true);
 
         when(bookService.getAllBooks(
                         eq(null), eq(null), eq(BookStatus.AVAILABLE), any(Pageable.class)))
@@ -223,8 +223,8 @@ class BookControllerTest {
 
         BookResponse bookResponse = createBookResponse();
 
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        PageResponse<BookResponse> pageResponse =
+                new PageResponse<>(List.of(bookResponse), 0, 12, 1, 1, true, true);
 
         when(bookService.getAllBooks(
                         eq("clean"),

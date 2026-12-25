@@ -12,8 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
-import com.aman.LibraryManagementSystem.dto.response.FinePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.FineResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
@@ -62,8 +62,8 @@ class FineControllerTest {
                         LocalDate.of(2026, 9, 1),
                         null,
                         null);
-        FinePageResponse pageResponse =
-                new FinePageResponse(List.of(fineResponse), 0, 20, 1L, 1, true, true);
+        PageResponse<FineResponse> pageResponse =
+                new PageResponse<>(List.of(fineResponse), 0, 20, 1L, 1, true, true);
 
         when(fineService.getFines(eq(2L), eq(FineStatus.UNPAID), any(Pageable.class)))
                 .thenReturn(pageResponse);

@@ -9,7 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.controller.BookController;
-import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.BookResponse;
+import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.repository.UserRepository;
@@ -67,7 +68,8 @@ class JwtValidationSecurityTest {
                         Role.LIBRARIAN);
         ReflectionTestUtils.setField(activeUser, "id", 1L);
 
-        BookPageResponse emptyPage = new BookPageResponse(List.of(), 0, 12, 0, 0, true, true);
+        PageResponse<BookResponse> emptyPage =
+                new PageResponse<>(List.of(), 0, 12, 0, 0, true, true);
 
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(emptyPage);

@@ -17,9 +17,8 @@ import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.controller.BookController;
 import com.aman.LibraryManagementSystem.controller.BookIssueController;
 import com.aman.LibraryManagementSystem.controller.MemberController;
-import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
-import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
+import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.User;
@@ -221,9 +220,10 @@ class SecurityRbacWebMvcTest {
         String librarianToken = jwtService.generateToken(createUser(Role.LIBRARIAN));
         String adminToken = jwtService.generateToken(createUser(Role.ADMIN));
 
-        BookPageResponse emptyPage = new BookPageResponse(List.of(), 0, 12, 0, 0, true, true);
-        BookIssuePageResponse emptyIssuePage =
-                new BookIssuePageResponse(List.of(), 0, 20, 0, 0, true, true);
+        PageResponse<BookResponse> emptyPage =
+                new PageResponse<>(List.of(), 0, 12, 0, 0, true, true);
+        PageResponse<BookIssueResponse> emptyIssuePage =
+                new PageResponse<>(List.of(), 0, 20, 0, 0, true, true);
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(emptyPage);
         PageResponse<MemberResponse> emptyMemberPage =
