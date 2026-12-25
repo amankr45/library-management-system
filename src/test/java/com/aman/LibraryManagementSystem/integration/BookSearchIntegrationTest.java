@@ -1,7 +1,7 @@
 package com.aman.LibraryManagementSystem.integration;
 
+import static com.aman.LibraryManagementSystem.security.TestJwtSupport.jwtWithRole;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,8 +26,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -41,11 +39,6 @@ class BookSearchIntegrationTest {
     @Autowired private BookRepository bookRepository;
 
     @Autowired private JdbcTemplate jdbcTemplate;
-
-    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
-        return jwt().jwt(builder -> builder.claim("role", role.name()))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
-    }
 
     @BeforeEach
     void setUp() {

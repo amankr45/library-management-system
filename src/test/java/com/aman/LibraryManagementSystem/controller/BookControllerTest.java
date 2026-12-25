@@ -1,5 +1,6 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import static com.aman.LibraryManagementSystem.security.TestJwtSupport.jwtWithRole;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,7 +10,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -37,8 +37,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -52,11 +50,6 @@ class BookControllerTest {
 
     @MockitoBean private CustomUserDetailsService userDetailsService;
 
-    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
-        return jwt().jwt(builder -> builder.claim("role", role.name()))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
-    }
-
     private BookResponse createBookResponse() {
 
         BookResponse response = new BookResponse();
@@ -69,6 +62,10 @@ class BookControllerTest {
         response.setStatus(BookStatus.AVAILABLE);
 
         return response;
+    }
+
+    private BookPageResponse singleBookPage(int size) {
+        return new BookPageResponse(List.of(createBookResponse()), 0, size, 1, 1, true, true);
     }
 
     @Test
@@ -116,10 +113,7 @@ class BookControllerTest {
     @Test
     void shouldGetAllBooksSuccessfully() throws Exception {
 
-        BookResponse bookResponse = createBookResponse();
-
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 10, 1, 1, true, true);
+        BookPageResponse pageResponse = singleBookPage(10);
 
         when(bookService.getAllBooks(eq(null), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(pageResponse);
@@ -147,10 +141,7 @@ class BookControllerTest {
     @Test
     void shouldSearchBooksSuccessfully() throws Exception {
 
-        BookResponse bookResponse = createBookResponse();
-
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        BookPageResponse pageResponse = singleBookPage(12);
 
         when(bookService.getAllBooks(eq("clean"), eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(pageResponse);
@@ -171,10 +162,7 @@ class BookControllerTest {
     @Test
     void shouldFilterBooksByCategorySuccessfully() throws Exception {
 
-        BookResponse bookResponse = createBookResponse();
-
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        BookPageResponse pageResponse = singleBookPage(12);
 
         when(bookService.getAllBooks(
                         eq(null), eq(BookCategory.PROGRAMMING), eq(null), any(Pageable.class)))
@@ -196,10 +184,7 @@ class BookControllerTest {
     @Test
     void shouldFilterBooksByStatusSuccessfully() throws Exception {
 
-        BookResponse bookResponse = createBookResponse();
-
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        BookPageResponse pageResponse = singleBookPage(12);
 
         when(bookService.getAllBooks(
                         eq(null), eq(null), eq(BookStatus.AVAILABLE), any(Pageable.class)))
@@ -221,10 +206,7 @@ class BookControllerTest {
     @Test
     void shouldFilterBooksBySearchCategoryAndStatus() throws Exception {
 
-        BookResponse bookResponse = createBookResponse();
-
-        BookPageResponse pageResponse =
-                new BookPageResponse(List.of(bookResponse), 0, 12, 1, 1, true, true);
+        BookPageResponse pageResponse = singleBookPage(12);
 
         when(bookService.getAllBooks(
                         eq("clean"),

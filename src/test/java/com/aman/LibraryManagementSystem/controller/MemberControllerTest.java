@@ -1,5 +1,6 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import static com.aman.LibraryManagementSystem.security.TestJwtSupport.jwtWithRole;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -9,7 +10,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,8 +42,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -56,11 +54,6 @@ class MemberControllerTest {
     @MockitoBean private MemberService memberService;
 
     @MockitoBean private CustomUserDetailsService userDetailsService;
-
-    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
-        return jwt().jwt(builder -> builder.claim("role", role.name()))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
-    }
 
     private MemberResponse createMemberResponse() {
 
