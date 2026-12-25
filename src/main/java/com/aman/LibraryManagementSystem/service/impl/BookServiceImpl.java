@@ -32,11 +32,13 @@ import com.aman.LibraryManagementSystem.validation.IsbnValidator;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -56,6 +58,7 @@ public class BookServiceImpl implements BookService {
     public static final long MAX_CSV_FILE_SIZE_BYTES = 5L * 1024L * 1024L;
     public static final int MAX_BATCH_ROWS = 1000;
     public static final int MAX_COPIES_PER_ROW = 1000;
+    public static final int MAX_TOTAL_COPIES_PER_BATCH = 2000;
 
     private static final Pattern AUTHOR_REGEX = Pattern.compile(BookRequest.AUTHOR_PATTERN);
 
@@ -356,6 +359,21 @@ public class BookServiceImpl implements BookService {
     }
 
     private BookBatchImportResponse processWorkItems(List<RowWorkItem> workItems) {
+        List<RowValidationResult> validations = new ArrayList<>(workItems.size());
+        long totalRequestedCopies = 0L;
+        for (RowWorkItem item : workItems) {
+            RowValidationResult validation = validateRow(item);
+            validations.add(validation);
+            if (validation.valid()) {
+                totalRequestedCopies += validation.copies();
+                if (totalRequestedCopies > MAX_TOTAL_COPIES_PER_BATCH) {
+                    throw new InvalidBatchImportException(
+                            "Batch import exceeds maximum allowed total copies of "
+                                    + MAX_TOTAL_COPIES_PER_BATCH);
+                }
+            }
+        }
+
         int succeededRows = 0;
         int failedRows = 0;
         int titlesCreated = 0;
@@ -363,8 +381,9 @@ public class BookServiceImpl implements BookService {
         int copiesCreated = 0;
         List<BatchImportRowError> errors = new ArrayList<>();
 
-        for (RowWorkItem item : workItems) {
-            RowValidationResult validation = validateRow(item);
+        for (int i = 0; i < workItems.size(); i++) {
+            RowWorkItem item = workItems.get(i);
+            RowValidationResult validation = validations.get(i);
             if (!validation.valid()) {
                 failedRows++;
                 errors.add(
@@ -505,40 +524,63 @@ public class BookServiceImpl implements BookService {
     }
 
     private List<BookCopy> createCopiesForBook(Book book, int count, List<String> customBarcodes) {
-        List<BookCopy> created = new ArrayList<>(count);
-        long existingCount = bookCopyRepository.countByBookId(book.getId());
-        long nextSeq = existingCount + 1;
+        int customCount = customBarcodes != null ? Math.min(count, customBarcodes.size()) : 0;
+        int autoCount = count - customCount;
 
-        for (int i = 0; i < count; i++) {
-            String barcode;
-            if (customBarcodes != null && i < customBarcodes.size()) {
-                barcode = InputSanitizer.sanitize(customBarcodes.get(i));
-                if (barcode == null || barcode.isBlank()) {
-                    throw new InvalidBatchImportException("Barcode must not be blank");
+        List<String> sanitizedCustomBarcodes = new ArrayList<>(customCount);
+        Set<String> assignedBarcodes = new HashSet<>();
+        for (int i = 0; i < customCount; i++) {
+            String barcode = InputSanitizer.sanitize(customBarcodes.get(i));
+            if (barcode == null || barcode.isBlank()) {
+                throw new InvalidBatchImportException("Barcode must not be blank");
+            }
+            if (!assignedBarcodes.add(barcode)) {
+                throw new DuplicateBarcodeException(barcode);
+            }
+            sanitizedCustomBarcodes.add(barcode);
+        }
+
+        if (!sanitizedCustomBarcodes.isEmpty()) {
+            Set<String> existingCustomBarcodes =
+                    bookCopyRepository.findExistingBarcodes(sanitizedCustomBarcodes);
+            if (existingCustomBarcodes != null && !existingCustomBarcodes.isEmpty()) {
+                for (String barcode : sanitizedCustomBarcodes) {
+                    if (existingCustomBarcodes.contains(barcode)) {
+                        throw new DuplicateBarcodeException(barcode);
+                    }
                 }
-                if (bookCopyRepository.existsByBarcode(barcode)) {
-                    throw new DuplicateBarcodeException(barcode);
-                }
-            } else {
-                barcode = generateUniqueBarcode(book.getIsbn(), nextSeq);
-                nextSeq++;
+            }
+        }
+
+        List<BookCopy> copiesToSave = new ArrayList<>(count);
+        for (String barcode : sanitizedCustomBarcodes) {
+            copiesToSave.add(new BookCopy(book, barcode, BookStatus.AVAILABLE));
+        }
+
+        if (autoCount > 0) {
+            long existingCount = bookCopyRepository.countByBookId(book.getId());
+            long nextSeq = existingCount + 1;
+
+            Set<String> takenBarcodes = new HashSet<>(assignedBarcodes);
+            Set<String> existingPrefixBarcodes =
+                    bookCopyRepository.findBarcodesByPrefix(book.getIsbn() + "-");
+            if (existingPrefixBarcodes != null) {
+                takenBarcodes.addAll(existingPrefixBarcodes);
             }
 
-            BookCopy copy = new BookCopy(book, barcode, BookStatus.AVAILABLE);
-            created.add(bookCopyRepository.save(copy));
+            for (int i = 0; i < autoCount; i++) {
+                String candidate = String.format("%s-%03d", book.getIsbn(), nextSeq);
+                while (takenBarcodes.contains(candidate)) {
+                    nextSeq++;
+                    candidate = String.format("%s-%03d", book.getIsbn(), nextSeq);
+                }
+                takenBarcodes.add(candidate);
+                nextSeq++;
+                copiesToSave.add(new BookCopy(book, candidate, BookStatus.AVAILABLE));
+            }
         }
 
-        return created;
-    }
-
-    private String generateUniqueBarcode(String isbn, long startingSeq) {
-        long seq = startingSeq;
-        String candidate = String.format("%s-%03d", isbn, seq);
-        while (bookCopyRepository.existsByBarcode(candidate)) {
-            seq++;
-            candidate = String.format("%s-%03d", isbn, seq);
-        }
-        return candidate;
+        return bookCopyRepository.saveAll(copiesToSave);
     }
 
     private void syncBookDerivedStatus(Book book) {

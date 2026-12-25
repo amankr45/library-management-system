@@ -479,6 +479,67 @@ class BookCopyAndBatchIntegrationTest {
                                 .value("CSV import exceeds maximum allowed row limit of 1000"));
     }
 
+    @Test
+    void shouldRejectJsonBatchExceedingAggregateCopyCapWithoutPersistingAnyRows() throws Exception {
+        StringBuilder json = new StringBuilder("[");
+        for (int i = 0; i < 3; i++) {
+            if (i > 0) {
+                json.append(',');
+            }
+            String isbn13 = generateValidIsbn13(978020000000L + i);
+            json.append("{\"title\":\"Proof Book ")
+                    .append(i + 1)
+                    .append("\",\"author\":\"Proof Author\",\"isbn\":\"")
+                    .append(isbn13)
+                    .append("\",\"category\":\"PROGRAMMING\",\"copies\":1000}");
+        }
+        json.append(']');
+
+        mockMvc.perform(
+                        post("/books/batch")
+                                .with(librarianJwt())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Batch import exceeds maximum allowed total copies of 2000"));
+
+        assertThat(bookRepository.count()).isZero();
+        assertThat(bookCopyRepository.count()).isZero();
+    }
+
+    @Test
+    void shouldRejectCsvImportExceedingAggregateCopyCapWithoutPersistingAnyRows() throws Exception {
+        StringBuilder csv = new StringBuilder("title,author,isbn,category,copies\n");
+        for (int i = 0; i < 3; i++) {
+            String isbn13 = generateValidIsbn13(978020000000L + i);
+            csv.append("Proof Book ")
+                    .append(i + 1)
+                    .append(",Proof Author,")
+                    .append(isbn13)
+                    .append(",PROGRAMMING,1000\n");
+        }
+
+        MockMultipartFile file =
+                new MockMultipartFile(
+                        "file",
+                        "oversized-copies.csv",
+                        "text/csv",
+                        csv.toString().getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/books/import").file(file).with(librarianJwt()))
+                .andExpect(status().isBadRequest())
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Batch import exceeds maximum allowed total copies of 2000"));
+
+        assertThat(bookRepository.count()).isZero();
+        assertThat(bookCopyRepository.count()).isZero();
+    }
+
     private static String generateValidIsbn13(long twelveDigitPrefix) {
         String prefix = String.format("%012d", twelveDigitPrefix);
         int sum = 0;
