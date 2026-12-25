@@ -12,8 +12,12 @@ import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.DomainException;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
+import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.exception.fine.FineAlreadySettledException;
 import com.aman.LibraryManagementSystem.exception.fine.FineNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
@@ -24,6 +28,8 @@ import com.aman.LibraryManagementSystem.exception.issue.RenewalNotAllowedExcepti
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotActiveException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
+import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import com.aman.LibraryManagementSystem.exception.policy.CirculationPolicyNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -171,7 +177,35 @@ class GlobalExceptionHandlerTest {
                 Arguments.of(
                         new ResourceInUseException("Resource is in use"),
                         HttpStatus.CONFLICT,
-                        "Resource is in use"));
+                        "Resource is in use"),
+                Arguments.of(
+                        new BookCopyNotFoundException(15L),
+                        HttpStatus.NOT_FOUND,
+                        "Book copy not found : 15"),
+                Arguments.of(
+                        new BookCopyNotFoundException(42L, 15L),
+                        HttpStatus.NOT_FOUND,
+                        "Book copy 15 not found for book : 42"),
+                Arguments.of(
+                        new DuplicateBarcodeException("BC-1001"),
+                        HttpStatus.CONFLICT,
+                        "Book copy barcode already exists : BC-1001"),
+                Arguments.of(
+                        new InvalidBookCopyStatusException("Invalid book copy status transition"),
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid book copy status transition"),
+                Arguments.of(
+                        new InvalidBatchImportException("CSV file is empty"),
+                        HttpStatus.BAD_REQUEST,
+                        "CSV file is empty"),
+                Arguments.of(
+                        new InvalidCursorException("Malformed pagination cursor"),
+                        HttpStatus.BAD_REQUEST,
+                        "Malformed pagination cursor"),
+                Arguments.of(
+                        new InvalidPaginationParameterException("Limit must be positive"),
+                        HttpStatus.BAD_REQUEST,
+                        "Limit must be positive"));
     }
 
     private static class CustomDomainException extends DomainException {

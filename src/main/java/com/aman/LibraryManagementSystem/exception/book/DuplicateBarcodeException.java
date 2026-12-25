@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.book;
 
-public class DuplicateBarcodeException extends RuntimeException {
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class DuplicateBarcodeException extends DomainException {
 
     public DuplicateBarcodeException(String barcode) {
-        super("Book copy barcode already exists : " + barcode);
+        super(HttpStatus.CONFLICT, "Book copy barcode already exists : " + barcode);
     }
 }

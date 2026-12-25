@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.book;
 
-public class InvalidBookCopyStatusException extends RuntimeException {
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class InvalidBookCopyStatusException extends DomainException {
 
     public InvalidBookCopyStatusException(String message) {
-        super(message);
+        super(HttpStatus.BAD_REQUEST, message);
     }
 }

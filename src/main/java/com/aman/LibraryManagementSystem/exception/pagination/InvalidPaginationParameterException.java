@@ -1,8 +1,11 @@
 package com.aman.LibraryManagementSystem.exception.pagination;
 
-public class InvalidPaginationParameterException extends RuntimeException {
+import com.aman.LibraryManagementSystem.exception.DomainException;
+import org.springframework.http.HttpStatus;
+
+public class InvalidPaginationParameterException extends DomainException {
 
     public InvalidPaginationParameterException(String message) {
-        super(message);
+        super(HttpStatus.BAD_REQUEST, message);
     }
 }
