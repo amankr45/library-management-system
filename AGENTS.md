@@ -8,28 +8,28 @@ All Java formatting and style checks run in strict mode and are bound to the Mav
 
 - **Auto-format Java sources (Spotless / Google Java Format AOSP)**:
   ```bash
-  mvn spotless:apply
+  ./mvnw spotless:apply
   ```
 - **Verify Java formatting (strict)**:
   ```bash
-  mvn spotless:check
+  ./mvnw spotless:check
   ```
 - **Run Checkstyle linting (strict, `config/checkstyle/checkstyle.xml`)**:
   ```bash
-  mvn checkstyle:check
+  ./mvnw checkstyle:check
   ```
 - **Compile main and test sources**:
   ```bash
-  mvn test-compile
+  ./mvnw test-compile
   ```
 - **Run full verification (tests, Spotless check, and Checkstyle check)**:
   ```bash
-  mvn verify
+  ./mvnw verify
   ```
 
 ## Pre-commit Hooks
 
-Install and run local pre-commit guardrails (large file protection, whitespace/EOF hygiene, merge conflict checks, YAML/XML validation, and Maven Spotless check):
+Install and run local pre-commit guardrails (large file protection, whitespace/EOF hygiene, merge conflict checks, YAML/XML validation, and Maven Spotless and Checkstyle checks via `./mvnw`):
 
 - **Install git hooks**:
   ```bash
@@ -44,6 +44,8 @@ Install and run local pre-commit guardrails (large file protection, whitespace/E
   pre-commit run --all-files
   ```
 
+The `pre-commit` CI job in `.github/workflows/ci.yml` enforces the 6 file-hygiene hooks on pull requests and pushes to `main` via `SKIP=spotless-check,checkstyle-check pre-commit run --all-files` (Spotless and Checkstyle run in the `integration-tests` CI job via `./mvnw --batch-mode --no-transfer-progress verify`).
+
 ## Guardrails
 
 - Do not commit `*.log` files or build artifacts (ignored via `.gitignore` and blocked by `check-added-large-files`).
@@ -54,10 +56,8 @@ Install and run local pre-commit guardrails (large file protection, whitespace/E
 Build the layered, non-root OCI image (`library-management-api`) from a clean checkout using Spring Boot Cloud Native Buildpacks (no `Dockerfile` required):
 
 ```bash
-mvn spring-boot:build-image -DskipTests
+./mvnw spring-boot:build-image -DskipTests
 ```
-
-(Omit `-DskipTests` if the PostgreSQL test database is already running on `localhost:5435/library_test_db`.)
 
 Verify that the image runs as the non-root `cnb` user and includes Paketo buildpack/SBOM metadata:
 
@@ -68,7 +68,7 @@ docker inspect --format '{{index .Config.Labels "io.buildpacks.lifecycle.metadat
 
 ## Docker Compose Verification
 
-Compose does not invoke Maven Buildpacks directly, so build the image first with `mvn spring-boot:build-image` and then start the stack:
+Compose does not invoke Maven Buildpacks directly, so build the image first with `./mvnw spring-boot:build-image` and then start the stack:
 
 1. Create a local `.env` file from the template and fill in values (for `JWT_SECRET`, supply a Base64-encoded 256-bit secret):
 
@@ -79,7 +79,7 @@ cp .env.example .env
 2. Build the OCI image and start the full stack (`postgres` and `app`):
 
 ```bash
-mvn spring-boot:build-image -DskipTests
+./mvnw spring-boot:build-image -DskipTests
 docker compose up -d
 ```
 

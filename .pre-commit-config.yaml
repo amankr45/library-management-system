@@ -14,7 +14,13 @@ repos:
     hooks:
       - id: spotless-check
         name: Maven Spotless check
-        entry: mvn -B spotless:check
+        entry: ./mvnw -B spotless:check
+        language: system
+        files: \.java$
+        pass_filenames: false
+      - id: checkstyle-check
+        name: Maven Checkstyle check
+        entry: ./mvnw -B checkstyle:check
         language: system
         files: \.java$
         pass_filenames: false
