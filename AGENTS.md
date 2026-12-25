@@ -121,8 +121,16 @@ Expected response:
 
 ### Prerequisites
 
-- **Unit and WebMvc tests**: Java 21 (no Docker or database required).
+- **Lint, format, unit, and WebMvc checks**: Java 21 (no Docker or database required).
 - **Integration tests and full verification**: Java 21 and a running Docker daemon. Testcontainers automatically starts and stops an ephemeral `postgres:16` container via Spring Boot `@ServiceConnection`—no manually started PostgreSQL instance on `localhost:5435` is required.
+
+### Lint and Format Checks
+
+Run Spotless formatting and Checkstyle checks without Docker or Testcontainers (matches the `lint-and-format` CI job):
+
+```bash
+./mvnw --batch-mode --no-transfer-progress spotless:check checkstyle:check
+```
 
 ### Fast Unit and WebMvc Tests
 
@@ -132,9 +140,17 @@ Run all service, validation, config, security, and `@WebMvcTest` controller suit
 ./mvnw --batch-mode --no-transfer-progress test -Dtest='!*RepositoryTest,!*IntegrationTest,!LibraryApplicationTests,!ActuatorSecurityTest'
 ```
 
-### Full Verification (Unit, Repository, Integration Tests & Packaging)
+### Integration Tests and Packaging
 
-Run the full test suite (including `@DataJpaTest` repository tests, `@SpringBootTest` integration tests with Testcontainers PostgreSQL 16, and Maven packaging; matches the `integration-tests` CI job):
+Run only `@DataJpaTest` repository tests and `@SpringBootTest` integration tests with Testcontainers PostgreSQL 16 plus Maven packaging, skipping duplicate Spotless and Checkstyle checks (matches the `integration-tests` CI job):
+
+```bash
+./mvnw --batch-mode --no-transfer-progress verify -Dtest='*RepositoryTest,*IntegrationTest,LibraryApplicationTests,ActuatorSecurityTest' -Dspotless.check.skip=true -Dcheckstyle.skip=true
+```
+
+### Full Local Verification (All Tests, Style Checks & Packaging)
+
+Run the entire test suite, Spotless check, Checkstyle check, and Maven packaging in a single local command:
 
 ```bash
 ./mvnw --batch-mode --no-transfer-progress verify
