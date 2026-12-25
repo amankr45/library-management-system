@@ -47,7 +47,7 @@ class CirculationPolicyServiceImplTest {
         List<CirculationPolicyResponse> result = circulationPolicyService.getAllPolicies();
 
         assertEquals(2, result.size());
-        assertSame(studentResp, result.get(0));
+        assertSame(studentResp, result.getFirst());
         assertSame(facultyResp, result.get(1));
     }
 

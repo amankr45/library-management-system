@@ -193,11 +193,10 @@ public class GlobalExceptionHandler {
                             .map(Object::toString)
                             .collect(Collectors.joining(", "));
             message =
-                    String.format(
-                            "Invalid value '%s' for parameter '%s'. Allowed values: [%s].",
-                            value, parameterName, allowedValues);
+                    "Invalid value '%s' for parameter '%s'. Allowed values: [%s]."
+                            .formatted(value, parameterName, allowedValues);
         } else {
-            message = String.format("Invalid value '%s' for parameter '%s'.", value, parameterName);
+            message = "Invalid value '%s' for parameter '%s'.".formatted(value, parameterName);
         }
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

@@ -355,7 +355,10 @@ class BookCopyAndBatchIntegrationTest {
 
         // Mark copy 0 as DAMAGED, copy 1 as LOST
         mockMvc.perform(
-                        patch("/books/{id}/copies/{copyId}", book.getId(), copies.get(0).getId())
+                        patch(
+                                        "/books/{id}/copies/{copyId}",
+                                        book.getId(),
+                                        copies.getFirst().getId())
                                 .with(librarianJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"status\":\"DAMAGED\"}"))
@@ -405,7 +408,7 @@ class BookCopyAndBatchIntegrationTest {
                 .andExpect(jsonPath("$.issueStatus").value("RETURNED"));
 
         List<BookCopy> refreshedCopies = bookCopyRepository.findByBookIdOrderByIdAsc(book.getId());
-        assertThat(refreshedCopies.get(0).getStatus()).isEqualTo(BookStatus.DAMAGED);
+        assertThat(refreshedCopies.getFirst().getStatus()).isEqualTo(BookStatus.DAMAGED);
         assertThat(refreshedCopies.get(1).getStatus()).isEqualTo(BookStatus.LOST);
         assertThat(refreshedCopies.get(2).getStatus()).isEqualTo(BookStatus.AVAILABLE);
     }
@@ -480,7 +483,7 @@ class BookCopyAndBatchIntegrationTest {
     }
 
     private static String generateValidIsbn13(long twelveDigitPrefix) {
-        String prefix = String.format("%012d", twelveDigitPrefix);
+        String prefix = "%012d".formatted(twelveDigitPrefix);
         int sum = 0;
         for (int i = 0; i < 12; i++) {
             int digit = prefix.charAt(i) - '0';

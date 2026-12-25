@@ -74,7 +74,7 @@ class FineServiceImplTest {
         FinePageResponse result = fineService.getFines(2L, FineStatus.UNPAID, pageable);
 
         assertEquals(1, result.getContent().size());
-        assertEquals(10L, result.getContent().get(0).getId());
+        assertEquals(10L, result.getContent().getFirst().getId());
         assertEquals(0, result.getPage());
         assertEquals(20, result.getSize());
         assertEquals(1L, result.getTotalElements());

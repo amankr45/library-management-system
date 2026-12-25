@@ -533,10 +533,10 @@ public class BookServiceImpl implements BookService {
 
     private String generateUniqueBarcode(String isbn, long startingSeq) {
         long seq = startingSeq;
-        String candidate = String.format("%s-%03d", isbn, seq);
+        String candidate = "%s-%03d".formatted(isbn, seq);
         while (bookCopyRepository.existsByBarcode(candidate)) {
             seq++;
-            candidate = String.format("%s-%03d", isbn, seq);
+            candidate = "%s-%03d".formatted(isbn, seq);
         }
         return candidate;
     }
