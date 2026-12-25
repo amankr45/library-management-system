@@ -246,32 +246,4 @@
 		</plugins>
 	</build>
 
-	<profiles>
-		<profile>
-			<id>publish-image</id>
-			<activation>
-				<property>
-					<name>docker.publishRegistry.username</name>
-				</property>
-			</activation>
-			<build>
-				<plugins>
-					<plugin>
-						<groupId>org.springframework.boot</groupId>
-						<artifactId>spring-boot-maven-plugin</artifactId>
-						<configuration>
-							<docker>
-								<publishRegistry>
-									<url>${docker.publishRegistry.url}</url>
-									<username>${docker.publishRegistry.username}</username>
-									<password>${docker.publishRegistry.password}</password>
-								</publishRegistry>
-							</docker>
-						</configuration>
-					</plugin>
-				</plugins>
-			</build>
-		</profile>
-	</profiles>
-
 </project>
