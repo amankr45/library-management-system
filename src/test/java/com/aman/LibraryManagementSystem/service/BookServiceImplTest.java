@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.aman.LibraryManagementSystem.dto.request.BookRequest;
+import com.aman.LibraryManagementSystem.dto.response.BookCopyResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
+import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
 import com.aman.LibraryManagementSystem.mapper.BookMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
@@ -133,5 +137,45 @@ class BookServiceImplTest {
 
         verify(bookIssueRepository).existsByBookId(bookId);
         verify(bookRepository).delete(existingBook);
+    }
+
+    @Test
+    void shouldGetBookCopyByBarcodeTrimmingWhitespace() {
+        Book book =
+                new Book(
+                        "Clean Code",
+                        "Robert C. Martin",
+                        "9780132350884",
+                        BookCategory.PROGRAMMING);
+        BookCopy copy = new BookCopy(book, "9780132350884-001", BookStatus.AVAILABLE);
+        BookCopyResponse expected =
+                new BookCopyResponse(10L, 1L, "9780132350884-001", BookStatus.AVAILABLE);
+
+        when(bookCopyRepository.findByBarcode("9780132350884-001")).thenReturn(Optional.of(copy));
+        when(bookMapper.toCopyResponse(copy)).thenReturn(expected);
+
+        BookCopyResponse result = bookService.getBookCopyByBarcode("  9780132350884-001  ");
+
+        assertSame(expected, result);
+        verify(bookCopyRepository).findByBarcode("9780132350884-001");
+    }
+
+    @Test
+    void shouldThrowBookCopyNotFoundWhenBarcodeDoesNotExist() {
+        when(bookCopyRepository.findByBarcode("UNKNOWN-BC")).thenReturn(Optional.empty());
+
+        BookCopyNotFoundException ex =
+                assertThrows(
+                        BookCopyNotFoundException.class,
+                        () -> bookService.getBookCopyByBarcode("UNKNOWN-BC"));
+
+        assertTrue(ex.getMessage().contains("UNKNOWN-BC"));
+    }
+
+    @Test
+    void shouldThrowIllegalArgumentWhenLookupBarcodeIsBlank() {
+        assertThrows(IllegalArgumentException.class, () -> bookService.getBookCopyByBarcode("   "));
+
+        verifyNoInteractions(bookCopyRepository);
     }
 }

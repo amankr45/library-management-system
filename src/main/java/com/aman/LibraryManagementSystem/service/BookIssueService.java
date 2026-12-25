@@ -1,5 +1,7 @@
 package com.aman.LibraryManagementSystem.service;
 
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckInRequest;
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckOutRequest;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
@@ -11,7 +13,11 @@ import org.springframework.data.domain.Pageable;
 public interface BookIssueService {
     BookIssueResponse issueBook(BookIssueRequest request);
 
+    BookIssueResponse checkOutByBarcode(BarcodeCheckOutRequest request);
+
     BookIssueResponse returnBook(Long issueId);
+
+    BookIssueResponse checkInByBarcode(BarcodeCheckInRequest request);
 
     BookIssueResponse renewBook(Long issueId);
 

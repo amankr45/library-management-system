@@ -16,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckInRequest;
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckOutRequest;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
@@ -25,6 +27,7 @@ import com.aman.LibraryManagementSystem.enums.FineStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.Role;
+import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyIssuedException;
 import com.aman.LibraryManagementSystem.exception.issue.BookAlreadyReturnedException;
@@ -839,5 +842,193 @@ class BookIssueControllerTest {
                 .andExpect(jsonPath("$.overdueDays").value(5))
                 .andExpect(jsonPath("$.fineAmount").value(25.00))
                 .andExpect(jsonPath("$.finePaid").value(false));
+    }
+
+    // ============================================================
+    // BARCODE CHECKOUT & CHECKIN ENDPOINTS
+    // ============================================================
+
+    @Test
+    void shouldCheckOutByBarcodeOnBothControllerAliases() throws Exception {
+        BookIssueResponse response =
+                new BookIssueResponse(
+                        10L,
+                        101L,
+                        50L,
+                        "9780132350884-001",
+                        1L,
+                        LocalDate.of(2026, 8, 13),
+                        LocalDate.of(2026, 8, 27),
+                        null,
+                        IssueStatus.ISSUED,
+                        0L,
+                        new BigDecimal("0.00"),
+                        false,
+                        null,
+                        0);
+
+        when(bookIssueService.checkOutByBarcode(any(BarcodeCheckOutRequest.class)))
+                .thenReturn(response);
+
+        String body =
+                """
+                {
+                  "itemBarcode": "  9780132350884-001  ",
+                  "memberEmail": "  alice@test.com  "
+                }
+                """;
+
+        mockMvc.perform(
+                        post("/book-issues/check-out-by-barcode")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.copyBarcode").value("9780132350884-001"))
+                .andExpect(jsonPath("$.issueStatus").value("ISSUED"));
+
+        mockMvc.perform(
+                        post("/issues/check-out-by-barcode")
+                                .with(jwtWithRole(Role.ADMIN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(10));
+
+        ArgumentCaptor<BarcodeCheckOutRequest> captor =
+                ArgumentCaptor.forClass(BarcodeCheckOutRequest.class);
+        verify(bookIssueService, org.mockito.Mockito.times(2)).checkOutByBarcode(captor.capture());
+        assertEquals("9780132350884-001", captor.getValue().getItemBarcode());
+        assertEquals("alice@test.com", captor.getValue().getMemberEmail());
+    }
+
+    @Test
+    void shouldReturn400WhenBarcodeCheckoutMissingMemberIdentifierOrBarcode() throws Exception {
+        mockMvc.perform(
+                        post("/book-issues/check-out-by-barcode")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "itemBarcode": "9780132350884-001"
+                                        }
+                                        """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(
+                        post("/book-issues/check-out-by-barcode")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "itemBarcode": "   ",
+                                          "memberId": 1
+                                        }
+                                        """))
+                .andExpect(status().isBadRequest());
+
+        verify(bookIssueService, never()).checkOutByBarcode(any());
+    }
+
+    @Test
+    void shouldMapBarcodeCheckoutErrorsToProperStatuses() throws Exception {
+        when(bookIssueService.checkOutByBarcode(any(BarcodeCheckOutRequest.class)))
+                .thenThrow(new BookCopyNotFoundException("UNKNOWN-BC"));
+
+        mockMvc.perform(
+                        post("/book-issues/check-out-by-barcode")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "itemBarcode": "UNKNOWN-BC",
+                                          "memberId": 1
+                                        }
+                                        """))
+                .andExpect(status().isNotFound());
+
+        when(bookIssueService.checkOutByBarcode(any(BarcodeCheckOutRequest.class)))
+                .thenThrow(new BookAlreadyIssuedException("Copy already issued"));
+
+        mockMvc.perform(
+                        post("/book-issues/check-out-by-barcode")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "itemBarcode": "BC-ISSUED",
+                                          "memberId": 1
+                                        }
+                                        """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void shouldCheckInByBarcodeOnBothControllerAliases() throws Exception {
+        BookIssueResponse response =
+                new BookIssueResponse(
+                        10L,
+                        101L,
+                        50L,
+                        "9780132350884-001",
+                        1L,
+                        LocalDate.of(2026, 8, 13),
+                        LocalDate.of(2026, 8, 27),
+                        LocalDate.of(2026, 8, 20),
+                        IssueStatus.RETURNED,
+                        0L,
+                        new BigDecimal("0.00"),
+                        false,
+                        null,
+                        0);
+
+        when(bookIssueService.checkInByBarcode(any(BarcodeCheckInRequest.class)))
+                .thenReturn(response);
+
+        String body =
+                """
+                {
+                  "itemBarcode": "  9780132350884-001  "
+                }
+                """;
+
+        mockMvc.perform(
+                        post("/book-issues/check-in-by-barcode")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.issueStatus").value("RETURNED"))
+                .andExpect(jsonPath("$.copyBarcode").value("9780132350884-001"));
+
+        mockMvc.perform(
+                        post("/issues/check-in-by-barcode")
+                                .with(jwtWithRole(Role.ADMIN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.issueStatus").value("RETURNED"));
+    }
+
+    @Test
+    void shouldReturn400WhenBarcodeCheckInItemBarcodeIsBlank() throws Exception {
+        mockMvc.perform(
+                        post("/book-issues/check-in-by-barcode")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                          "itemBarcode": "   "
+                                        }
+                                        """))
+                .andExpect(status().isBadRequest());
+
+        verify(bookIssueService, never()).checkInByBarcode(any());
     }
 }

@@ -1,5 +1,7 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckInRequest;
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckOutRequest;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
@@ -40,6 +42,34 @@ public class BookIssueController {
         BookIssueResponse response = bookIssueService.issueBook(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(
+            summary = "Check out a book by barcode",
+            description =
+                    "Checks out an available physical book copy by barcode to a member identified"
+                            + " by email or ID.")
+    @PostMapping("/check-out-by-barcode")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<BookIssueResponse> checkOutByBarcode(
+            @Valid @RequestBody BarcodeCheckOutRequest request) {
+        BookIssueResponse response = bookIssueService.checkOutByBarcode(request);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(
+            summary = "Check in a book by barcode",
+            description =
+                    "Checks in an active book loan by physical copy barcode and records any overdue"
+                            + " fine.")
+    @PostMapping("/check-in-by-barcode")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<BookIssueResponse> checkInByBarcode(
+            @Valid @RequestBody BarcodeCheckInRequest request) {
+        BookIssueResponse response = bookIssueService.checkInByBarcode(request);
+
+        return ResponseEntity.ok(response);
     }
 
     @Operation(

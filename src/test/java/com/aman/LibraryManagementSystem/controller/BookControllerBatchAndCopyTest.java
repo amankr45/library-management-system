@@ -283,4 +283,31 @@ class BookControllerBatchAndCopyTest {
                                 .content("[]"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void shouldGetBookCopyByBarcodeAndReturn404WhenMissing() throws Exception {
+        BookCopyResponse copy =
+                new BookCopyResponse(100L, 1L, "9780132350884-001", BookStatus.AVAILABLE);
+
+        when(bookService.getBookCopyByBarcode("9780132350884-001")).thenReturn(copy);
+        when(bookService.getBookCopyByBarcode("MISSING-BC"))
+                .thenThrow(new BookCopyNotFoundException("MISSING-BC"));
+
+        mockMvc.perform(
+                        get("/books/copies/barcode/{barcode}", "9780132350884-001")
+                                .with(jwtWithRole(Role.LIBRARIAN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100))
+                .andExpect(jsonPath("$.bookId").value(1))
+                .andExpect(jsonPath("$.barcode").value("9780132350884-001"))
+                .andExpect(jsonPath("$.status").value("AVAILABLE"));
+
+        mockMvc.perform(
+                        get("/books/copies/barcode/{barcode}", "MISSING-BC")
+                                .with(jwtWithRole(Role.ADMIN)))
+                .andExpect(status().isNotFound())
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Book copy not found with barcode : MISSING-BC"));
+    }
 }

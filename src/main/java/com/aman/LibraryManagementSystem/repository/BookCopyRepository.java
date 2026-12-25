@@ -30,6 +30,12 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
 
     boolean existsByBarcode(String barcode);
 
+    Optional<BookCopy> findByBarcode(String barcode);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM BookCopy c WHERE c.barcode = :barcode")
+    Optional<BookCopy> findByBarcodeForUpdate(@Param("barcode") String barcode);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
             "SELECT c FROM BookCopy c WHERE c.book.id = :bookId AND c.status = :status ORDER BY c.id ASC")
