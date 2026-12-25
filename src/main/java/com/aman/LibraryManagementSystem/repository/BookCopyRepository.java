@@ -24,8 +24,6 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
 
     long countByBookId(Long bookId);
 
-    long countByBookIdAndStatus(Long bookId, BookStatus status);
-
     boolean existsByBookId(Long bookId);
 
     boolean existsByBarcode(String barcode);

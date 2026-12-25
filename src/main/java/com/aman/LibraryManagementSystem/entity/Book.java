@@ -101,11 +101,6 @@ public class Book {
         return copies;
     }
 
-    public void addCopy(BookCopy copy) {
-        copies.add(copy);
-        copy.setBook(this);
-    }
-
     public static BookStatus deriveStatus(Collection<BookCopy> copies, BookStatus fallbackStatus) {
         if (copies == null || copies.isEmpty()) {
             return fallbackStatus != null ? fallbackStatus : BookStatus.AVAILABLE;
