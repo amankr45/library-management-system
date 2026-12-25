@@ -9,7 +9,7 @@ public class BookCopy {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "bookCopySeqGen")
-    @SequenceGenerator(name = "bookCopySeqGen", sequenceName = "book_copy_seq", allocationSize = 1)
+    @SequenceGenerator(name = "bookCopySeqGen", sequenceName = "book_copy_seq", allocationSize = 50)
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
