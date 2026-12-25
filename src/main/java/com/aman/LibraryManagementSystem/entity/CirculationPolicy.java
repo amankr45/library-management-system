@@ -24,6 +24,12 @@ public class CirculationPolicy {
     @Column(name = "renewal_duration_days", nullable = false)
     private int renewalDurationDays;
 
+    @Column(name = "max_active_holds", nullable = false)
+    private int maxActiveHolds;
+
+    @Column(name = "hold_pickup_window_days", nullable = false)
+    private int holdPickupWindowDays;
+
     protected CirculationPolicy() {}
 
     public CirculationPolicy(
@@ -32,11 +38,31 @@ public class CirculationPolicy {
             int maxActiveLoans,
             int maxRenewals,
             int renewalDurationDays) {
+        this(
+                membershipType,
+                loanDurationDays,
+                maxActiveLoans,
+                maxRenewals,
+                renewalDurationDays,
+                membershipType.getMaxActiveHolds(),
+                membershipType.getHoldPickupWindowDays());
+    }
+
+    public CirculationPolicy(
+            MembershipType membershipType,
+            int loanDurationDays,
+            int maxActiveLoans,
+            int maxRenewals,
+            int renewalDurationDays,
+            int maxActiveHolds,
+            int holdPickupWindowDays) {
         this.membershipType = membershipType;
         this.loanDurationDays = loanDurationDays;
         this.maxActiveLoans = maxActiveLoans;
         this.maxRenewals = maxRenewals;
         this.renewalDurationDays = renewalDurationDays;
+        this.maxActiveHolds = maxActiveHolds;
+        this.holdPickupWindowDays = holdPickupWindowDays;
     }
 
     public MembershipType getMembershipType() {
@@ -73,5 +99,21 @@ public class CirculationPolicy {
 
     public void setRenewalDurationDays(int renewalDurationDays) {
         this.renewalDurationDays = renewalDurationDays;
+    }
+
+    public int getMaxActiveHolds() {
+        return maxActiveHolds;
+    }
+
+    public void setMaxActiveHolds(int maxActiveHolds) {
+        this.maxActiveHolds = maxActiveHolds;
+    }
+
+    public int getHoldPickupWindowDays() {
+        return holdPickupWindowDays;
+    }
+
+    public void setHoldPickupWindowDays(int holdPickupWindowDays) {
+        this.holdPickupWindowDays = holdPickupWindowDays;
     }
 }

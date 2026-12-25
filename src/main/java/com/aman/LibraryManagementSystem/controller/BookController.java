@@ -131,8 +131,7 @@ public class BookController {
 
     @Operation(
             summary = "Update a book copy status",
-            description =
-                    "Updates an individual physical copy status (AVAILABLE, LOST, DAMAGED, RESERVED).")
+            description = "Updates an individual physical copy status (AVAILABLE, LOST, DAMAGED).")
     @RequestMapping(
             value = {"/{id}/copies/{copyId}", "/{id}/copies/{copyId}/status"},
             method = {RequestMethod.PATCH, RequestMethod.PUT})

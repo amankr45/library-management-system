@@ -34,6 +34,9 @@ public interface BookIssueRepository
 
     boolean existsByMemberId(Long memberId);
 
+    boolean existsByBookIdAndMemberIdAndIssueStatusIn(
+            Long bookId, Long memberId, Collection<IssueStatus> statuses);
+
     @Query(
             """
             SELECT bi FROM BookIssue bi
