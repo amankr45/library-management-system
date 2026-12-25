@@ -25,14 +25,25 @@ public class CirculationPolicySeeder implements ApplicationRunner {
     public void seedDefaultPolicies() {
         List<CirculationPolicy> defaultPolicies =
                 List.of(
-                        new CirculationPolicy(MembershipType.STUDENT, 14, 3, 2, 7),
-                        new CirculationPolicy(MembershipType.FACULTY, 30, 10, 3, 14),
-                        new CirculationPolicy(MembershipType.STAFF, 21, 5, 2, 7));
+                        createDefaultPolicy(MembershipType.STUDENT),
+                        createDefaultPolicy(MembershipType.FACULTY),
+                        createDefaultPolicy(MembershipType.STAFF));
 
         for (CirculationPolicy policy : defaultPolicies) {
             if (!circulationPolicyRepository.existsById(policy.getMembershipType())) {
                 circulationPolicyRepository.save(policy);
             }
         }
+    }
+
+    private CirculationPolicy createDefaultPolicy(MembershipType type) {
+        return new CirculationPolicy(
+                type,
+                type.getLoanDurationDays(),
+                type.getMaxActiveLoans(),
+                type.getMaxRenewals(),
+                type.getRenewalDurationDays(),
+                type.getMaxActiveHolds(),
+                type.getHoldPickupWindowDays());
     }
 }

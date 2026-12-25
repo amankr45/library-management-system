@@ -1,14 +1,11 @@
 package com.aman.LibraryManagementSystem.config;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @Configuration
 @EnableScheduling
-@ConditionalOnProperty(
-        prefix = "library.circulation.overdue",
-        name = "enabled",
-        havingValue = "true",
-        matchIfMissing = true)
+@ConditionalOnExpression(
+        "${library.circulation.overdue.enabled:true} or ${library.circulation.holds.enabled:true}")
 public class SchedulingConfig {}

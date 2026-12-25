@@ -8,6 +8,7 @@ public class CirculationProperties {
 
     private Fine fine = new Fine();
     private Overdue overdue = new Overdue();
+    private Holds holds = new Holds();
 
     public Fine getFine() {
         return fine;
@@ -23,6 +24,14 @@ public class CirculationProperties {
 
     public void setOverdue(Overdue overdue) {
         this.overdue = overdue;
+    }
+
+    public Holds getHolds() {
+        return holds;
+    }
+
+    public void setHolds(Holds holds) {
+        this.holds = holds;
     }
 
     public static class Fine {
@@ -57,6 +66,27 @@ public class CirculationProperties {
 
     public static class Overdue {
         private String cron = "0 0 1 * * *";
+        private boolean enabled = true;
+
+        public String getCron() {
+            return cron;
+        }
+
+        public void setCron(String cron) {
+            this.cron = cron;
+        }
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    public static class Holds {
+        private String cron = "0 */15 * * * *";
         private boolean enabled = true;
 
         public String getCron() {

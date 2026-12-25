@@ -13,6 +13,7 @@ import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
+import com.aman.LibraryManagementSystem.enums.HoldStatus;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException;
 import com.aman.LibraryManagementSystem.exception.book.BookNotFoundException;
@@ -22,6 +23,7 @@ import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportExcepti
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.mapper.BookMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
+import com.aman.LibraryManagementSystem.repository.BookHoldRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookSpecifications;
@@ -62,6 +64,7 @@ public class BookServiceImpl implements BookService {
     private final BookRepository repository;
     private final BookCopyRepository bookCopyRepository;
     private final BookIssueRepository bookIssueRepository;
+    private final BookHoldRepository bookHoldRepository;
     private final BookMapper mapper;
     private final TransactionTemplate requiresNewTx;
 
@@ -69,11 +72,13 @@ public class BookServiceImpl implements BookService {
             BookRepository repository,
             BookCopyRepository bookCopyRepository,
             BookIssueRepository bookIssueRepository,
+            BookHoldRepository bookHoldRepository,
             BookMapper mapper,
             PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.bookCopyRepository = bookCopyRepository;
         this.bookIssueRepository = bookIssueRepository;
+        this.bookHoldRepository = bookHoldRepository;
         this.mapper = mapper;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
         this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -184,6 +189,11 @@ public class BookServiceImpl implements BookService {
                     "Cannot delete book with id " + id + " because it has existing issue records.");
         }
 
+        if (bookHoldRepository.existsByBookId(id)) {
+            throw new ResourceInUseException(
+                    "Cannot delete book with id " + id + " because it has existing hold records.");
+        }
+
         repository.delete(book);
     }
 
@@ -241,13 +251,25 @@ public class BookServiceImpl implements BookService {
 
         BookCopy copy =
                 bookCopyRepository
-                        .findByIdAndBookId(copyId, bookId)
+                        .findByIdAndBookIdForUpdate(copyId, bookId)
                         .orElseThrow(() -> new BookCopyNotFoundException(bookId, copyId));
 
         BookStatus newStatus = request.getStatus();
         if (newStatus == BookStatus.ISSUED) {
             throw new InvalidBookCopyStatusException(
                     "Copy status cannot be set to ISSUED directly; use the issue endpoint instead");
+        }
+        if (newStatus == BookStatus.RESERVED) {
+            throw new InvalidBookCopyStatusException(
+                    "Copy status cannot be set to RESERVED directly; use the holds workflow"
+                            + " instead");
+        }
+        if (copy.getStatus() == BookStatus.RESERVED
+                || bookHoldRepository.existsByBookCopyIdAndStatus(
+                        copyId, HoldStatus.READY_FOR_PICKUP)) {
+            throw new InvalidBookCopyStatusException(
+                    "Copy status cannot be modified while it is bound to an active"
+                            + " READY_FOR_PICKUP hold");
         }
 
         copy.setStatus(newStatus);

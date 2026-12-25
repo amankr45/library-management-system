@@ -165,4 +165,55 @@ class CirculationPolicyControllerTest {
 
         verify(circulationPolicyService, never()).getAllPolicies();
     }
+
+    @Test
+    void shouldUpdatePolicyHoldLimitsAndPickupWindow() throws Exception {
+        CirculationPolicyResponse updated =
+                new CirculationPolicyResponse(MembershipType.STUDENT, 14, 3, 2, 7, 4, 5);
+
+        when(circulationPolicyService.updatePolicy(
+                        eq(MembershipType.STUDENT), any(CirculationPolicyRequest.class)))
+                .thenReturn(updated);
+
+        mockMvc.perform(
+                        put("/circulation-policies/{membershipType}", "STUDENT")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                            "loanDurationDays": 14,
+                                            "maxActiveLoans": 3,
+                                            "maxRenewals": 2,
+                                            "renewalDurationDays": 7,
+                                            "maxActiveHolds": 4,
+                                            "holdPickupWindowDays": 5
+                                        }
+                                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxActiveHolds").value(4))
+                .andExpect(jsonPath("$.holdPickupWindowDays").value(5));
+    }
+
+    @Test
+    void shouldRejectNonPositiveHoldPolicyValues() throws Exception {
+        mockMvc.perform(
+                        put("/circulation-policies/{membershipType}", "STUDENT")
+                                .with(jwtWithRole(Role.LIBRARIAN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {
+                                            "loanDurationDays": 14,
+                                            "maxActiveLoans": 3,
+                                            "maxRenewals": 2,
+                                            "renewalDurationDays": 7,
+                                            "maxActiveHolds": 0,
+                                            "holdPickupWindowDays": -2
+                                        }
+                                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.maxActiveHolds").exists())
+                .andExpect(jsonPath("$.fieldErrors.holdPickupWindowDays").exists());
+    }
 }

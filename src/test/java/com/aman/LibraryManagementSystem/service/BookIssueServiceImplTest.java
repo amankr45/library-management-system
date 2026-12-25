@@ -10,6 +10,7 @@ import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
+import com.aman.LibraryManagementSystem.entity.BookHold;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -72,6 +73,8 @@ class BookIssueServiceImplTest {
 
     @Mock private BookIssueMapper bookIssueMapper;
 
+    @Mock private BookHoldService bookHoldService;
+
     private CirculationProperties circulationProperties;
     private FineCalculator fineCalculator;
     private Clock fixedClock;
@@ -94,6 +97,7 @@ class BookIssueServiceImplTest {
                         fineRepository,
                         bookIssueMapper,
                         fineCalculator,
+                        bookHoldService,
                         fixedClock);
     }
 
@@ -1405,6 +1409,135 @@ class BookIssueServiceImplTest {
         when(bookIssue.getRenewalCount()).thenReturn(2);
 
         assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowRenewalNotAllowedWhenAnotherMemberHasActiveHold() {
+        BookIssue bookIssue = mock(BookIssue.class);
+        Member member = mock(Member.class);
+        Book book = mock(Book.class);
+
+        when(bookIssueRepository.findById(1L)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getDueDate()).thenReturn(LocalDate.now(fixedClock).plusDays(3));
+        when(bookIssue.getMember()).thenReturn(member);
+        when(bookIssue.getBook()).thenReturn(book);
+        when(book.getId()).thenReturn(101L);
+        when(member.getId()).thenReturn(1L);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(bookHoldService.hasActiveHoldByOtherMember(101L, 1L)).thenReturn(true);
+
+        assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldTrapQueuedHoldOnReturnInsteadOfMarkingCopyAvailable() {
+        Long issueId = 20L;
+        Long bookId = 101L;
+        Long copyId = 301L;
+
+        Book book = mock(Book.class);
+        BookCopy issuedCopy = mock(BookCopy.class);
+        BookHold trappedHold = mock(BookHold.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository.findById(issueId)).thenReturn(Optional.of(bookIssue));
+        when(bookIssue.getIssueStatus()).thenReturn(IssueStatus.ISSUED);
+        when(bookIssue.getBook()).thenReturn(book);
+        when(bookIssue.getBookCopy()).thenReturn(issuedCopy);
+        when(book.getId()).thenReturn(bookId);
+        when(issuedCopy.getId()).thenReturn(copyId);
+        when(issuedCopy.getStatus()).thenReturn(BookStatus.RESERVED);
+        when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId))
+                .thenReturn(Optional.of(issuedCopy));
+        when(bookHoldService.trapNextHoldForCopy(issuedCopy)).thenReturn(Optional.of(trappedHold));
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(issuedCopy));
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        BookIssueResponse result = bookIssueService.returnBook(issueId);
+
+        assertSame(response, result);
+        verify(bookHoldService).trapNextHoldForCopy(issuedCopy);
+        verify(issuedCopy, never()).setStatus(BookStatus.AVAILABLE);
+        verify(book).setStatus(BookStatus.RESERVED);
+    }
+
+    @Test
+    void shouldIssueReservedCopyToHoldingMemberAndFulfillHold() {
+        Long bookId = 101L;
+        Long memberId = 2L;
+        Long copyId = 301L;
+
+        BookIssueRequest request = new BookIssueRequest(bookId, memberId, copyId);
+        Book book = mock(Book.class);
+        BookCopy reservedCopy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+        BookHold readyHold = mock(BookHold.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId))
+                .thenReturn(Optional.of(reservedCopy));
+        when(reservedCopy.getId()).thenReturn(copyId);
+        when(reservedCopy.getStatus()).thenReturn(BookStatus.RESERVED);
+        when(bookHoldService.findReadyHoldForCopyAndMember(copyId, memberId))
+                .thenReturn(Optional.of(readyHold));
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(eq(memberId), any()))
+                .thenReturn(0L);
+        when(book.getId()).thenReturn(bookId);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(bookId)).thenReturn(List.of(reservedCopy));
+        when(bookIssueMapper.toEntity(
+                        eq(book),
+                        eq(reservedCopy),
+                        eq(member),
+                        any(LocalDate.class),
+                        any(LocalDate.class),
+                        eq(IssueStatus.ISSUED)))
+                .thenReturn(bookIssue);
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        BookIssueResponse result = bookIssueService.issueBook(request);
+
+        assertSame(response, result);
+        verify(reservedCopy).setStatus(BookStatus.ISSUED);
+        verify(bookHoldService).fulfillHold(readyHold);
+    }
+
+    @Test
+    void shouldRejectIssuingReservedCopyToDifferentMember() {
+        Long bookId = 101L;
+        Long otherMemberId = 3L;
+        Long copyId = 301L;
+
+        BookIssueRequest request = new BookIssueRequest(bookId, otherMemberId, copyId);
+        Book book = mock(Book.class);
+        BookCopy reservedCopy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(otherMemberId)).thenReturn(Optional.of(member));
+        when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId))
+                .thenReturn(Optional.of(reservedCopy));
+        when(reservedCopy.getId()).thenReturn(copyId);
+        when(reservedCopy.getStatus()).thenReturn(BookStatus.RESERVED);
+        when(bookHoldService.findReadyHoldForCopyAndMember(copyId, otherMemberId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(BookAlreadyIssuedException.class, () -> bookIssueService.issueBook(request));
+        verify(bookHoldService, never()).fulfillHold(any());
         verify(bookIssueRepository, never()).save(any());
     }
 }

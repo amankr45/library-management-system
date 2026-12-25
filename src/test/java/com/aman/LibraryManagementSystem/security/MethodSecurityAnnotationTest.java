@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
 import com.aman.LibraryManagementSystem.controller.BookController;
+import com.aman.LibraryManagementSystem.controller.BookHoldController;
 import com.aman.LibraryManagementSystem.controller.BookIssueController;
 import com.aman.LibraryManagementSystem.controller.CirculationPolicyController;
 import com.aman.LibraryManagementSystem.controller.FineController;
@@ -22,6 +23,7 @@ class MethodSecurityAnnotationTest {
     private static final List<Class<?>> PROTECTED_CONTROLLERS =
             List.of(
                     BookController.class,
+                    BookHoldController.class,
                     MemberController.class,
                     BookIssueController.class,
                     CirculationPolicyController.class,

@@ -7,6 +7,7 @@ import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
+import com.aman.LibraryManagementSystem.entity.BookHold;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
 import com.aman.LibraryManagementSystem.entity.Fine;
 import com.aman.LibraryManagementSystem.entity.Member;
@@ -31,6 +32,7 @@ import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.FineRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookIssueSpecifications;
+import com.aman.LibraryManagementSystem.service.BookHoldService;
 import com.aman.LibraryManagementSystem.service.BookIssueService;
 import com.aman.LibraryManagementSystem.service.FineCalculator;
 import com.aman.LibraryManagementSystem.util.CursorCodec;
@@ -41,6 +43,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
@@ -65,6 +68,7 @@ public class BookIssueServiceImpl implements BookIssueService {
     private final FineRepository fineRepository;
     private final BookIssueMapper bookIssueMapper;
     private final FineCalculator fineCalculator;
+    private final BookHoldService bookHoldService;
     private final Clock clock;
 
     public BookIssueServiceImpl(
@@ -75,6 +79,7 @@ public class BookIssueServiceImpl implements BookIssueService {
             FineRepository fineRepository,
             BookIssueMapper bookIssueMapper,
             FineCalculator fineCalculator,
+            BookHoldService bookHoldService,
             Clock clock) {
         this.bookIssueRepository = bookIssueRepository;
         this.bookRepository = bookRepository;
@@ -83,6 +88,7 @@ public class BookIssueServiceImpl implements BookIssueService {
         this.fineRepository = fineRepository;
         this.bookIssueMapper = bookIssueMapper;
         this.fineCalculator = fineCalculator;
+        this.bookHoldService = bookHoldService;
         this.clock = clock;
     }
 
@@ -100,6 +106,7 @@ public class BookIssueServiceImpl implements BookIssueService {
                         .orElseThrow(() -> new MemberNotFoundException(request.getMemberId()));
 
         BookCopy selectedCopy;
+        BookHold holdToFulfill = null;
         if (request.getCopyId() != null) {
             selectedCopy =
                     bookCopyRepository
@@ -109,20 +116,52 @@ public class BookIssueServiceImpl implements BookIssueService {
                                             new BookCopyNotFoundException(
                                                     request.getBookId(), request.getCopyId()));
 
-            if (selectedCopy.getStatus() != BookStatus.AVAILABLE) {
+            if (selectedCopy.getStatus() == BookStatus.RESERVED) {
+                holdToFulfill =
+                        bookHoldService
+                                .findReadyHoldForCopyAndMember(
+                                        selectedCopy.getId(), request.getMemberId())
+                                .orElseThrow(
+                                        () ->
+                                                new BookAlreadyIssuedException(
+                                                        "Book copy cannot be issued because it is"
+                                                                + " reserved for another member or"
+                                                                + " the pickup hold has expired."));
+            } else if (selectedCopy.getStatus() != BookStatus.AVAILABLE) {
                 throw new BookAlreadyIssuedException(
                         "Book copy cannot be issued because its current status is : "
                                 + selectedCopy.getStatus());
             }
         } else {
-            List<BookCopy> availableCopies =
-                    bookCopyRepository.findByBookIdAndStatusForUpdate(
-                            request.getBookId(), BookStatus.AVAILABLE, PageRequest.of(0, 1));
-            if (availableCopies.isEmpty()) {
-                throw new BookAlreadyIssuedException(
-                        "No available copies to issue for book : " + request.getBookId());
+            Optional<BookHold> readyHold =
+                    bookHoldService.findReadyHoldForBookAndMember(
+                            request.getBookId(), request.getMemberId());
+            if (readyHold.isPresent() && readyHold.get().getBookCopy() != null) {
+                BookCopy heldCopy =
+                        bookCopyRepository
+                                .findByIdAndBookIdForUpdate(
+                                        readyHold.get().getBookCopy().getId(), request.getBookId())
+                                .orElseThrow(
+                                        () ->
+                                                new BookCopyNotFoundException(
+                                                        request.getBookId(),
+                                                        readyHold.get().getBookCopy().getId()));
+                if (heldCopy.getStatus() != BookStatus.RESERVED) {
+                    throw new BookAlreadyIssuedException(
+                            "Reserved copy is no longer available for pickup.");
+                }
+                selectedCopy = heldCopy;
+                holdToFulfill = readyHold.get();
+            } else {
+                List<BookCopy> availableCopies =
+                        bookCopyRepository.findByBookIdAndStatusForUpdate(
+                                request.getBookId(), BookStatus.AVAILABLE, PageRequest.of(0, 1));
+                if (availableCopies.isEmpty()) {
+                    throw new BookAlreadyIssuedException(
+                            "No available copies to issue for book : " + request.getBookId());
+                }
+                selectedCopy = availableCopies.getFirst();
             }
-            selectedCopy = availableCopies.getFirst();
         }
 
         if (member.getStatus() != MemberStatus.ACTIVE) {
@@ -152,6 +191,10 @@ public class BookIssueServiceImpl implements BookIssueService {
 
         selectedCopy.setStatus(BookStatus.ISSUED);
         bookCopyRepository.save(selectedCopy);
+
+        if (holdToFulfill != null) {
+            bookHoldService.fulfillHold(holdToFulfill);
+        }
 
         syncBookDerivedStatus(book);
 
@@ -188,8 +231,17 @@ public class BookIssueServiceImpl implements BookIssueService {
         Book book = bookIssue.getBook();
         BookCopy bookCopy = bookIssue.getBookCopy();
         if (bookCopy != null) {
-            bookCopy.setStatus(BookStatus.AVAILABLE);
-            bookCopyRepository.save(bookCopy);
+            BookCopy lockedCopy =
+                    (bookCopy.getId() != null && book.getId() != null)
+                            ? bookCopyRepository
+                                    .findByIdAndBookIdForUpdate(bookCopy.getId(), book.getId())
+                                    .orElse(bookCopy)
+                            : bookCopy;
+            Optional<BookHold> trappedHold = bookHoldService.trapNextHoldForCopy(lockedCopy);
+            if (trappedHold.isEmpty()) {
+                lockedCopy.setStatus(BookStatus.AVAILABLE);
+                bookCopyRepository.save(lockedCopy);
+            }
             syncBookDerivedStatus(book);
         } else {
             book.setStatus(BookStatus.AVAILABLE);
@@ -264,6 +316,16 @@ public class BookIssueServiceImpl implements BookIssueService {
         Member member = bookIssue.getMember();
         if (member.getStatus() != MemberStatus.ACTIVE) {
             throw new MemberNotActiveException(member.getId(), member.getStatus());
+        }
+
+        Book book = bookIssue.getBook();
+        if (book != null
+                && book.getId() != null
+                && bookHoldService.hasActiveHoldByOtherMember(book.getId(), member.getId())) {
+            throw new RenewalNotAllowedException(
+                    "Cannot renew book issue with id : "
+                            + issueId
+                            + " because another member has an active hold on this book.");
         }
 
         MembershipType membershipType = member.getMembershipType();

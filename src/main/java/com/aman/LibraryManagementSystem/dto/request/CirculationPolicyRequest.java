@@ -21,6 +21,12 @@ public class CirculationPolicyRequest {
     @Min(value = 1, message = "Renewal duration days must be at least 1.")
     private Integer renewalDurationDays;
 
+    @Min(value = 1, message = "Max active holds must be at least 1.")
+    private Integer maxActiveHolds;
+
+    @Min(value = 1, message = "Hold pickup window days must be at least 1.")
+    private Integer holdPickupWindowDays;
+
     public CirculationPolicyRequest() {}
 
     public CirculationPolicyRequest(
@@ -28,10 +34,22 @@ public class CirculationPolicyRequest {
             Integer maxActiveLoans,
             Integer maxRenewals,
             Integer renewalDurationDays) {
+        this(loanDurationDays, maxActiveLoans, maxRenewals, renewalDurationDays, null, null);
+    }
+
+    public CirculationPolicyRequest(
+            Integer loanDurationDays,
+            Integer maxActiveLoans,
+            Integer maxRenewals,
+            Integer renewalDurationDays,
+            Integer maxActiveHolds,
+            Integer holdPickupWindowDays) {
         this.loanDurationDays = loanDurationDays;
         this.maxActiveLoans = maxActiveLoans;
         this.maxRenewals = maxRenewals;
         this.renewalDurationDays = renewalDurationDays;
+        this.maxActiveHolds = maxActiveHolds;
+        this.holdPickupWindowDays = holdPickupWindowDays;
     }
 
     public Integer getLoanDurationDays() {
@@ -64,5 +82,21 @@ public class CirculationPolicyRequest {
 
     public void setRenewalDurationDays(Integer renewalDurationDays) {
         this.renewalDurationDays = renewalDurationDays;
+    }
+
+    public Integer getMaxActiveHolds() {
+        return maxActiveHolds;
+    }
+
+    public void setMaxActiveHolds(Integer maxActiveHolds) {
+        this.maxActiveHolds = maxActiveHolds;
+    }
+
+    public Integer getHoldPickupWindowDays() {
+        return holdPickupWindowDays;
+    }
+
+    public void setHoldPickupWindowDays(Integer holdPickupWindowDays) {
+        this.holdPickupWindowDays = holdPickupWindowDays;
     }
 }

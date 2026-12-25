@@ -18,7 +18,9 @@ public class CirculationPolicyMapper {
                 policy.getLoanDurationDays(),
                 policy.getMaxActiveLoans(),
                 policy.getMaxRenewals(),
-                policy.getRenewalDurationDays());
+                policy.getRenewalDurationDays(),
+                policy.getMaxActiveHolds(),
+                policy.getHoldPickupWindowDays());
     }
 
     public void updateEntity(CirculationPolicyRequest request, CirculationPolicy policy) {
@@ -30,5 +32,11 @@ public class CirculationPolicyMapper {
         policy.setMaxActiveLoans(request.getMaxActiveLoans());
         policy.setMaxRenewals(request.getMaxRenewals());
         policy.setRenewalDurationDays(request.getRenewalDurationDays());
+        if (request.getMaxActiveHolds() != null) {
+            policy.setMaxActiveHolds(request.getMaxActiveHolds());
+        }
+        if (request.getHoldPickupWindowDays() != null) {
+            policy.setHoldPickupWindowDays(request.getHoldPickupWindowDays());
+        }
     }
 }

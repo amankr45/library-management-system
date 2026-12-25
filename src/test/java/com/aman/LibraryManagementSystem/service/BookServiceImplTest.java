@@ -4,13 +4,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.aman.LibraryManagementSystem.dto.request.BookRequest;
+import com.aman.LibraryManagementSystem.dto.request.UpdateBookCopyStatusRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.entity.Book;
+import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
+import com.aman.LibraryManagementSystem.enums.BookStatus;
+import com.aman.LibraryManagementSystem.enums.HoldStatus;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBookException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.mapper.BookMapper;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
+import com.aman.LibraryManagementSystem.repository.BookHoldRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.service.impl.BookServiceImpl;
@@ -31,6 +37,8 @@ class BookServiceImplTest {
     @Mock private BookCopyRepository bookCopyRepository;
 
     @Mock private BookIssueRepository bookIssueRepository;
+
+    @Mock private BookHoldRepository bookHoldRepository;
 
     @Mock private BookMapper bookMapper;
 
@@ -133,5 +141,59 @@ class BookServiceImplTest {
 
         verify(bookIssueRepository).existsByBookId(bookId);
         verify(bookRepository).delete(existingBook);
+    }
+
+    @Test
+    void shouldRejectManualTransitionToReservedCopyStatus() {
+        Long bookId = 1L;
+        Long copyId = 10L;
+        Book book =
+                new Book(
+                        "Clean Code",
+                        "Robert C. Martin",
+                        "9780132350884",
+                        BookCategory.PROGRAMMING);
+        BookCopy copy = new BookCopy(book, "BC-001", BookStatus.AVAILABLE);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId))
+                .thenReturn(Optional.of(copy));
+
+        assertThrows(
+                InvalidBookCopyStatusException.class,
+                () ->
+                        bookService.updateBookCopyStatus(
+                                bookId,
+                                copyId,
+                                new UpdateBookCopyStatusRequest(BookStatus.RESERVED)));
+        verify(bookCopyRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectOverwritingCopyBoundToActiveReadyForPickupHold() {
+        Long bookId = 1L;
+        Long copyId = 10L;
+        Book book =
+                new Book(
+                        "Clean Code",
+                        "Robert C. Martin",
+                        "9780132350884",
+                        BookCategory.PROGRAMMING);
+        BookCopy copy = new BookCopy(book, "BC-001", BookStatus.AVAILABLE);
+
+        when(bookRepository.findById(bookId)).thenReturn(Optional.of(book));
+        when(bookCopyRepository.findByIdAndBookIdForUpdate(copyId, bookId))
+                .thenReturn(Optional.of(copy));
+        when(bookHoldRepository.existsByBookCopyIdAndStatus(copyId, HoldStatus.READY_FOR_PICKUP))
+                .thenReturn(true);
+
+        assertThrows(
+                InvalidBookCopyStatusException.class,
+                () ->
+                        bookService.updateBookCopyStatus(
+                                bookId,
+                                copyId,
+                                new UpdateBookCopyStatusRequest(BookStatus.DAMAGED)));
+        verify(bookCopyRepository, never()).save(any());
     }
 }

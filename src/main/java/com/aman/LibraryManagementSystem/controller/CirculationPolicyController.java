@@ -48,7 +48,8 @@ public class CirculationPolicyController {
     @Operation(
             summary = "Update circulation policy",
             description =
-                    "Updates loan duration, active loan cap, and renewal rules for a membership tier.")
+                    "Updates loan duration, active loan cap, renewal rules, hold cap, and hold"
+                            + " pickup window for a membership tier.")
     @PutMapping("/{membershipType}")
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<CirculationPolicyResponse> updatePolicy(
