@@ -1,7 +1,7 @@
 package com.aman.LibraryManagementSystem.integration;
 
+import static com.aman.LibraryManagementSystem.security.TestJwtSupport.librarianJwt;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -19,7 +19,6 @@ import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.enums.IssueStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
-import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.repository.BookCopyRepository;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
@@ -34,8 +33,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -56,11 +53,6 @@ class BookCopyAndBatchIntegrationTest {
     @Autowired private MemberRepository memberRepository;
 
     @Autowired private BookCopyMigrationRunner migrationRunner;
-
-    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor librarianJwt() {
-        return jwt().jwt(builder -> builder.claim("role", Role.LIBRARIAN.name()))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + Role.LIBRARIAN.name()));
-    }
 
     @BeforeEach
     void cleanDatabase() {

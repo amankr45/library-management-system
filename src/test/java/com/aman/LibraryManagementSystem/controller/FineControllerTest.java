@@ -1,5 +1,6 @@
 package com.aman.LibraryManagementSystem.controller;
 
+import static com.aman.LibraryManagementSystem.security.TestJwtSupport.jwtWithRole;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -29,8 +30,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -43,11 +42,6 @@ class FineControllerTest {
     @MockitoBean private FineService fineService;
 
     @MockitoBean private CustomUserDetailsService userDetailsService;
-
-    private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtWithRole(Role role) {
-        return jwt().jwt(builder -> builder.claim("role", role.name()))
-                .authorities(new SimpleGrantedAuthority("ROLE_" + role.name()));
-    }
 
     @Test
     void shouldListFinesWithFiltersAndPagination() throws Exception {
