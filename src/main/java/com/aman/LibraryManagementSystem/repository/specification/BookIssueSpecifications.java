@@ -44,6 +44,7 @@ public final class BookIssueSpecifications {
 
         return (root, query, criteriaBuilder) ->
                 criteriaBuilder.and(
+                        criteriaBuilder.isNull(root.get("returnDate")),
                         criteriaBuilder.notEqual(root.get("issueStatus"), IssueStatus.RETURNED),
                         criteriaBuilder.or(
                                 criteriaBuilder.equal(root.get("issueStatus"), IssueStatus.OVERDUE),

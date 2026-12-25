@@ -4,7 +4,12 @@ import com.aman.LibraryManagementSystem.enums.BookStatus;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "book_copies")
+@Table(
+        name = "book_copies",
+        indexes = {
+            @Index(name = "idx_book_copies_book_id_id", columnList = "book_id, id"),
+            @Index(name = "idx_book_copies_book_id_status_id", columnList = "book_id, status, id")
+        })
 public class BookCopy {
 
     @Id
