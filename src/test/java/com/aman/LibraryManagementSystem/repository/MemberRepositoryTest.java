@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.aman.LibraryManagementSystem.TestcontainersConfiguration;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.MemberStatus;
 import com.aman.LibraryManagementSystem.enums.MembershipType;
+import com.aman.LibraryManagementSystem.repository.specification.MemberSpecifications;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -13,7 +15,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -147,5 +152,186 @@ class MemberRepositoryTest {
 
         assertThat(traversedIds)
                 .containsExactly(m1.getId(), m2.getId(), m3.getId(), m4.getId(), m5.getId());
+    }
+
+    // ============================================================
+    // SPECIFICATION SEARCH & FILTERING
+    // ============================================================
+
+    @Test
+    void shouldSearchMembersCaseInsensitivelyByNameEmailAndPhone() {
+        Member alice =
+                memberRepository.save(
+                        new Member(
+                                "Alice Johnson",
+                                "alice.johnson@university.edu",
+                                "+14155550101",
+                                MembershipType.STUDENT));
+        Member bob =
+                memberRepository.save(
+                        new Member(
+                                "Bob Smith",
+                                "bob.smith@library.org",
+                                "+14155550202",
+                                MembershipType.FACULTY));
+        Member carol =
+                memberRepository.save(
+                        new Member(
+                                "Carol Davis",
+                                "carol.davis@campus.edu",
+                                "+14155559999",
+                                MembershipType.STAFF));
+
+        Page<Member> byName =
+                memberRepository.findAll(
+                        MemberSpecifications.matchesSearch("  aLiCe  "), PageRequest.of(0, 20));
+        assertThat(byName.getContent()).extracting(Member::getId).containsExactly(alice.getId());
+
+        Page<Member> byEmail =
+                memberRepository.findAll(
+                        MemberSpecifications.matchesSearch("LIBRARY.ORG"), PageRequest.of(0, 20));
+        assertThat(byEmail.getContent()).extracting(Member::getId).containsExactly(bob.getId());
+
+        Page<Member> byPhone =
+                memberRepository.findAll(
+                        MemberSpecifications.matchesSearch("5559999"), PageRequest.of(0, 20));
+        assertThat(byPhone.getContent()).extracting(Member::getId).containsExactly(carol.getId());
+    }
+
+    @Test
+    void shouldFilterMembersByStatusAndMembershipTypeAndCombinedFilters() {
+        Member activeStudent =
+                memberRepository.save(
+                        new Member(
+                                "Priya Sharma",
+                                "priya.student@test.com",
+                                "9100000001",
+                                MembershipType.STUDENT));
+
+        Member suspendedStudent =
+                new Member(
+                        "Priya Verma",
+                        "priya.suspended@test.com",
+                        "9100000002",
+                        MembershipType.STUDENT);
+        suspendedStudent.setStatus(MemberStatus.SUSPENDED);
+        suspendedStudent = memberRepository.save(suspendedStudent);
+
+        Member activeFaculty =
+                memberRepository.save(
+                        new Member(
+                                "Priya Nair",
+                                "priya.faculty@test.com",
+                                "9100000003",
+                                MembershipType.FACULTY));
+
+        Page<Member> suspendedOnly =
+                memberRepository.findAll(
+                        MemberSpecifications.hasStatus(MemberStatus.SUSPENDED),
+                        PageRequest.of(0, 20));
+        assertThat(suspendedOnly.getContent())
+                .extracting(Member::getId)
+                .containsExactly(suspendedStudent.getId());
+
+        Page<Member> facultyOnly =
+                memberRepository.findAll(
+                        MemberSpecifications.hasMembershipType(MembershipType.FACULTY),
+                        PageRequest.of(0, 20));
+        assertThat(facultyOnly.getContent())
+                .extracting(Member::getId)
+                .containsExactly(activeFaculty.getId());
+
+        Specification<Member> combined =
+                Specification.allOf(
+                        MemberSpecifications.matchesSearch("priya"),
+                        MemberSpecifications.hasStatus(MemberStatus.ACTIVE),
+                        MemberSpecifications.hasMembershipType(MembershipType.STUDENT));
+        Page<Member> combinedResult =
+                memberRepository.findAll(combined, PageRequest.of(0, 20, Sort.by("id")));
+        assertThat(combinedResult.getContent())
+                .extracting(Member::getId)
+                .containsExactly(activeStudent.getId());
+    }
+
+    @Test
+    void shouldTreatNullAndBlankSearchAsUnrestricted() {
+        Member m1 =
+                memberRepository.save(
+                        new Member(
+                                "Member One", "m1@test.com", "9200000001", MembershipType.STAFF));
+        Member m2 =
+                memberRepository.save(
+                        new Member(
+                                "Member Two", "m2@test.com", "9200000002", MembershipType.STUDENT));
+
+        Specification<Member> blankSpec =
+                Specification.allOf(
+                        MemberSpecifications.matchesSearch("   "),
+                        MemberSpecifications.hasStatus(null),
+                        MemberSpecifications.hasMembershipType(null));
+
+        Page<Member> blankResult =
+                memberRepository.findAll(blankSpec, PageRequest.of(0, 20, Sort.by("id")));
+        assertThat(blankResult.getContent())
+                .extracting(Member::getId)
+                .containsExactly(m1.getId(), m2.getId());
+
+        Page<Member> nullResult =
+                memberRepository.findAll(
+                        MemberSpecifications.matchesSearch(null),
+                        PageRequest.of(0, 20, Sort.by("id")));
+        assertThat(nullResult.getContent())
+                .extracting(Member::getId)
+                .containsExactly(m1.getId(), m2.getId());
+    }
+
+    @Test
+    void shouldEscapeSqlLikeWildcardsInSearchQuery() {
+        Member percentMember =
+                memberRepository.save(
+                        new Member(
+                                "100% Scholar",
+                                "percent@test.com", "9300000001", MembershipType.STUDENT));
+        Member underscoreMember =
+                memberRepository.save(
+                        new Member(
+                                "Normal User",
+                                "alice_smith@test.com",
+                                "9300000002",
+                                MembershipType.STUDENT));
+        Member backslashMember =
+                memberRepository.save(
+                        new Member(
+                                "Path\\User",
+                                "backslash@test.com",
+                                "9300000003",
+                                MembershipType.STUDENT));
+        memberRepository.save(
+                new Member(
+                        "Plain Member",
+                        "alice-smith@test.com",
+                        "9300000004",
+                        MembershipType.STUDENT));
+
+        Page<Member> percentResult =
+                memberRepository.findAll(
+                        MemberSpecifications.matchesSearch("%"), PageRequest.of(0, 20));
+        assertThat(percentResult.getContent())
+                .extracting(Member::getId)
+                .containsExactly(percentMember.getId());
+
+        Page<Member> underscoreResult =
+                memberRepository.findAll(
+                        MemberSpecifications.matchesSearch("_"), PageRequest.of(0, 20));
+        assertThat(underscoreResult.getContent())
+                .extracting(Member::getId)
+                .containsExactly(underscoreMember.getId());
+
+        Page<Member> backslashResult =
+                memberRepository.findAll(
+                        MemberSpecifications.matchesSearch("\\"), PageRequest.of(0, 20));
+        assertThat(backslashResult.getContent())
+                .extracting(Member::getId)
+                .containsExactly(backslashMember.getId());
     }
 }

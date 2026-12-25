@@ -6,18 +6,21 @@ import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
 import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.DuplicateMemberException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.mapper.MemberMapper;
 import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
+import com.aman.LibraryManagementSystem.repository.specification.MemberSpecifications;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import com.aman.LibraryManagementSystem.util.CursorCodec;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,7 +63,20 @@ public class MemberServiceImpl implements MemberService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<MemberResponse> getAllMembers(Pageable pageable) {
-        Page<Member> members = memberRepository.findAll(pageable);
+        return getAllMembers(null, null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<MemberResponse> getAllMembers(
+            String search, MemberStatus status, MembershipType membershipType, Pageable pageable) {
+        Specification<Member> specification =
+                Specification.allOf(
+                        MemberSpecifications.matchesSearch(search),
+                        MemberSpecifications.hasStatus(status),
+                        MemberSpecifications.hasMembershipType(membershipType));
+
+        Page<Member> members = memberRepository.findAll(specification, pageable);
         return PageResponse.from(members, memberMapper::toResponse);
     }
 

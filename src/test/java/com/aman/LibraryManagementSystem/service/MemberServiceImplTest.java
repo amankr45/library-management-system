@@ -1,12 +1,16 @@
 package com.aman.LibraryManagementSystem.service;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.MemberResponse;
 import com.aman.LibraryManagementSystem.dto.response.PageResponse;
 import com.aman.LibraryManagementSystem.entity.Member;
+import com.aman.LibraryManagementSystem.enums.MemberStatus;
+import com.aman.LibraryManagementSystem.enums.MembershipType;
 import com.aman.LibraryManagementSystem.exception.ResourceInUseException;
 import com.aman.LibraryManagementSystem.exception.member.MemberNotFoundException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
@@ -26,6 +30,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 @ExtendWith(MockitoExtension.class)
 class MemberServiceImplTest {
@@ -48,7 +53,7 @@ class MemberServiceImplTest {
 
         Page<Member> page = new PageImpl<>(List.of(member1, member2), pageable, 25);
 
-        when(memberRepository.findAll(pageable)).thenReturn(page);
+        when(memberRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
         when(memberMapper.toResponse(member1)).thenReturn(response1);
         when(memberMapper.toResponse(member2)).thenReturn(response2);
 
@@ -64,15 +69,43 @@ class MemberServiceImplTest {
         assertTrue(result.isFirst());
         assertFalse(result.isLast());
 
-        verify(memberRepository).findAll(pageable);
+        verify(memberRepository).findAll(any(Specification.class), eq(pageable));
         verify(memberMapper).toResponse(member1);
         verify(memberMapper).toResponse(member2);
     }
 
     @Test
+    void shouldGetAllMembersFilteredBySearchStatusAndMembershipTypeSuccessfully() {
+        Pageable pageable = PageRequest.of(0, 10);
+        Member member = mock(Member.class);
+        MemberResponse response = mock(MemberResponse.class);
+        Page<Member> page = new PageImpl<>(List.of(member), pageable, 1);
+
+        when(memberRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
+        when(memberMapper.toResponse(member)).thenReturn(response);
+
+        PageResponse<MemberResponse> result =
+                memberService.getAllMembers(
+                        "alice", MemberStatus.ACTIVE, MembershipType.STUDENT, pageable);
+
+        assertEquals(1, result.getContent().size());
+        assertSame(response, result.getContent().getFirst());
+        assertEquals(0, result.getPage());
+        assertEquals(10, result.getSize());
+        assertEquals(1, result.getTotalElements());
+        assertEquals(1, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.isLast());
+
+        verify(memberRepository).findAll(any(Specification.class), eq(pageable));
+        verify(memberMapper).toResponse(member);
+    }
+
+    @Test
     void shouldReturnEmptyPageWhenNoMembersExist() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(memberRepository.findAll(pageable)).thenReturn(Page.empty(pageable));
+        when(memberRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(Page.empty(pageable));
 
         PageResponse<MemberResponse> result = memberService.getAllMembers(pageable);
 
@@ -83,7 +116,7 @@ class MemberServiceImplTest {
         assertTrue(result.isFirst());
         assertTrue(result.isLast());
 
-        verify(memberRepository).findAll(pageable);
+        verify(memberRepository).findAll(any(Specification.class), eq(pageable));
         verifyNoInteractions(memberMapper);
     }
 
