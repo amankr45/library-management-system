@@ -479,6 +479,78 @@ class BookCopyAndBatchIntegrationTest {
                                 .value("CSV import exceeds maximum allowed row limit of 1000"));
     }
 
+    @Test
+    void shouldRejectOverlongBarcodeInJsonBatchImportWithoutLeakingSql() throws Exception {
+        String longBarcode = "BC-" + "A".repeat(70);
+        String jsonBody =
+                """
+                [
+                  {
+                    "title": "Verification Book",
+                    "author": "Jane Doe",
+                    "isbn": "9780132350884",
+                    "category": "PROGRAMMING",
+                    "copies": 1,
+                    "barcode": "%s"
+                  }
+                ]
+                """
+                        .formatted(longBarcode);
+
+        MvcResult result =
+                mockMvc.perform(
+                                post("/books/batch")
+                                        .with(librarianJwt())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(jsonBody))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.totalRows").value(1))
+                        .andExpect(jsonPath("$.succeededRows").value(0))
+                        .andExpect(jsonPath("$.failedRows").value(1))
+                        .andExpect(
+                                jsonPath("$.errors[0].message")
+                                        .value("Barcode must not exceed 64 characters"))
+                        .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContainIgnoringCase("insert into");
+        assertThat(body).doesNotContainIgnoringCase("book_copies");
+        assertThat(body).doesNotContainIgnoringCase("could not execute statement");
+    }
+
+    @Test
+    void shouldRejectOverlongBarcodeInCsvImportWithoutLeakingSql() throws Exception {
+        String longBarcode = "BC-" + "A".repeat(70);
+        String csvContent =
+                "title,author,isbn,category,copies,barcode\n"
+                        + "Verification Book,Jane Doe,9780132350884,PROGRAMMING,1,"
+                        + longBarcode
+                        + "\n";
+
+        MockMultipartFile csvFile =
+                new MockMultipartFile(
+                        "file",
+                        "long-barcode.csv",
+                        "text/csv",
+                        csvContent.getBytes(StandardCharsets.UTF_8));
+
+        MvcResult result =
+                mockMvc.perform(multipart("/books/import").file(csvFile).with(librarianJwt()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.totalRows").value(1))
+                        .andExpect(jsonPath("$.succeededRows").value(0))
+                        .andExpect(jsonPath("$.failedRows").value(1))
+                        .andExpect(
+                                jsonPath("$.errors[0].message")
+                                        .value("Barcode must not exceed 64 characters"))
+                        .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContainIgnoringCase("insert into");
+        assertThat(body).doesNotContainIgnoringCase("book_copies");
+        assertThat(body).doesNotContainIgnoringCase("could not execute statement");
+    }
+
     private static String generateValidIsbn13(long twelveDigitPrefix) {
         String prefix = String.format("%012d", twelveDigitPrefix);
         int sum = 0;

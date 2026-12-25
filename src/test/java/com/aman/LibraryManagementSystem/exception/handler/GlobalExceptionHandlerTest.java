@@ -34,6 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -108,6 +110,46 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value("Validation failed"))
                 .andExpect(jsonPath("$.path").value("/test/validate"))
                 .andExpect(jsonPath("$.fieldErrors.name").value("Name is required"));
+    }
+
+    @Test
+    void shouldSanitizeInvalidDataAccessApiUsageExceptionMessage() throws Exception {
+        IllegalArgumentException rootCause =
+                new IllegalArgumentException(
+                        "Could not resolve attribute 'secretColumn' of"
+                                + " 'com.aman.LibraryManagementSystem.entity.Book'");
+        exceptionToThrow =
+                () ->
+                        new InvalidDataAccessApiUsageException(
+                                "org.hibernate.query.SemanticException: " + rootCause.getMessage(),
+                                rootCause);
+
+        mockMvc.perform(get("/test/domain-error"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Invalid query or request parameter."))
+                .andExpect(jsonPath("$.path").value("/test/domain-error"));
+    }
+
+    @Test
+    void shouldSanitizeDataIntegrityViolationExceptionMessage() throws Exception {
+        exceptionToThrow =
+                () ->
+                        new DataIntegrityViolationException(
+                                "could not execute statement [insert into book_copies (barcode)"
+                                        + " values (?)]");
+
+        mockMvc.perform(get("/test/domain-error"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Request conflicts with existing data or database"
+                                                + " constraints."))
+                .andExpect(jsonPath("$.path").value("/test/domain-error"));
     }
 
     private static Stream<Arguments> domainExceptions() {

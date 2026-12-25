@@ -39,6 +39,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -56,7 +58,11 @@ public class BookServiceImpl implements BookService {
     public static final long MAX_CSV_FILE_SIZE_BYTES = 5L * 1024L * 1024L;
     public static final int MAX_BATCH_ROWS = 1000;
     public static final int MAX_COPIES_PER_ROW = 1000;
+    public static final int MAX_BARCODE_LENGTH = 64;
 
+    private static final Logger LOG = LoggerFactory.getLogger(BookServiceImpl.class);
+    private static final String DATA_INTEGRITY_ROW_ERROR =
+            "Row conflicts with existing data or database constraints.";
     private static final Pattern AUTHOR_REGEX = Pattern.compile(BookRequest.AUTHOR_PATTERN);
 
     private final BookRepository repository;
@@ -385,12 +391,20 @@ public class BookServiceImpl implements BookService {
                     }
                     copiesCreated += outcome.copiesAdded();
                 }
-            } catch (DuplicateBarcodeException
-                    | InvalidBatchImportException
-                    | DataIntegrityViolationException ex) {
+            } catch (DuplicateBarcodeException | InvalidBatchImportException ex) {
                 failedRows++;
                 errors.add(
                         new BatchImportRowError(item.lineNumber(), item.isbn(), ex.getMessage()));
+            } catch (DataIntegrityViolationException ex) {
+                LOG.warn(
+                        "Data integrity violation while importing row {} (isbn={})",
+                        item.lineNumber(),
+                        item.isbn(),
+                        ex);
+                failedRows++;
+                errors.add(
+                        new BatchImportRowError(
+                                item.lineNumber(), item.isbn(), DATA_INTEGRITY_ROW_ERROR));
             }
         }
 
@@ -492,8 +506,13 @@ public class BookServiceImpl implements BookService {
         }
 
         String barcode = InputSanitizer.sanitize(item.barcode());
-        if (barcode != null && !barcode.isBlank() && copies > 1) {
-            rowErrors.add("Custom barcode can only be provided when copies is 1");
+        if (barcode != null && !barcode.isBlank()) {
+            if (barcode.length() > MAX_BARCODE_LENGTH) {
+                rowErrors.add("Barcode must not exceed " + MAX_BARCODE_LENGTH + " characters");
+            }
+            if (copies > 1) {
+                rowErrors.add("Custom barcode can only be provided when copies is 1");
+            }
         }
 
         if (!rowErrors.isEmpty()) {
@@ -515,6 +534,10 @@ public class BookServiceImpl implements BookService {
                 barcode = InputSanitizer.sanitize(customBarcodes.get(i));
                 if (barcode == null || barcode.isBlank()) {
                     throw new InvalidBatchImportException("Barcode must not be blank");
+                }
+                if (barcode.length() > MAX_BARCODE_LENGTH) {
+                    throw new InvalidBatchImportException(
+                            "Barcode must not exceed " + MAX_BARCODE_LENGTH + " characters");
                 }
                 if (bookCopyRepository.existsByBarcode(barcode)) {
                     throw new DuplicateBarcodeException(barcode);

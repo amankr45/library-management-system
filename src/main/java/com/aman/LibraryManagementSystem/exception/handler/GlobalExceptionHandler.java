@@ -134,12 +134,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidDataAccessApiUsageException.class)
     public ResponseEntity<ErrorResponse> handleInvalidDataAccessApiUsageException(
             InvalidDataAccessApiUsageException exception, HttpServletRequest request) {
-        String message =
-                exception.getMostSpecificCause() != null
-                        ? exception.getMostSpecificCause().getMessage()
-                        : exception.getMessage();
+        LOG.warn("Invalid data access API usage on {}", request.getRequestURI(), exception);
+
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, message, request));
+                .body(
+                        buildErrorResponse(
+                                HttpStatus.BAD_REQUEST,
+                                "Invalid query or request parameter.",
+                                request));
     }
 
     @ExceptionHandler(DisabledException.class)
