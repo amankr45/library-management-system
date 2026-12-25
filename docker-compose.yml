@@ -38,7 +38,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
     ports:
-      - "5435:5432"
+      - "${POSTGRES_BIND_HOST:-127.0.0.1}:5435:5432"
 
     volumes:
       - library_postgres_data:/var/lib/postgresql/data
