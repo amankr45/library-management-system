@@ -145,3 +145,39 @@ Or concisely for local development:
 ```bash
 ./mvnw verify
 ```
+
+## GitHub Rulesets & Branch Protection
+
+Repository branch and tag protection policies are version-controlled under `.github/rulesets/` and synchronized to GitHub via `.github/scripts/sync-rulesets.sh` (requires `jq` and `gh` authenticated with repository Administration permissions).
+
+### Declarative Manifests
+
+- **`.github/rulesets/protect-main.json`** (`~DEFAULT_BRANCH` / `main`): Enforces pull request reviews, blocks branch deletion and force pushes, enables `strict_required_status_checks_policy`, and requires the following GitHub Actions check-runs from `.github/workflows/ci.yml`:
+  - `unit-and-mvc-tests`
+  - `integration-tests`
+- **`.github/rulesets/protect-release-tags.json`** (`refs/tags/v*.*.*`): Blocks unauthorized tag creation, update, and deletion while allowing Repository Admins (`actor_id: 5`, `RepositoryRole`) to bypass for verified `release-container.yml` releases.
+
+### Ruleset Validation, Drift Audit, and Apply Commands
+
+- **Validate manifests offline**:
+  ```bash
+  .github/scripts/sync-rulesets.sh --validate-local
+  ```
+- **Audit live GitHub Rulesets for drift** (exits non-zero if any discrepancy is found):
+  ```bash
+  .github/scripts/sync-rulesets.sh --check
+  ```
+- **Apply or update GitHub Rulesets idempotently**:
+  ```bash
+  .github/scripts/sync-rulesets.sh --apply
+  ```
+- **Verify active rulesets via GitHub API**:
+  ```bash
+  gh api repos/amankr45/library-management-system/rulesets
+  gh api repos/amankr45/library-management-system/rules/branches/main
+  ```
+
+### Local CI Parity & Pending Workflow Coordination
+
+- Run the local CI parity commands in [Running Tests](#running-tests) (`./mvnw --batch-mode --no-transfer-progress test -Dtest='!*RepositoryTest,!*IntegrationTest,!LibraryApplicationTests,!ActuatorSecurityTest'` and `./mvnw --batch-mode --no-transfer-progress verify`) before pushing to ensure both required checks pass.
+- **Open PR #39 coordination**: When PR #39 merges and introduces the `lint-and-format` job, add `{"context": "lint-and-format", "integration_id": 15368}` to `.github/rulesets/protect-main.json` in the same change set (or immediately upon merge) and re-run `.github/scripts/sync-rulesets.sh --apply` so required checks stay in sync with CI.
