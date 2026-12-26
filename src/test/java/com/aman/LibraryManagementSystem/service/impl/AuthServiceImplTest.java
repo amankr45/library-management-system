@@ -5,11 +5,14 @@ import static org.mockito.Mockito.*;
 
 import com.aman.LibraryManagementSystem.controller.AuthController;
 import com.aman.LibraryManagementSystem.dto.request.GoogleLoginRequest;
+import com.aman.LibraryManagementSystem.dto.request.LoginRequest;
 import com.aman.LibraryManagementSystem.dto.response.AuthResponse;
 import com.aman.LibraryManagementSystem.dto.response.GoogleUserResponse;
 import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.repository.UserRepository;
+import com.aman.LibraryManagementSystem.security.CustomUserDetails;
+import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.security.JwtService;
 import com.aman.LibraryManagementSystem.service.GoogleAuthService;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
@@ -24,7 +27,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -200,5 +210,80 @@ class AuthServiceImplTest {
         assertThrows(AccessDeniedException.class, () -> authController.googleLogin(externalReq));
         verify(userRepository, never()).save(any(User.class));
         verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void shouldQueryUserRepositoryOnlyOnceDuringPasswordLogin() {
+        PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+        String encodedPassword = passwordEncoder.encode("secret-pass");
+
+        User existingUser =
+                new User("Admin User", "admin@library.test", encodedPassword, Role.ADMIN);
+        ReflectionTestUtils.setField(existingUser, "id", 42L);
+
+        when(userRepository.findByEmail("admin@library.test"))
+                .thenReturn(Optional.of(existingUser));
+        when(jwtService.generateToken(existingUser)).thenReturn("jwt-password-token");
+
+        CustomUserDetailsService userDetailsService = new CustomUserDetailsService(userRepository);
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        ProviderManager providerManager = new ProviderManager(provider);
+
+        AuthServiceImpl realAuthService =
+                new AuthServiceImpl(
+                        providerManager,
+                        userRepository,
+                        googleAuthService,
+                        jwtService,
+                        passthroughTransactionTemplate());
+
+        LoginRequest request = new LoginRequest();
+        request.setEmail("admin@library.test");
+        request.setPassword("secret-pass");
+
+        AuthResponse response = realAuthService.login(request);
+
+        assertNotNull(response);
+        assertEquals("jwt-password-token", response.getToken());
+        assertEquals(42L, response.getUser().getId());
+        assertEquals("Admin User", response.getUser().getName());
+        assertEquals("admin@library.test", response.getUser().getEmail());
+        assertEquals(Role.ADMIN, response.getUser().getRole());
+
+        verify(userRepository, times(1)).findByEmail("admin@library.test");
+        verify(jwtService).generateToken(existingUser);
+    }
+
+    @Test
+    void shouldReuseUserFromCustomUserDetailsPrincipalWithoutRequeryingRepository() {
+        User existingUser =
+                new User("Librarian User", "librarian@library.test", "encoded", Role.LIBRARIAN);
+        ReflectionTestUtils.setField(existingUser, "id", 7L);
+
+        CustomUserDetails principal = new CustomUserDetails(existingUser);
+        Authentication authentication =
+                UsernamePasswordAuthenticationToken.authenticated(
+                        principal, null, principal.getAuthorities());
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(authentication);
+        when(jwtService.generateToken(existingUser)).thenReturn("jwt-reused-token");
+
+        LoginRequest request = new LoginRequest();
+        request.setEmail("librarian@library.test");
+        request.setPassword("password");
+
+        AuthResponse response = authService.login(request);
+
+        assertNotNull(response);
+        assertEquals("jwt-reused-token", response.getToken());
+        assertEquals(7L, response.getUser().getId());
+        assertEquals("Librarian User", response.getUser().getName());
+        assertEquals("librarian@library.test", response.getUser().getEmail());
+        assertEquals(Role.LIBRARIAN, response.getUser().getRole());
+
+        verifyNoInteractions(userRepository);
+        verify(jwtService).generateToken(existingUser);
     }
 }

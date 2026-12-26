@@ -1,9 +1,10 @@
 package com.aman.LibraryManagementSystem.config;
 
-import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.enums.Role;
 import com.aman.LibraryManagementSystem.repository.UserRepository;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
+import com.aman.LibraryManagementSystem.security.UserAccountStatusService;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
@@ -66,6 +67,15 @@ public class SecurityConfig {
     @Value("${jwt.audience:library-management-api}")
     private String jwtAudience;
 
+    @Value("${library.security.user-status-cache.enabled:true}")
+    private boolean userStatusCacheEnabled;
+
+    @Value("${library.security.user-status-cache.ttl:30s}")
+    private Duration userStatusCacheTtl;
+
+    @Value("${library.security.user-status-cache.max-size:10000}")
+    private long userStatusCacheMaxSize;
+
     public SecurityConfig(CustomUserDetailsService userDetailsService) {
         this.userDetailsService = userDetailsService;
     }
@@ -89,8 +99,20 @@ public class SecurityConfig {
     }
 
     @Bean
+    public UserAccountStatusService userAccountStatusService(
+            ObjectProvider<UserRepository> userRepositoryProvider) {
+        return new UserAccountStatusService(
+                userRepositoryProvider,
+                userStatusCacheEnabled,
+                userStatusCacheTtl,
+                userStatusCacheMaxSize);
+    }
+
+    @Bean
     public JwtDecoder jwtDecoder(
-            SecretKey jwtSecretKey, ObjectProvider<UserRepository> userRepositoryProvider) {
+            SecretKey jwtSecretKey,
+            ObjectProvider<UserRepository> userRepositoryProvider,
+            UserAccountStatusService userAccountStatusService) {
         NimbusJwtDecoder decoder =
                 NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                         .macAlgorithm(MacAlgorithm.HS256)
@@ -120,8 +142,7 @@ public class SecurityConfig {
                                         null));
                     }
 
-                    boolean activeAccount =
-                            userRepository.findByEmail(subject).map(User::isEnabled).orElse(false);
+                    boolean activeAccount = userAccountStatusService.isAccountEnabled(subject);
 
                     if (!activeAccount) {
                         return OAuth2TokenValidatorResult.failure(

@@ -6,6 +6,7 @@ import com.aman.LibraryManagementSystem.dto.response.AuthResponse;
 import com.aman.LibraryManagementSystem.dto.response.GoogleUserResponse;
 import com.aman.LibraryManagementSystem.entity.User;
 import com.aman.LibraryManagementSystem.repository.UserRepository;
+import com.aman.LibraryManagementSystem.security.CustomUserDetails;
 import com.aman.LibraryManagementSystem.security.JwtService;
 import com.aman.LibraryManagementSystem.service.AuthService;
 import com.aman.LibraryManagementSystem.service.GoogleAuthService;
@@ -55,15 +56,21 @@ public class AuthServiceImpl implements AuthService {
                         new UsernamePasswordAuthenticationToken(
                                 request.getEmail(), request.getPassword()));
 
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-
-        User user =
-                userRepository
-                        .findByEmail(userDetails.getUsername())
-                        .orElseThrow(
-                                () ->
-                                        new IllegalStateException(
-                                                "Authenticated user was not found."));
+        Object principal = authentication.getPrincipal();
+        User user;
+        if (principal instanceof CustomUserDetails customUserDetails) {
+            user = customUserDetails.getUser();
+        } else if (principal instanceof UserDetails userDetails) {
+            user =
+                    userRepository
+                            .findByEmail(userDetails.getUsername())
+                            .orElseThrow(
+                                    () ->
+                                            new IllegalStateException(
+                                                    "Authenticated user was not found."));
+        } else {
+            throw new IllegalStateException("Authenticated user was not found.");
+        }
 
         String token = jwtService.generateToken(user);
 
