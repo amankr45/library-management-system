@@ -3,14 +3,21 @@ package com.aman.LibraryManagementSystem.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aman.LibraryManagementSystem.config.SecurityConfig;
@@ -29,18 +36,21 @@ import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportExcepti
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
 import com.aman.LibraryManagementSystem.security.CustomUserDetailsService;
 import com.aman.LibraryManagementSystem.service.BookService;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 @WebMvcTest(BookController.class)
 @Import(SecurityConfig.class)
@@ -282,5 +292,90 @@ class BookControllerBatchAndCopyTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("[]"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldStreamBooksCatalogCsvWithFiltersAndHeaders() throws Exception {
+        String csvPayload =
+                "title,author,isbn,category,copies,barcode,status\r\n"
+                        + "Clean Code,Robert C. Martin,9780132350884,PROGRAMMING,1,9780132350884-001,AVAILABLE\r\n";
+
+        doAnswer(
+                        invocation -> {
+                            OutputStream os = invocation.getArgument(3);
+                            os.write(csvPayload.getBytes(StandardCharsets.UTF_8));
+                            return null;
+                        })
+                .when(bookService)
+                .exportBooksToCsv(
+                        eq("clean"),
+                        eq(BookCategory.PROGRAMMING),
+                        eq(BookStatus.AVAILABLE),
+                        any(OutputStream.class));
+
+        MvcResult mvcResult =
+                mockMvc.perform(
+                                get("/books/export")
+                                        .param("search", "clean")
+                                        .param("category", "PROGRAMMING")
+                                        .param("status", "AVAILABLE")
+                                        .with(jwtWithRole(Role.LIBRARIAN)))
+                        .andExpect(request().asyncStarted())
+                        .andReturn();
+
+        mockMvc.perform(asyncDispatch(mvcResult))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("text/csv;charset=UTF-8"))
+                .andExpect(
+                        header().string(
+                                        HttpHeaders.CONTENT_DISPOSITION,
+                                        "attachment; filename=\"books-catalog.csv\""))
+                .andExpect(content().string(csvPayload));
+
+        verify(bookService)
+                .exportBooksToCsv(
+                        eq("clean"),
+                        eq(BookCategory.PROGRAMMING),
+                        eq(BookStatus.AVAILABLE),
+                        any(OutputStream.class));
+    }
+
+    @Test
+    void shouldStreamHeaderOnlyCsvForAdminWhenNoBooksMatch() throws Exception {
+        String headerOnly = "title,author,isbn,category,copies,barcode,status\r\n";
+
+        doAnswer(
+                        invocation -> {
+                            OutputStream os = invocation.getArgument(3);
+                            os.write(headerOnly.getBytes(StandardCharsets.UTF_8));
+                            return null;
+                        })
+                .when(bookService)
+                .exportBooksToCsv(isNull(), isNull(), isNull(), any(OutputStream.class));
+
+        MvcResult mvcResult =
+                mockMvc.perform(get("/books/export").with(jwtWithRole(Role.ADMIN)))
+                        .andExpect(request().asyncStarted())
+                        .andReturn();
+
+        mockMvc.perform(asyncDispatch(mvcResult))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("text/csv;charset=UTF-8"))
+                .andExpect(content().string(headerOnly));
+    }
+
+    @Test
+    void shouldDenyCatalogExportForUnauthorizedAndNonStaffRoles() throws Exception {
+        mockMvc.perform(get("/books/export")).andExpect(status().isUnauthorized());
+
+        mockMvc.perform(
+                        get("/books/export")
+                                .with(
+                                        jwt().jwt(builder -> builder.claim("role", "MEMBER"))
+                                                .authorities(
+                                                        new SimpleGrantedAuthority("ROLE_MEMBER"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(bookService);
     }
 }

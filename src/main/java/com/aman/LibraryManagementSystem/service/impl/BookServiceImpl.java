@@ -27,10 +27,16 @@ import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.specification.BookSpecifications;
 import com.aman.LibraryManagementSystem.service.BookService;
 import com.aman.LibraryManagementSystem.util.CsvParser;
+import com.aman.LibraryManagementSystem.util.CsvWriter;
 import com.aman.LibraryManagementSystem.util.InputSanitizer;
 import com.aman.LibraryManagementSystem.validation.IsbnValidator;
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -41,7 +47,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -56,6 +64,10 @@ public class BookServiceImpl implements BookService {
     public static final long MAX_CSV_FILE_SIZE_BYTES = 5L * 1024L * 1024L;
     public static final int MAX_BATCH_ROWS = 1000;
     public static final int MAX_COPIES_PER_ROW = 1000;
+    public static final int EXPORT_PAGE_SIZE = 200;
+
+    private static final List<String> CSV_EXPORT_HEADER =
+            List.of("title", "author", "isbn", "category", "copies", "barcode", "status");
 
     private static final Pattern AUTHOR_REGEX = Pattern.compile(BookRequest.AUTHOR_PATTERN);
 
@@ -113,17 +125,7 @@ public class BookServiceImpl implements BookService {
     public BookPageResponse getAllBooks(
             String search, BookCategory category, BookStatus status, Pageable pageable) {
 
-        Page<Book> books;
-        if (search != null && !search.isBlank()) {
-            books = repository.searchBooks(search, category, status, pageable);
-        } else {
-            Specification<Book> specification =
-                    Specification.allOf(
-                            BookSpecifications.hasCategory(category),
-                            BookSpecifications.hasStatus(status));
-
-            books = repository.findAll(specification, pageable);
-        }
+        Page<Book> books = findBooksPage(search, category, status, pageable);
 
         List<Long> bookIds = books.getContent().stream().map(Book::getId).toList();
 
@@ -151,6 +153,97 @@ public class BookServiceImpl implements BookService {
                 books.getTotalPages(),
                 books.isFirst(),
                 books.isLast());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void exportBooksToCsv(
+            String search, BookCategory category, BookStatus status, OutputStream outputStream)
+            throws IOException {
+
+        BufferedWriter writer =
+                new BufferedWriter(new OutputStreamWriter(outputStream, StandardCharsets.UTF_8));
+        CsvWriter.writeRow(writer, CSV_EXPORT_HEADER);
+
+        int pageNumber = 0;
+        Sort sortByIdAsc = Sort.by(Sort.Direction.ASC, "id");
+        Comparator<BookCopy> copyByIdAsc =
+                Comparator.comparing(
+                        BookCopy::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+
+        while (true) {
+            Pageable pageable = PageRequest.of(pageNumber, EXPORT_PAGE_SIZE, sortByIdAsc);
+            Page<Book> booksPage = findBooksPage(search, category, status, pageable);
+            List<Book> pageBooks = booksPage.getContent();
+
+            if (!pageBooks.isEmpty()) {
+                List<Long> bookIds = pageBooks.stream().map(Book::getId).toList();
+                Map<Long, List<BookCopy>> copiesByBookId =
+                        bookCopyRepository.findByBookIdIn(bookIds).stream()
+                                .collect(Collectors.groupingBy(copy -> copy.getBook().getId()));
+
+                for (Book book : pageBooks) {
+                    List<BookCopy> copies = copiesByBookId.getOrDefault(book.getId(), List.of());
+                    String categoryValue =
+                            book.getCategory() != null ? book.getCategory().name() : "";
+
+                    if (copies.isEmpty()) {
+                        String bookStatus = book.getStatus() != null ? book.getStatus().name() : "";
+                        CsvWriter.writeRow(
+                                writer,
+                                List.of(
+                                        nullToEmpty(book.getTitle()),
+                                        nullToEmpty(book.getAuthor()),
+                                        nullToEmpty(book.getIsbn()),
+                                        categoryValue,
+                                        "0",
+                                        "",
+                                        bookStatus));
+                    } else {
+                        List<BookCopy> sortedCopies = copies.stream().sorted(copyByIdAsc).toList();
+                        for (BookCopy copy : sortedCopies) {
+                            String copyStatus =
+                                    copy.getStatus() != null ? copy.getStatus().name() : "";
+                            CsvWriter.writeRow(
+                                    writer,
+                                    List.of(
+                                            nullToEmpty(book.getTitle()),
+                                            nullToEmpty(book.getAuthor()),
+                                            nullToEmpty(book.getIsbn()),
+                                            categoryValue,
+                                            "1",
+                                            nullToEmpty(copy.getBarcode()),
+                                            copyStatus));
+                        }
+                    }
+                }
+                writer.flush();
+            }
+
+            if (!booksPage.hasNext()) {
+                break;
+            }
+            pageNumber++;
+        }
+
+        writer.flush();
+    }
+
+    private Page<Book> findBooksPage(
+            String search, BookCategory category, BookStatus status, Pageable pageable) {
+        if (search != null && !search.isBlank()) {
+            return repository.searchBooks(search, category, status, pageable);
+        }
+        Specification<Book> specification =
+                Specification.allOf(
+                        BookSpecifications.hasCategory(category),
+                        BookSpecifications.hasStatus(status));
+
+        return repository.findAll(specification, pageable);
+    }
+
+    private static String nullToEmpty(String value) {
+        return value != null ? value : "";
     }
 
     @Override

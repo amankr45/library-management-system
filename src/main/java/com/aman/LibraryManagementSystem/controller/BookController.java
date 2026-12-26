@@ -18,11 +18,15 @@ import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @Tag(name = "Books", description = "Endpoints for managing library books")
 @RestController
@@ -68,6 +72,27 @@ public class BookController {
             @PageableDefault(size = 12, sort = "id", direction = Sort.Direction.ASC)
                     Pageable pageable) {
         return bookService.getAllBooks(search, category, status, pageable);
+    }
+
+    @Operation(
+            summary = "Export books catalog as CSV",
+            description =
+                    "Streams matching catalog titles and physical copies as an RFC 4180 UTF-8 CSV"
+                            + " file compatible with POST /books/import.")
+    @GetMapping(value = "/export", produces = "text/csv; charset=UTF-8")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<StreamingResponseBody> exportBooks(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) BookCategory category,
+            @RequestParam(required = false) BookStatus status) {
+        StreamingResponseBody body =
+                outputStream ->
+                        bookService.exportBooksToCsv(search, category, status, outputStream);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("text/csv; charset=UTF-8"));
+        headers.setContentDisposition(
+                ContentDisposition.attachment().filename("books-catalog.csv").build());
+        return ResponseEntity.ok().headers(headers).body(body);
     }
 
     @Operation(summary = "Update a book", description = "Updates the details of an existing book.")
