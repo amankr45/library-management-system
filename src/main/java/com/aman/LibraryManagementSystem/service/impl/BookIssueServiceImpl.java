@@ -1,5 +1,7 @@
 package com.aman.LibraryManagementSystem.service.impl;
 
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckInRequest;
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckOutRequest;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssuePageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
@@ -41,6 +43,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
@@ -125,20 +128,146 @@ public class BookIssueServiceImpl implements BookIssueService {
             selectedCopy = availableCopies.getFirst();
         }
 
+        return completeCheckout(book, selectedCopy, member, request.getMemberId());
+    }
+
+    @Override
+    @Transactional
+    public BookIssueResponse checkOutByBarcode(BarcodeCheckOutRequest request) {
+        String barcode =
+                request != null && request.getItemBarcode() != null
+                        ? request.getItemBarcode().trim()
+                        : null;
+        if (barcode == null || barcode.isEmpty()) {
+            throw new IllegalArgumentException("Item barcode is required");
+        }
+
+        Long memberId = request.getMemberId();
+        String memberEmail =
+                request.getMemberEmail() != null ? request.getMemberEmail().trim() : null;
+        if (memberEmail != null && memberEmail.isEmpty()) {
+            memberEmail = null;
+        }
+
+        if (memberId == null && memberEmail == null) {
+            throw new IllegalArgumentException("Either memberId or memberEmail is required");
+        }
+
+        BookCopy selectedCopy =
+                bookCopyRepository
+                        .findByBarcodeForUpdate(barcode)
+                        .orElseThrow(() -> new BookCopyNotFoundException(barcode));
+
+        if (selectedCopy.getStatus() != BookStatus.AVAILABLE) {
+            throw new BookAlreadyIssuedException(
+                    "Book copy with barcode '"
+                            + barcode
+                            + "' cannot be issued because its current status is : "
+                            + selectedCopy.getStatus());
+        }
+
+        Member member = resolveMemberForCheckout(memberId, memberEmail);
+
+        return completeCheckout(selectedCopy.getBook(), selectedCopy, member, member.getId());
+    }
+
+    @Override
+    @Transactional
+    public BookIssueResponse returnBook(Long issueId) {
+        BookIssue bookIssue =
+                bookIssueRepository
+                        .findById(issueId)
+                        .orElseThrow(() -> new BookIssueNotFoundException(issueId));
+
+        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
+            throw new BookAlreadyReturnedException(
+                    "Book issue has already been returned with id : " + issueId);
+        }
+
+        return completeReturn(bookIssue);
+    }
+
+    @Override
+    @Transactional
+    public BookIssueResponse checkInByBarcode(BarcodeCheckInRequest request) {
+        String barcode =
+                request != null && request.getItemBarcode() != null
+                        ? request.getItemBarcode().trim()
+                        : null;
+        if (barcode == null || barcode.isEmpty()) {
+            throw new IllegalArgumentException("Item barcode is required");
+        }
+
+        BookIssue activeIssue =
+                bookIssueRepository
+                        .findFirstByBookCopyBarcodeAndIssueStatusInOrderByIssueDateDescIdDesc(
+                                barcode, ACTIVE_ISSUE_STATUSES)
+                        .orElseThrow(
+                                () -> {
+                                    Optional<BookCopy> copy =
+                                            bookCopyRepository.findByBarcode(barcode);
+                                    if (copy.isEmpty()) {
+                                        return new BookCopyNotFoundException(barcode);
+                                    }
+                                    return new BookIssueNotFoundException(
+                                            "No active book issue found for barcode '"
+                                                    + barcode
+                                                    + "' (current copy status: "
+                                                    + copy.get().getStatus()
+                                                    + ")");
+                                });
+
+        return completeReturn(activeIssue);
+    }
+
+    private Member resolveMemberForCheckout(Long memberId, String memberEmail) {
+        if (memberId != null && memberEmail != null) {
+            Optional<Member> byId = memberRepository.findById(memberId);
+            Optional<Member> byEmail = memberRepository.findByEmailIgnoreCase(memberEmail);
+
+            if (byId.isEmpty() && byEmail.isEmpty()) {
+                throw new MemberNotFoundException(memberId);
+            }
+            if (byId.isEmpty()
+                    || byEmail.isEmpty()
+                    || !Objects.equals(byId.get().getId(), byEmail.get().getId())) {
+                throw new IllegalArgumentException(
+                        "Provided memberId ("
+                                + memberId
+                                + ") and memberEmail ("
+                                + memberEmail
+                                + ") do not refer to the same member");
+            }
+            return byId.get();
+        }
+
+        if (memberId != null) {
+            return memberRepository
+                    .findById(memberId)
+                    .orElseThrow(() -> new MemberNotFoundException(memberId));
+        }
+
+        return memberRepository
+                .findByEmailIgnoreCase(memberEmail)
+                .orElseThrow(() -> new MemberNotFoundException(memberEmail));
+    }
+
+    private BookIssueResponse completeCheckout(
+            Book book, BookCopy selectedCopy, Member member, Long memberId) {
         if (member.getStatus() != MemberStatus.ACTIVE) {
-            throw new MemberNotActiveException(request.getMemberId(), member.getStatus());
+            throw new MemberNotActiveException(memberId, member.getStatus());
         }
 
         MembershipType membershipType = member.getMembershipType();
 
         long activeLoanCount =
                 bookIssueRepository.countByMemberIdAndIssueStatusIn(
-                        request.getMemberId(), ACTIVE_ISSUE_STATUSES);
+                        memberId, ACTIVE_ISSUE_STATUSES);
 
         if (activeLoanCount >= membershipType.getMaxActiveLoans()) {
             throw new BorrowingLimitExceededException(
                     "Member with id : "
-                            + request.getMemberId()
+                            + memberId
                             + " has reached the maximum active loan limit of "
                             + membershipType.getMaxActiveLoans());
         }
@@ -160,19 +289,7 @@ public class BookIssueServiceImpl implements BookIssueService {
         return bookIssueMapper.toResponse(savedBookIssue, 0L, ZERO_AMOUNT, null);
     }
 
-    @Override
-    @Transactional
-    public BookIssueResponse returnBook(Long issueId) {
-        BookIssue bookIssue =
-                bookIssueRepository
-                        .findById(issueId)
-                        .orElseThrow(() -> new BookIssueNotFoundException(issueId));
-
-        if (bookIssue.getIssueStatus() == IssueStatus.RETURNED) {
-            throw new BookAlreadyReturnedException(
-                    "Book issue has already been returned with id : " + issueId);
-        }
-
+    private BookIssueResponse completeReturn(BookIssue bookIssue) {
         LocalDate returnDate = LocalDate.now(clock);
         FineCalculator.FineCalculationResult calculation =
                 fineCalculator.calculate(bookIssue.getDueDate(), returnDate);

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.aman.LibraryManagementSystem.config.CirculationProperties;
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckInRequest;
+import com.aman.LibraryManagementSystem.dto.request.BarcodeCheckOutRequest;
 import com.aman.LibraryManagementSystem.dto.request.BookIssueRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookIssueResponse;
 import com.aman.LibraryManagementSystem.dto.response.CursorPageResponse;
@@ -1406,5 +1408,330 @@ class BookIssueServiceImplTest {
 
         assertThrows(RenewalNotAllowedException.class, () -> bookIssueService.renewBook(1L));
         verify(bookIssueRepository, never()).save(any());
+    }
+
+    // ============================================================
+    // BARCODE CHECKOUT TESTS
+    // ============================================================
+
+    @Test
+    void shouldCheckOutByBarcodeUsingMemberEmail() {
+        String barcode = "9780132350884-001";
+        String email = "alice@test.com";
+        BarcodeCheckOutRequest request =
+                new BarcodeCheckOutRequest("  " + barcode + "  ", null, "  " + email + "  ");
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookCopyRepository.findByBarcodeForUpdate(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(copy.getBook()).thenReturn(book);
+        when(book.getId()).thenReturn(101L);
+        when(memberRepository.findByEmailIgnoreCase(email)).thenReturn(Optional.of(member));
+        when(member.getId()).thenReturn(1L);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(1L), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(0L);
+        when(bookIssueMapper.toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        any(LocalDate.class),
+                        any(LocalDate.class),
+                        eq(IssueStatus.ISSUED)))
+                .thenReturn(bookIssue);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(101L)).thenReturn(List.of(copy));
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        BookIssueResponse result = bookIssueService.checkOutByBarcode(request);
+
+        assertSame(response, result);
+        verify(bookCopyRepository).findByBarcodeForUpdate(barcode);
+        verify(memberRepository).findByEmailIgnoreCase(email);
+        verify(copy).setStatus(BookStatus.ISSUED);
+        verify(bookCopyRepository).save(copy);
+        verify(bookIssueRepository).save(bookIssue);
+    }
+
+    @Test
+    void shouldCheckOutByBarcodeUsingMemberId() {
+        String barcode = "9780132350884-002";
+        BarcodeCheckOutRequest request = new BarcodeCheckOutRequest(barcode, 2L, null);
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+        BookIssue bookIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookCopyRepository.findByBarcodeForUpdate(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(copy.getBook()).thenReturn(book);
+        when(book.getId()).thenReturn(102L);
+        when(memberRepository.findById(2L)).thenReturn(Optional.of(member));
+        when(member.getId()).thenReturn(2L);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.FACULTY);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(2L), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn(0L);
+        when(bookIssueMapper.toEntity(
+                        eq(book),
+                        eq(copy),
+                        eq(member),
+                        any(LocalDate.class),
+                        any(LocalDate.class),
+                        eq(IssueStatus.ISSUED)))
+                .thenReturn(bookIssue);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(102L)).thenReturn(List.of(copy));
+        when(bookIssueRepository.save(bookIssue)).thenReturn(bookIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(bookIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        BookIssueResponse result = bookIssueService.checkOutByBarcode(request);
+
+        assertSame(response, result);
+        verify(memberRepository).findById(2L);
+        verify(memberRepository, never()).findByEmailIgnoreCase(any());
+    }
+
+    @Test
+    void shouldRejectBarcodeCheckoutWhenBothMemberIdentifiersOmitted() {
+        BarcodeCheckOutRequest request = new BarcodeCheckOutRequest("BC-001", null, "   ");
+
+        assertThrows(
+                IllegalArgumentException.class, () -> bookIssueService.checkOutByBarcode(request));
+        verifyNoInteractions(bookCopyRepository, memberRepository, bookIssueRepository);
+    }
+
+    @Test
+    void shouldRejectBarcodeCheckoutWhenMemberIdAndEmailConflict() {
+        String barcode = "BC-001";
+        BarcodeCheckOutRequest request = new BarcodeCheckOutRequest(barcode, 1L, "bob@test.com");
+
+        BookCopy copy = mock(BookCopy.class);
+        Member alice = mock(Member.class);
+        Member bob = mock(Member.class);
+
+        when(bookCopyRepository.findByBarcodeForUpdate(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(memberRepository.findByEmailIgnoreCase("bob@test.com")).thenReturn(Optional.of(bob));
+        when(alice.getId()).thenReturn(1L);
+        when(bob.getId()).thenReturn(2L);
+
+        assertThrows(
+                IllegalArgumentException.class, () -> bookIssueService.checkOutByBarcode(request));
+        verify(bookIssueRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowBookCopyNotFoundOnUnknownBarcodeCheckout() {
+        BarcodeCheckOutRequest request =
+                new BarcodeCheckOutRequest("UNKNOWN-BC", null, "alice@test.com");
+        when(bookCopyRepository.findByBarcodeForUpdate("UNKNOWN-BC")).thenReturn(Optional.empty());
+
+        BookCopyNotFoundException ex =
+                assertThrows(
+                        BookCopyNotFoundException.class,
+                        () -> bookIssueService.checkOutByBarcode(request));
+        assertTrue(ex.getMessage().contains("UNKNOWN-BC"));
+    }
+
+    @Test
+    void shouldThrowBookAlreadyIssuedWhenCopyNotAvailableOnBarcodeCheckout() {
+        String barcode = "BC-ISSUED";
+        BarcodeCheckOutRequest request =
+                new BarcodeCheckOutRequest(barcode, null, "alice@test.com");
+        BookCopy copy = mock(BookCopy.class);
+
+        when(bookCopyRepository.findByBarcodeForUpdate(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.ISSUED);
+
+        BookAlreadyIssuedException ex =
+                assertThrows(
+                        BookAlreadyIssuedException.class,
+                        () -> bookIssueService.checkOutByBarcode(request));
+        assertTrue(ex.getMessage().contains(barcode));
+        assertTrue(ex.getMessage().contains("ISSUED"));
+    }
+
+    @Test
+    void shouldThrowMemberNotFoundWhenEmailNotFoundOnBarcodeCheckout() {
+        String barcode = "BC-001";
+        BarcodeCheckOutRequest request =
+                new BarcodeCheckOutRequest(barcode, null, "missing@test.com");
+        BookCopy copy = mock(BookCopy.class);
+
+        when(bookCopyRepository.findByBarcodeForUpdate(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(memberRepository.findByEmailIgnoreCase("missing@test.com"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                MemberNotFoundException.class, () -> bookIssueService.checkOutByBarcode(request));
+    }
+
+    @Test
+    void shouldThrowMemberNotActiveWhenMemberSuspendedOnBarcodeCheckout() {
+        String barcode = "BC-001";
+        BarcodeCheckOutRequest request = new BarcodeCheckOutRequest(barcode, 5L, null);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookCopyRepository.findByBarcodeForUpdate(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(memberRepository.findById(5L)).thenReturn(Optional.of(member));
+        when(member.getId()).thenReturn(5L);
+        when(member.getStatus()).thenReturn(MemberStatus.SUSPENDED);
+
+        assertThrows(
+                MemberNotActiveException.class, () -> bookIssueService.checkOutByBarcode(request));
+    }
+
+    @Test
+    void shouldThrowBorrowingLimitExceededOnBarcodeCheckout() {
+        String barcode = "BC-001";
+        BarcodeCheckOutRequest request = new BarcodeCheckOutRequest(barcode, 5L, null);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+
+        when(bookCopyRepository.findByBarcodeForUpdate(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(memberRepository.findById(5L)).thenReturn(Optional.of(member));
+        when(member.getId()).thenReturn(5L);
+        when(member.getStatus()).thenReturn(MemberStatus.ACTIVE);
+        when(member.getMembershipType()).thenReturn(MembershipType.STUDENT);
+        when(bookIssueRepository.countByMemberIdAndIssueStatusIn(
+                        eq(5L), eq(List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE))))
+                .thenReturn((long) MembershipType.STUDENT.getMaxActiveLoans());
+
+        assertThrows(
+                BorrowingLimitExceededException.class,
+                () -> bookIssueService.checkOutByBarcode(request));
+    }
+
+    // ============================================================
+    // BARCODE CHECKIN TESTS
+    // ============================================================
+
+    @Test
+    void shouldCheckInByBarcodeOnTime() {
+        String barcode = "9780132350884-001";
+        BarcodeCheckInRequest request = new BarcodeCheckInRequest("  " + barcode + "  ");
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        BookIssue activeIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository
+                        .findFirstByBookCopyBarcodeAndIssueStatusInOrderByIssueDateDescIdDesc(
+                                barcode, List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE)))
+                .thenReturn(Optional.of(activeIssue));
+        when(activeIssue.getDueDate()).thenReturn(LocalDate.of(2026, 8, 25));
+        when(activeIssue.getBook()).thenReturn(book);
+        when(activeIssue.getBookCopy()).thenReturn(copy);
+        when(book.getId()).thenReturn(101L);
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(101L)).thenReturn(List.of(copy));
+        when(bookIssueRepository.save(activeIssue)).thenReturn(activeIssue);
+        when(bookIssueMapper.toResponse(
+                        eq(activeIssue), eq(0L), eq(new BigDecimal("0.00")), isNull()))
+                .thenReturn(response);
+
+        BookIssueResponse result = bookIssueService.checkInByBarcode(request);
+
+        assertSame(response, result);
+        verify(activeIssue).setIssueStatus(IssueStatus.RETURNED);
+        verify(copy).setStatus(BookStatus.AVAILABLE);
+        verify(bookCopyRepository).save(copy);
+        verify(fineRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldCheckInByBarcodeOverdueAndCreateUnpaidFine() {
+        String barcode = "9780132350884-002";
+        BarcodeCheckInRequest request = new BarcodeCheckInRequest(barcode);
+
+        Book book = mock(Book.class);
+        BookCopy copy = mock(BookCopy.class);
+        Member member = mock(Member.class);
+        BookIssue activeIssue = mock(BookIssue.class);
+        BookIssueResponse response = mock(BookIssueResponse.class);
+
+        when(bookIssueRepository
+                        .findFirstByBookCopyBarcodeAndIssueStatusInOrderByIssueDateDescIdDesc(
+                                barcode, List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE)))
+                .thenReturn(Optional.of(activeIssue));
+        when(activeIssue.getDueDate()).thenReturn(LocalDate.of(2026, 8, 15));
+        when(activeIssue.getBook()).thenReturn(book);
+        when(activeIssue.getBookCopy()).thenReturn(copy);
+        when(activeIssue.getId()).thenReturn(77L);
+        when(activeIssue.getMember()).thenReturn(member);
+        when(book.getId()).thenReturn(101L);
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+        when(bookCopyRepository.findByBookIdOrderByIdAsc(101L)).thenReturn(List.of(copy));
+        when(bookIssueRepository.save(activeIssue)).thenReturn(activeIssue);
+        when(fineRepository.findByBookIssueId(77L)).thenReturn(Optional.empty());
+        when(fineRepository.save(any(Fine.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(bookIssueMapper.toResponse(
+                        eq(activeIssue), eq(5L), eq(new BigDecimal("5.00")), eq(FineStatus.UNPAID)))
+                .thenReturn(response);
+
+        BookIssueResponse result = bookIssueService.checkInByBarcode(request);
+
+        assertSame(response, result);
+        ArgumentCaptor<Fine> fineCaptor = ArgumentCaptor.forClass(Fine.class);
+        verify(fineRepository).save(fineCaptor.capture());
+        assertEquals(FineStatus.UNPAID, fineCaptor.getValue().getStatus());
+        assertEquals(new BigDecimal("5.00"), fineCaptor.getValue().getAmount());
+    }
+
+    @Test
+    void shouldThrowBookCopyNotFoundWhenCheckInBarcodeDoesNotExist() {
+        String barcode = "NO-SUCH-BC";
+        BarcodeCheckInRequest request = new BarcodeCheckInRequest(barcode);
+
+        when(bookIssueRepository
+                        .findFirstByBookCopyBarcodeAndIssueStatusInOrderByIssueDateDescIdDesc(
+                                barcode, List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE)))
+                .thenReturn(Optional.empty());
+        when(bookCopyRepository.findByBarcode(barcode)).thenReturn(Optional.empty());
+
+        assertThrows(
+                BookCopyNotFoundException.class, () -> bookIssueService.checkInByBarcode(request));
+    }
+
+    @Test
+    void shouldThrowBookIssueNotFoundWhenCheckInCopyHasNoActiveLoan() {
+        String barcode = "BC-AVAILABLE";
+        BarcodeCheckInRequest request = new BarcodeCheckInRequest(barcode);
+        BookCopy copy = mock(BookCopy.class);
+
+        when(bookIssueRepository
+                        .findFirstByBookCopyBarcodeAndIssueStatusInOrderByIssueDateDescIdDesc(
+                                barcode, List.of(IssueStatus.ISSUED, IssueStatus.OVERDUE)))
+                .thenReturn(Optional.empty());
+        when(bookCopyRepository.findByBarcode(barcode)).thenReturn(Optional.of(copy));
+        when(copy.getStatus()).thenReturn(BookStatus.AVAILABLE);
+
+        BookIssueNotFoundException ex =
+                assertThrows(
+                        BookIssueNotFoundException.class,
+                        () -> bookIssueService.checkInByBarcode(request));
+        assertTrue(ex.getMessage().contains(barcode));
+        assertTrue(ex.getMessage().contains("AVAILABLE"));
     }
 }

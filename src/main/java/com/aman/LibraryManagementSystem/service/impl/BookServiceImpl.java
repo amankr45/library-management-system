@@ -200,6 +200,22 @@ public class BookServiceImpl implements BookService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public BookCopyResponse getBookCopyByBarcode(String barcode) {
+        String normalizedBarcode = barcode != null ? barcode.trim() : null;
+        if (normalizedBarcode == null || normalizedBarcode.isEmpty()) {
+            throw new IllegalArgumentException("Barcode must not be blank");
+        }
+
+        BookCopy copy =
+                bookCopyRepository
+                        .findByBarcode(normalizedBarcode)
+                        .orElseThrow(() -> new BookCopyNotFoundException(normalizedBarcode));
+
+        return mapper.toCopyResponse(copy);
+    }
+
+    @Override
     @Transactional
     public List<BookCopyResponse> addBookCopies(Long bookId, CreateBookCopiesRequest request) {
         Book book =

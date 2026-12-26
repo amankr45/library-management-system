@@ -7,4 +7,8 @@ public class MemberNotFoundException extends DomainException {
     public MemberNotFoundException(Long id) {
         super(HttpStatus.NOT_FOUND, "Member not found with id : " + id);
     }
+
+    public MemberNotFoundException(String email) {
+        super(HttpStatus.NOT_FOUND, "Member not found with email : " + email);
+    }
 }

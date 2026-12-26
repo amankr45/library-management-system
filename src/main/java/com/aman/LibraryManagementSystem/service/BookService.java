@@ -29,6 +29,8 @@ public interface BookService {
 
     List<BookCopyResponse> getBookCopies(Long bookId);
 
+    BookCopyResponse getBookCopyByBarcode(String barcode);
+
     List<BookCopyResponse> addBookCopies(Long bookId, CreateBookCopiesRequest request);
 
     BookCopyResponse updateBookCopyStatus(

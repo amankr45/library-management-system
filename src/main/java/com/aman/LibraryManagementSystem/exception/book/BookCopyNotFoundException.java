@@ -9,4 +9,8 @@ public class BookCopyNotFoundException extends RuntimeException {
     public BookCopyNotFoundException(Long bookId, Long copyId) {
         super("Book copy " + copyId + " not found for book : " + bookId);
     }
+
+    public BookCopyNotFoundException(String barcode) {
+        super("Book copy not found with barcode : " + barcode);
+    }
 }

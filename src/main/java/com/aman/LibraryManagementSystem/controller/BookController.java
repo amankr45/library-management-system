@@ -117,6 +117,15 @@ public class BookController {
     }
 
     @Operation(
+            summary = "Get a book copy by barcode",
+            description = "Retrieves one physical book copy using its unique barcode.")
+    @GetMapping("/copies/barcode/{barcode}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public BookCopyResponse getBookCopyByBarcode(@PathVariable String barcode) {
+        return bookService.getBookCopyByBarcode(barcode);
+    }
+
+    @Operation(
             summary = "Add copies to a book",
             description =
                     "Creates one or more new AVAILABLE physical copies for an existing book title.")
