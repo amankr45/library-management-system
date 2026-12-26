@@ -6,6 +6,9 @@ import com.aman.LibraryManagementSystem.exception.book.BookCopyNotFoundException
 import com.aman.LibraryManagementSystem.exception.book.DuplicateBarcodeException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBatchImportException;
 import com.aman.LibraryManagementSystem.exception.book.InvalidBookCopyStatusException;
+import com.aman.LibraryManagementSystem.exception.book.InvalidIsbnException;
+import com.aman.LibraryManagementSystem.exception.book.IsbnLookupUpstreamException;
+import com.aman.LibraryManagementSystem.exception.book.IsbnMetadataNotFoundException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidCursorException;
 import com.aman.LibraryManagementSystem.exception.pagination.InvalidPaginationParameterException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -68,6 +71,28 @@ public class GlobalExceptionHandler {
             InvalidBatchImportException exception, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(InvalidIsbnException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidIsbnException(
+            InvalidIsbnException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(IsbnMetadataNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleIsbnMetadataNotFoundException(
+            IsbnMetadataNotFoundException exception, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(buildErrorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request));
+    }
+
+    @ExceptionHandler(IsbnLookupUpstreamException.class)
+    public ResponseEntity<ErrorResponse> handleIsbnLookupUpstreamException(
+            IsbnLookupUpstreamException exception, HttpServletRequest request) {
+        HttpStatus status = exception.getStatus();
+        return ResponseEntity.status(status)
+                .body(buildErrorResponse(status, exception.getMessage(), request));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

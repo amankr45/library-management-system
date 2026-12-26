@@ -6,15 +6,18 @@ import com.aman.LibraryManagementSystem.dto.request.CreateBookCopiesRequest;
 import com.aman.LibraryManagementSystem.dto.request.UpdateBookCopyStatusRequest;
 import com.aman.LibraryManagementSystem.dto.response.BookBatchImportResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookCopyResponse;
+import com.aman.LibraryManagementSystem.dto.response.BookIsbnLookupResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
 import com.aman.LibraryManagementSystem.service.BookService;
+import com.aman.LibraryManagementSystem.service.IsbnLookupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -30,9 +33,12 @@ import org.springframework.web.multipart.MultipartFile;
 public class BookController {
 
     private final BookService bookService;
+    private final ObjectProvider<IsbnLookupService> isbnLookupServiceProvider;
 
-    public BookController(BookService bookService) {
+    public BookController(
+            BookService bookService, ObjectProvider<IsbnLookupService> isbnLookupServiceProvider) {
         this.bookService = bookService;
+        this.isbnLookupServiceProvider = isbnLookupServiceProvider;
     }
 
     @Operation(summary = "Create a book", description = "Adds a new book to the library catalogue.")
@@ -41,6 +47,17 @@ public class BookController {
     @ResponseStatus(HttpStatus.CREATED)
     public BookResponse createBook(@Valid @RequestBody BookRequest request) {
         return bookService.createBook(request);
+    }
+
+    @Operation(
+            summary = "Lookup book metadata by ISBN",
+            description =
+                    "Fetches read-only bibliographic metadata from Open Library and checks whether"
+                            + " the normalized ISBN already exists in the local catalog.")
+    @GetMapping("/isbn/{isbn}/lookup")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public BookIsbnLookupResponse lookupBookByIsbn(@PathVariable String isbn) {
+        return isbnLookupServiceProvider.getObject().lookupByIsbn(isbn);
     }
 
     @Operation(
