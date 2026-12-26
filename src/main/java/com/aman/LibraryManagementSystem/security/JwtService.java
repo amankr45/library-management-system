@@ -3,6 +3,7 @@ package com.aman.LibraryManagementSystem.security;
 import com.aman.LibraryManagementSystem.entity.User;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -16,7 +17,7 @@ public class JwtService {
 
     private final JwtEncoder jwtEncoder;
 
-    @Value("${jwt.expiration:3600000}")
+    @Value("${jwt.expiration:900000}")
     private long jwtExpiration;
 
     @Value("${jwt.issuer:library-management-system}")
@@ -29,12 +30,17 @@ public class JwtService {
         this.jwtEncoder = jwtEncoder;
     }
 
+    public long getExpirationSeconds() {
+        return jwtExpiration / 1000L;
+    }
+
     public String generateToken(User user) {
 
         Instant now = Instant.now();
 
         JwtClaimsSet claims =
                 JwtClaimsSet.builder()
+                        .id(UUID.randomUUID().toString())
                         .issuer(jwtIssuer)
                         .audience(List.of(jwtAudience))
                         .subject(user.getEmail())

@@ -220,7 +220,13 @@ public class SecurityConfig {
                                         }))
                 .authorizeHttpRequests(
                         auth -> {
-                            auth.requestMatchers("/api/auth/**").permitAll();
+                            auth.requestMatchers(
+                                            HttpMethod.POST,
+                                            "/api/auth/login",
+                                            "/api/auth/google",
+                                            "/api/auth/refresh",
+                                            "/api/auth/logout")
+                                    .permitAll();
 
                             if (swaggerPublic) {
                                 auth.requestMatchers(

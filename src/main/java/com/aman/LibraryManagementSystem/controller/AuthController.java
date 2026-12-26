@@ -2,6 +2,8 @@ package com.aman.LibraryManagementSystem.controller;
 
 import com.aman.LibraryManagementSystem.dto.request.GoogleLoginRequest;
 import com.aman.LibraryManagementSystem.dto.request.LoginRequest;
+import com.aman.LibraryManagementSystem.dto.request.LogoutRequest;
+import com.aman.LibraryManagementSystem.dto.request.RefreshTokenRequest;
 import com.aman.LibraryManagementSystem.dto.response.AuthResponse;
 import com.aman.LibraryManagementSystem.service.AuthService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -36,5 +38,23 @@ public class AuthController {
         AuthResponse response = authService.googleLogin(request);
 
         return ResponseEntity.ok(response);
+    }
+
+    @SecurityRequirements
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+
+        AuthResponse response = authService.refresh(request);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @SecurityRequirements
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody LogoutRequest request) {
+
+        authService.logout(request);
+
+        return ResponseEntity.noContent().build();
     }
 }
