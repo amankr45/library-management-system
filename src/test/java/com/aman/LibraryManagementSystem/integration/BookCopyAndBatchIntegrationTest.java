@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.aman.LibraryManagementSystem.config.BookCopyMigrationRunner;
 import com.aman.LibraryManagementSystem.entity.Book;
 import com.aman.LibraryManagementSystem.entity.BookCopy;
 import com.aman.LibraryManagementSystem.entity.BookIssue;
@@ -25,14 +24,21 @@ import com.aman.LibraryManagementSystem.repository.BookIssueRepository;
 import com.aman.LibraryManagementSystem.repository.BookRepository;
 import com.aman.LibraryManagementSystem.repository.MemberRepository;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -55,7 +61,9 @@ class BookCopyAndBatchIntegrationTest {
 
     @Autowired private MemberRepository memberRepository;
 
-    @Autowired private BookCopyMigrationRunner migrationRunner;
+    @Autowired private DataSource dataSource;
+
+    @Autowired private ApplicationContext applicationContext;
 
     private SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor librarianJwt() {
         return jwt().jwt(builder -> builder.claim("role", Role.LIBRARIAN.name()))
@@ -411,7 +419,7 @@ class BookCopyAndBatchIntegrationTest {
     }
 
     @Test
-    void shouldBackfillLegacyBooksAndIssuesIdempotently() {
+    void shouldBackfillLegacyBooksAndIssuesIdempotently() throws Exception {
         Book legacyBook =
                 bookRepository.save(
                         new Book(
@@ -421,6 +429,18 @@ class BookCopyAndBatchIntegrationTest {
                                 BookCategory.HISTORY));
         legacyBook.setStatus(BookStatus.ISSUED);
         bookRepository.save(legacyBook);
+
+        Book backedBook =
+                bookRepository.save(
+                        new Book(
+                                "Backed Book",
+                                "Backed Author",
+                                "9780132350884",
+                                BookCategory.PROGRAMMING));
+        BookCopy firstExistingCopy =
+                bookCopyRepository.save(
+                        new BookCopy(backedBook, "9780132350884-1", BookStatus.AVAILABLE));
+        bookCopyRepository.save(new BookCopy(backedBook, "9780132350884-2", BookStatus.AVAILABLE));
 
         Member member =
                 memberRepository.save(
@@ -437,25 +457,69 @@ class BookCopyAndBatchIntegrationTest {
                                 null,
                                 IssueStatus.ISSUED));
 
+        BookIssue unlinkedBackedIssue =
+                bookIssueRepository.save(
+                        new BookIssue(
+                                backedBook,
+                                member,
+                                LocalDate.now().minusDays(1),
+                                LocalDate.now().plusDays(13),
+                                null,
+                                IssueStatus.ISSUED));
+
         assertThat(bookCopyRepository.countByBookId(legacyBook.getId())).isZero();
         assertThat(legacyIssue.getBookCopy()).isNull();
+        assertThat(unlinkedBackedIssue.getBookCopy()).isNull();
 
-        // First backfill run
-        migrationRunner.backfillMissingCopiesAndIssues();
+        ClassPathResource migrationSql =
+                new ClassPathResource("db/migration/V8__backfill_book_copies_and_add_indexes.sql");
+
+        // First SQL backfill run
+        try (Connection connection = dataSource.getConnection()) {
+            ScriptUtils.executeSqlScript(connection, migrationSql);
+        }
 
         List<BookCopy> copiesAfterFirstRun =
                 bookCopyRepository.findByBookIdOrderByIdAsc(legacyBook.getId());
         assertThat(copiesAfterFirstRun).hasSize(1);
-        assertThat(copiesAfterFirstRun.getFirst().getStatus()).isEqualTo(BookStatus.ISSUED);
+        BookCopy createdCopy = copiesAfterFirstRun.getFirst();
+        assertThat(createdCopy.getStatus()).isEqualTo(BookStatus.ISSUED);
+        assertThat(createdCopy.getBarcode())
+                .isEqualTo("LEGACY-" + legacyBook.getIsbn() + "-" + createdCopy.getId());
+        assertThat(createdCopy.getVersion()).isEqualTo(0L);
 
         BookIssue linkedIssue = bookIssueRepository.findById(legacyIssue.getId()).orElseThrow();
         assertThat(linkedIssue.getBookCopy()).isNotNull();
-        assertThat(linkedIssue.getBookCopy().getId())
-                .isEqualTo(copiesAfterFirstRun.getFirst().getId());
+        assertThat(linkedIssue.getBookCopy().getId()).isEqualTo(createdCopy.getId());
 
-        // Second backfill run should be a no-op
-        migrationRunner.backfillMissingCopiesAndIssues();
+        assertThat(bookCopyRepository.countByBookId(backedBook.getId())).isEqualTo(2);
+        BookIssue linkedBackedIssue =
+                bookIssueRepository.findById(unlinkedBackedIssue.getId()).orElseThrow();
+        assertThat(linkedBackedIssue.getBookCopy()).isNotNull();
+        assertThat(linkedBackedIssue.getBookCopy().getId()).isEqualTo(firstExistingCopy.getId());
+
+        // Second SQL backfill run should be a no-op
+        try (Connection connection = dataSource.getConnection()) {
+            ScriptUtils.executeSqlScript(connection, migrationSql);
+        }
+
         assertThat(bookCopyRepository.countByBookId(legacyBook.getId())).isEqualTo(1);
+        assertThat(bookCopyRepository.countByBookId(backedBook.getId())).isEqualTo(2);
+        assertThat(
+                        bookIssueRepository
+                                .findById(legacyIssue.getId())
+                                .orElseThrow()
+                                .getBookCopy()
+                                .getId())
+                .isEqualTo(createdCopy.getId());
+    }
+
+    @Test
+    void shouldNotRegisterStartupCopyBackfillRunner() {
+        Map<String, ApplicationRunner> runners =
+                applicationContext.getBeansOfType(ApplicationRunner.class);
+        assertThat(runners.values())
+                .noneMatch(runner -> runner.getClass().getSimpleName().contains("BookCopy"));
     }
 
     @Test
