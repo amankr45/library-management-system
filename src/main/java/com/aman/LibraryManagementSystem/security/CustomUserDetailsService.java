@@ -32,10 +32,6 @@ public class CustomUserDetailsService implements UserDetailsService {
             throw new BadCredentialsException("Password login is not enabled for this account.");
         }
 
-        return org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
-                .password(user.getPassword())
-                .roles(user.getRole().name())
-                .disabled(!user.isEnabled())
-                .build();
+        return new CustomUserDetails(user);
     }
 }

@@ -30,7 +30,6 @@ import com.aman.LibraryManagementSystem.service.BookService;
 import com.aman.LibraryManagementSystem.service.MemberService;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,6 +70,8 @@ class SecurityRbacWebMvcTest {
 
     @Autowired private MemberController memberController;
 
+    @Autowired private UserAccountStatusService userAccountStatusService;
+
     @MockitoBean private BookService bookService;
 
     @MockitoBean private MemberService memberService;
@@ -83,13 +84,14 @@ class SecurityRbacWebMvcTest {
 
     @BeforeEach
     void setUpEnabledUsers() {
+        userAccountStatusService.evictAll();
         User librarian = createUser(Role.LIBRARIAN);
         User admin = createUser(Role.ADMIN);
         User customUser =
                 new User("Custom User", "custom@library.test", "encoded-password", Role.LIBRARIAN);
-        when(userRepository.findByEmail(librarian.getEmail())).thenReturn(Optional.of(librarian));
-        when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
-        when(userRepository.findByEmail(customUser.getEmail())).thenReturn(Optional.of(customUser));
+        when(userRepository.existsByEmailAndEnabledTrue(librarian.getEmail())).thenReturn(true);
+        when(userRepository.existsByEmailAndEnabledTrue(admin.getEmail())).thenReturn(true);
+        when(userRepository.existsByEmailAndEnabledTrue(customUser.getEmail())).thenReturn(true);
     }
 
     private User createUser(Role role) {

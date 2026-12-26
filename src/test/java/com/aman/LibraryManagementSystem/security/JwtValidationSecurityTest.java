@@ -2,7 +2,11 @@ package com.aman.LibraryManagementSystem.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,7 +20,6 @@ import com.aman.LibraryManagementSystem.repository.UserRepository;
 import com.aman.LibraryManagementSystem.service.BookService;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +52,8 @@ class JwtValidationSecurityTest {
 
     @Autowired private JwtDecoder jwtDecoder;
 
+    @Autowired private UserAccountStatusService userAccountStatusService;
+
     @MockitoBean private BookService bookService;
 
     @MockitoBean private CustomUserDetailsService userDetailsService;
@@ -59,6 +64,7 @@ class JwtValidationSecurityTest {
 
     @BeforeEach
     void setUp() {
+        userAccountStatusService.evictAll();
         activeUser =
                 new User(
                         "Librarian User",
@@ -75,7 +81,7 @@ class JwtValidationSecurityTest {
 
     @Test
     void shouldAllowValidTokenForEnabledUserAndEmitIssuerAndAudienceClaims() throws Exception {
-        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(true);
 
         String mintedToken = jwtService.generateToken(activeUser);
 
@@ -86,11 +92,49 @@ class JwtValidationSecurityTest {
 
         mockMvc.perform(get("/books").header("Authorization", "Bearer " + mintedToken))
                 .andExpect(status().isOk());
+
+        verify(userRepository, times(1)).existsByEmailAndEnabledTrue(activeUser.getEmail());
+        verify(userRepository, never()).findByEmail(anyString());
+    }
+
+    @Test
+    void shouldCacheActiveUserStatusAcrossRepeatedAuthenticatedRequests() throws Exception {
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(true);
+
+        String mintedToken = jwtService.generateToken(activeUser);
+
+        mockMvc.perform(get("/books").header("Authorization", "Bearer " + mintedToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/books").header("Authorization", "Bearer " + mintedToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/books").header("Authorization", "Bearer " + mintedToken))
+                .andExpect(status().isOk());
+
+        verify(userRepository, times(1)).existsByEmailAndEnabledTrue(activeUser.getEmail());
+        verify(userRepository, never()).findByEmail(anyString());
+    }
+
+    @Test
+    void shouldRejectPreviouslyCachedUserImmediatelyAfterEvictionWhenDisabled() throws Exception {
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail()))
+                .thenReturn(true, false);
+
+        String mintedToken = jwtService.generateToken(activeUser);
+
+        mockMvc.perform(get("/books").header("Authorization", "Bearer " + mintedToken))
+                .andExpect(status().isOk());
+
+        userAccountStatusService.evictUser(activeUser.getEmail());
+
+        mockMvc.perform(get("/books").header("Authorization", "Bearer " + mintedToken))
+                .andExpect(status().isUnauthorized());
+
+        verify(userRepository, times(2)).existsByEmailAndEnabledTrue(activeUser.getEmail());
     }
 
     @Test
     void shouldRejectTokenWhenUserAccountIsDisabled() throws Exception {
-        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(false);
 
         String mintedToken = jwtService.generateToken(activeUser);
         activeUser.setEnabled(false);
@@ -101,7 +145,7 @@ class JwtValidationSecurityTest {
 
     @Test
     void shouldRejectTokenWithForeignIssuerAndAudience() throws Exception {
-        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(true);
 
         String foreignToken =
                 encodeCustomJwt(
@@ -115,7 +159,7 @@ class JwtValidationSecurityTest {
 
     @Test
     void shouldRejectTokenWithMissingIssuerClaim() throws Exception {
-        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(true);
 
         String tokenWithoutIssuer =
                 encodeCustomJwt(null, List.of(EXPECTED_AUDIENCE), activeUser.getEmail());
@@ -126,7 +170,7 @@ class JwtValidationSecurityTest {
 
     @Test
     void shouldRejectTokenWithMissingAudienceClaim() throws Exception {
-        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(true);
 
         String tokenWithoutAudience = encodeCustomJwt(EXPECTED_ISSUER, null, activeUser.getEmail());
 
@@ -136,7 +180,7 @@ class JwtValidationSecurityTest {
 
     @Test
     void shouldRejectTokenWithWrongAudienceClaim() throws Exception {
-        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(true);
 
         String tokenWithWrongAudience =
                 encodeCustomJwt(
@@ -148,7 +192,7 @@ class JwtValidationSecurityTest {
 
     @Test
     void shouldRejectTokenWhenSubjectUserDoesNotExist() throws Exception {
-        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.empty());
+        when(userRepository.existsByEmailAndEnabledTrue(activeUser.getEmail())).thenReturn(false);
 
         String mintedToken = jwtService.generateToken(activeUser);
 
