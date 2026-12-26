@@ -10,6 +10,8 @@ import com.aman.LibraryManagementSystem.dto.response.BookPageResponse;
 import com.aman.LibraryManagementSystem.dto.response.BookResponse;
 import com.aman.LibraryManagementSystem.enums.BookCategory;
 import com.aman.LibraryManagementSystem.enums.BookStatus;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,6 +24,10 @@ public interface BookService {
 
     BookPageResponse getAllBooks(
             String search, BookCategory category, BookStatus status, Pageable pageable);
+
+    void exportBooksToCsv(
+            String search, BookCategory category, BookStatus status, OutputStream outputStream)
+            throws IOException;
 
     BookResponse updateBook(Long id, BookRequest request);
 

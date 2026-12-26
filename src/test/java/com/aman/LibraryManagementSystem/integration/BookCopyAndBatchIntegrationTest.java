@@ -2,12 +2,16 @@ package com.aman.LibraryManagementSystem.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aman.LibraryManagementSystem.config.BookCopyMigrationRunner;
@@ -32,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -477,6 +482,152 @@ class BookCopyAndBatchIntegrationTest {
                 .andExpect(
                         jsonPath("$.message")
                                 .value("CSV import exceeds maximum allowed row limit of 1000"));
+    }
+
+    @Test
+    void shouldExportHeaderOnlyWhenCatalogIsEmpty() throws Exception {
+        MvcResult asyncResult =
+                mockMvc.perform(get("/books/export").with(librarianJwt()))
+                        .andExpect(request().asyncStarted())
+                        .andReturn();
+
+        MvcResult result =
+                mockMvc.perform(asyncDispatch(asyncResult))
+                        .andExpect(status().isOk())
+                        .andExpect(content().contentType("text/csv;charset=UTF-8"))
+                        .andExpect(
+                                header().string(
+                                                HttpHeaders.CONTENT_DISPOSITION,
+                                                "attachment; filename=\"books-catalog.csv\""))
+                        .andReturn();
+
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .isEqualTo("title,author,isbn,category,copies,barcode,status\r\n");
+    }
+
+    @Test
+    void shouldExportFilteredMultiCopyAndZeroCopyBooksAndRoundTripIntoImport() throws Exception {
+        Book gof =
+                bookRepository.save(
+                        new Book(
+                                "Design Patterns",
+                                "Erich Gamma, Richard Helm",
+                                "9780201633610",
+                                BookCategory.PROGRAMMING));
+        BookCopy gofCopy1 =
+                bookCopyRepository.save(
+                        new BookCopy(gof, "9780201633610-001", BookStatus.AVAILABLE));
+        BookCopy gofCopy2 =
+                bookCopyRepository.save(new BookCopy(gof, "9780201633610-002", BookStatus.DAMAGED));
+
+        Book garcia =
+                bookRepository.save(
+                        new Book(
+                                "One Hundred Years of Solitude",
+                                "Gabriel García Márquez",
+                                "080442957X",
+                                BookCategory.FICTION));
+        BookCopy garciaCopy =
+                bookCopyRepository.save(new BookCopy(garcia, "080442957X-001", BookStatus.ISSUED));
+        garcia.setStatus(BookStatus.ISSUED);
+        bookRepository.save(garcia);
+
+        Book zeroCopyBook =
+                bookRepository.save(
+                        new Book(
+                                "Unstocked Reference",
+                                "Archive Editor",
+                                "9780132350884",
+                                BookCategory.HISTORY));
+        zeroCopyBook.setStatus(BookStatus.LOST);
+        bookRepository.save(zeroCopyBook);
+
+        // Filtered export by category=PROGRAMMING&status=AVAILABLE
+        MvcResult filteredAsync =
+                mockMvc.perform(
+                                get("/books/export")
+                                        .param("category", "PROGRAMMING")
+                                        .param("status", "AVAILABLE")
+                                        .with(librarianJwt()))
+                        .andExpect(request().asyncStarted())
+                        .andReturn();
+
+        String filteredCsv =
+                mockMvc.perform(asyncDispatch(filteredAsync))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(filteredCsv)
+                .isEqualTo(
+                        "title,author,isbn,category,copies,barcode,status\r\n"
+                                + "Design Patterns,\"Erich Gamma, Richard Helm\",9780201633610,PROGRAMMING,1,"
+                                + gofCopy1.getBarcode()
+                                + ",AVAILABLE\r\n"
+                                + "Design Patterns,\"Erich Gamma, Richard Helm\",9780201633610,PROGRAMMING,1,"
+                                + gofCopy2.getBarcode()
+                                + ",DAMAGED\r\n");
+
+        // Full export includes zero-copy book with copies=0 and empty barcode
+        MvcResult fullAsync =
+                mockMvc.perform(get("/books/export").with(librarianJwt()))
+                        .andExpect(request().asyncStarted())
+                        .andReturn();
+
+        String fullCsv =
+                mockMvc.perform(asyncDispatch(fullAsync))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(fullCsv)
+                .contains(
+                        "One Hundred Years of Solitude,Gabriel García Márquez,080442957X,FICTION,1,"
+                                + garciaCopy.getBarcode()
+                                + ",ISSUED\r\n")
+                .contains("Unstocked Reference,Archive Editor,9780132350884,HISTORY,0,,LOST\r\n");
+
+        // Round-trip: delete catalog and re-import the filtered multi-copy CSV
+        bookCopyRepository.deleteAll();
+        bookRepository.deleteAll();
+
+        MockMultipartFile exportedFile =
+                new MockMultipartFile(
+                        "file",
+                        "books-catalog.csv",
+                        "text/csv",
+                        filteredCsv.getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/books/import").file(exportedFile).with(librarianJwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalRows").value(2))
+                .andExpect(jsonPath("$.succeededRows").value(2))
+                .andExpect(jsonPath("$.failedRows").value(0))
+                .andExpect(jsonPath("$.titlesCreated").value(1))
+                .andExpect(jsonPath("$.existingTitlesMatched").value(1))
+                .andExpect(jsonPath("$.copiesCreated").value(2))
+                .andExpect(jsonPath("$.errors").isEmpty());
+
+        Book reimported = bookRepository.findByIsbn("9780201633610").orElseThrow();
+        assertThat(reimported.getAuthor()).isEqualTo("Erich Gamma, Richard Helm");
+        List<BookCopy> reimportedCopies =
+                bookCopyRepository.findByBookIdOrderByIdAsc(reimported.getId());
+        assertThat(reimportedCopies)
+                .extracting(BookCopy::getBarcode)
+                .containsExactly("9780201633610-001", "9780201633610-002");
+    }
+
+    @Test
+    void shouldDenyExportForNonStaffRole() throws Exception {
+        mockMvc.perform(
+                        get("/books/export")
+                                .with(
+                                        jwt().jwt(builder -> builder.claim("role", "MEMBER"))
+                                                .authorities(
+                                                        new SimpleGrantedAuthority("ROLE_MEMBER"))))
+                .andExpect(status().isForbidden());
     }
 
     private static String generateValidIsbn13(long twelveDigitPrefix) {
