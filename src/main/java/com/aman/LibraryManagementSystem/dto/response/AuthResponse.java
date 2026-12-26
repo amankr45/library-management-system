@@ -5,6 +5,8 @@ import com.aman.LibraryManagementSystem.enums.Role;
 public class AuthResponse {
 
     private String token;
+    private String refreshToken;
+    private long expiresIn;
     private UserResponse user;
 
     public AuthResponse() {}
@@ -14,12 +16,35 @@ public class AuthResponse {
         this.user = user;
     }
 
+    public AuthResponse(String token, String refreshToken, long expiresIn, UserResponse user) {
+        this.token = token;
+        this.refreshToken = refreshToken;
+        this.expiresIn = expiresIn;
+        this.user = user;
+    }
+
     public String getToken() {
         return token;
     }
 
     public void setToken(String token) {
         this.token = token;
+    }
+
+    public String getRefreshToken() {
+        return refreshToken;
+    }
+
+    public void setRefreshToken(String refreshToken) {
+        this.refreshToken = refreshToken;
+    }
+
+    public long getExpiresIn() {
+        return expiresIn;
+    }
+
+    public void setExpiresIn(long expiresIn) {
+        this.expiresIn = expiresIn;
     }
 
     public UserResponse getUser() {
